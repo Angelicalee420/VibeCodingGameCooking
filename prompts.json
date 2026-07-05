@@ -1,0 +1,18 @@
+{
+  "snippets": [
+    {
+      "id": "ctrl-arrow",
+      "category": "控制",
+      "title": "使用方向鍵控制球拍",
+      "prompt": "請修改程式碼，讓玩家可以使用鍵盤的左右方向鍵來控制球拍移動yy",
+      "description": "新增鍵盤控制功能"
+    },
+    {
+      "id": "ctrl-mouse",
+      "category": "控制",
+      "title": "使用滑鼠控制球拍",
+      "prompt": "請修改程式碼，讓球拍跟隨滑鼠的水平位置移動",
+      "description": "跟隨滑鼠移動"
+    }
+  ]
+}
