@@ -112,13 +112,13 @@ class GameScene extends Phaser.Scene {
     graphics.lineStyle(2, 0x2ecc71, 0.5)
     graphics.strokeCircle(700, 440, 22)
 
-    // ========== 下方發射區 (800x60, y從540開始) ==========
+    // ========== 下方發射區 (600x60, y從540開始) ==========
     // 發射區背景
     graphics.fillStyle(0x16213e, 0.9)
-    graphics.fillRect(0, 540, 800, 60)
+    graphics.fillRect(0, 540, 600, 60)
     // 發射區框線
     graphics.lineStyle(2, 0xe74c3c, 1)
-    graphics.strokeRect(0, 540, 800, 60)
+    graphics.strokeRect(0, 540, 600, 60)
 
     // 發射區標籤
     this.add.text(10, 548, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' })
