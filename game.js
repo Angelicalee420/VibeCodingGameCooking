@@ -7,6 +7,15 @@
 class GameScene extends Phaser.Scene {
   constructor() {
     super({ key: 'GameScene' })
+    // 目前泡泡與下一顆泡泡的顏色
+    this.currentBubbleColor = 0x3498db
+    this.nextBubbleColor = 0x2ecc71
+    // 是否允許交換（發射後鎖定）
+    this.canSwap = true
+    // 泡泡圖形物件引用
+    this.currentBubbleGraphics = null
+    this.nextBubbleGraphics = null
+    this.swapHintText = null
   }
 
   // 預載入資源
@@ -78,25 +87,32 @@ class GameScene extends Phaser.Scene {
     }).setOrigin(0.5)
 
     // 目前泡泡（鍋子正上方中心）
-    const currentBubbleX = 300
-    const currentBubbleY = 525
-    graphics.fillStyle(0x1a252f, 0.8)
-    graphics.fillCircle(currentBubbleX, currentBubbleY, 16)
-    graphics.lineStyle(2, 0x3498db, 0.8)
-    graphics.strokeCircle(currentBubbleX, currentBubbleY, 16)
+    this.currentBubbleX = 300
+    this.currentBubbleY = 525
+    this.currentBubbleGraphics = this.add.graphics()
+    this.updateCurrentBubble()
 
     // 下一顆泡泡（鍋子右側）
-    const nextBubbleX = 420
-    const nextBubbleY = 555
-    graphics.fillStyle(0x1a252f, 0.8)
-    graphics.fillCircle(nextBubbleX, nextBubbleY, 12)
-    graphics.lineStyle(2, 0x2ecc71, 0.8)
-    graphics.strokeCircle(nextBubbleX, nextBubbleY, 12)
+    this.nextBubbleX = 420
+    this.nextBubbleY = 555
+    this.nextBubbleGraphics = this.add.graphics()
+    this.updateNextBubble()
 
     // 下一顆泡泡提示文字
-    this.add.text(nextBubbleX, nextBubbleY + 20, 'SPACE 交換', {
+    this.swapHintText = this.add.text(this.nextBubbleX, this.nextBubbleY + 20, '按 X 交換', {
       fontSize: '11px', color: '#2ecc71', fontFamily: 'Arial'
     }).setOrigin(0.5)
+
+    // 綁定 X 鍵交換目前泡泡與下一顆泡泡
+    this.input.keyboard.on('keydown-X', () => {
+      if (this.canSwap) {
+        const tempColor = this.currentBubbleColor
+        this.currentBubbleColor = this.nextBubbleColor
+        this.nextBubbleColor = tempColor
+        this.updateCurrentBubble()
+        this.updateNextBubble()
+      }
+    })
 
     // ========== 右側顧客任務區 (200x540, x=600, y=60) ==========
     graphics.fillStyle(0x16213e, 0.8)
@@ -209,6 +225,24 @@ class GameScene extends Phaser.Scene {
         fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
       }).setOrigin(0.5)
     }
+  }
+
+  // 更新目前泡泡顯示
+  updateCurrentBubble() {
+    this.currentBubbleGraphics.clear()
+    this.currentBubbleGraphics.fillStyle(0x1a252f, 0.8)
+    this.currentBubbleGraphics.fillCircle(this.currentBubbleX, this.currentBubbleY, 16)
+    this.currentBubbleGraphics.lineStyle(2, this.currentBubbleColor, 0.8)
+    this.currentBubbleGraphics.strokeCircle(this.currentBubbleX, this.currentBubbleY, 16)
+  }
+
+  // 更新下一顆泡泡顯示
+  updateNextBubble() {
+    this.nextBubbleGraphics.clear()
+    this.nextBubbleGraphics.fillStyle(0x1a252f, 0.8)
+    this.nextBubbleGraphics.fillCircle(this.nextBubbleX, this.nextBubbleY, 12)
+    this.nextBubbleGraphics.lineStyle(2, this.nextBubbleColor, 0.8)
+    this.nextBubbleGraphics.strokeCircle(this.nextBubbleX, this.nextBubbleY, 12)
   }
 
   // 遊戲更新迴圈
