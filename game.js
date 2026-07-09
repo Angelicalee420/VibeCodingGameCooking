@@ -349,44 +349,33 @@ class GameScene extends Phaser.Scene {
   initGrid() {
     this.grid = []
     const initialRows = 5
-    // 盤面置中偏移
-    const boardWidth = HEX_COL_W * 14 + BUBBLE_RADIUS // Max width for a row of 14 bubbles
-    const startXOffset = (GAME_AREA_RIGHT - GAME_AREA_LEFT - boardWidth) / 2
-
     for (let row = 0; row < initialRows; row++) {
       this.grid[row] = []
-      const numBubbles = (row % 2 === 0) ? 15 : 14
-      const rowOffsetX = (row % 2 === 1) ? HEX_COL_W / 2 : 0 // 奇數行額外偏移
-
-      for (let col = 0; col < numBubbles; col++) {
+      const cols = maxColsForRow(row)
+      for (let col = 0; col < cols; col++) {
         const pos = hexToWorld(col, row)
-        // 調整泡泡的x座標以實現置中
-        pos.x += startXOffset - rowOffsetX
-
-        // 確保在遊戲區左右邊界內 (保留判斷，但理論上已置中)
+        // 確保在遊戲區左右邊界內
         if (pos.x - BUBBLE_RADIUS < GAME_AREA_LEFT || pos.x + BUBBLE_RADIUS > GAME_AREA_RIGHT) {
           this.grid[row][col] = null
           continue
         }
         const type = randomType()
-        this.grid[row][col] = this.createGridBubble(col, row, type, pos.x, pos.y)
+        this.grid[row][col] = this.createGridBubble(col, row, type)
       }
     }
   }
 
   // 在盤面座標建立一顆泡泡（繪製並儲存）
-  createGridBubble(col, row, type, overrideX = null, overrideY = null) {
+  createGridBubble(col, row, type) {
     const pos = hexToWorld(col, row)
-    const finalX = overrideX !== null ? overrideX : pos.x
-    const finalY = overrideY !== null ? overrideY : pos.y
     const color = BUBBLE_COLORS[type]
     const gfx = this.add.graphics().setDepth(5)
     gfx.fillStyle(color, 1)
-    gfx.fillCircle(finalX, finalY, BUBBLE_RADIUS)
+    gfx.fillCircle(pos.x, pos.y, BUBBLE_RADIUS)
     gfx.lineStyle(2, 0xffffff, 0.4)
-    gfx.strokeCircle(finalX, finalY, BUBBLE_RADIUS)
+    gfx.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS)
 
-    const label = this.add.text(finalX, finalY, BUBBLE_LABELS[type], {
+    const label = this.add.text(pos.x, pos.y, BUBBLE_LABELS[type], {
       fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(6)
 
