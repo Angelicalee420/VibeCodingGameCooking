@@ -6,18 +6,19 @@
 
 // ===== 常數定義 =====
 const BUBBLE_RADIUS = 18.88
-const GAME_AREA_LEFT = 800 - GAME_AREA_RIGHT - 200
+
+// 六角格水平間距 = 直徑；垂直間距 = 半徑 * √3
+const HEX_COL_W = BUBBLE_RADIUS * 2
+const HEX_ROW_H = BUBBLE_RADIUS * Math.sqrt(3)
+
 const GAME_AREA_RIGHT = 15 * HEX_COL_W + BUBBLE_RADIUS * 2
+const GAME_AREA_LEFT = 800 - GAME_AREA_RIGHT - 200
 const GAME_AREA_TOP = 60
 const GAME_AREA_BOTTOM = 520
 const FAIL_LINE_Y = 490
 const LAUNCHER_X = GAME_AREA_LEFT + GAME_AREA_RIGHT / 2
 const LAUNCHER_Y = 565
 const BUBBLE_SPEED = 700
-
-// 六角格水平間距 = 直徑；垂直間距 = 半徑 * √3
-const HEX_COL_W = BUBBLE_RADIUS * 2
-const HEX_ROW_H = BUBBLE_RADIUS * Math.sqrt(3)
 
 let globalGridOffsetX = 0 // 將 globalGridOffsetX 宣告為全域變數，並在 initGrid 中初始化
 
