@@ -5,7 +5,7 @@
  */
 
 // ===== 常數定義 =====
-const BUBBLE_RADIUS = 16
+const BUBBLE_RADIUS = 18.88
 const GAME_AREA_LEFT = 0
 const GAME_AREA_RIGHT = 600
 const GAME_AREA_TOP = 60
@@ -16,8 +16,8 @@ const LAUNCHER_Y = 565
 const BUBBLE_SPEED = 700
 
 // 六角格水平間距 = 直徑；垂直間距 = 半徑 * √3
-const HEX_COL_W = BUBBLE_RADIUS * 2        // 32
-const HEX_ROW_H = BUBBLE_RADIUS * Math.sqrt(3) // ≈27.7
+const HEX_COL_W = BUBBLE_RADIUS * 2
+const HEX_ROW_H = BUBBLE_RADIUS * Math.sqrt(3)
 
 // 泡泡種類
 const BUBBLE_TYPES = ['rice', 'meat', 'fish', 'vegetable', 'egg']
@@ -445,9 +445,9 @@ class GameScene extends Phaser.Scene {
     this.nextBubbleColor = BUBBLE_COLORS[this.nextBubbleType]
     this.nextBubbleGraphics.clear()
     this.nextBubbleGraphics.fillStyle(this.nextBubbleColor, 1)
-    this.nextBubbleGraphics.fillCircle(this.nextBubbleX, this.nextBubbleY, 12)
+    this.nextBubbleGraphics.fillCircle(this.nextBubbleX, this.nextBubbleY, 14.16)
     this.nextBubbleGraphics.lineStyle(2, 0xffffff, 0.5)
-    this.nextBubbleGraphics.strokeCircle(this.nextBubbleX, this.nextBubbleY, 12)
+    this.nextBubbleGraphics.strokeCircle(this.nextBubbleX, this.nextBubbleY, 14.16)
     if (this.nextBubbleLabel) {
       this.nextBubbleLabel.setText(BUBBLE_LABELS[this.nextBubbleType])
     }
