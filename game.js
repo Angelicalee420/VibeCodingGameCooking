@@ -6,12 +6,12 @@
 
 // ===== 常數定義 =====
 const BUBBLE_RADIUS = 18.88
-const GAME_AREA_LEFT = 800 - GAME_AREA_RIGHT - 200
-const GAME_AREA_RIGHT = 15 * HEX_COL_W + BUBBLE_RADIUS * 2
+const GAME_AREA_LEFT = 0
+const GAME_AREA_RIGHT = 600
 const GAME_AREA_TOP = 60
 const GAME_AREA_BOTTOM = 520
 const FAIL_LINE_Y = 490
-const LAUNCHER_X = GAME_AREA_LEFT + GAME_AREA_RIGHT / 2
+const LAUNCHER_X = 300
 const LAUNCHER_Y = 565
 const BUBBLE_SPEED = 700
 
@@ -60,8 +60,9 @@ function worldToHex(wx, wy) {
 // 某列最大欄數
 function maxColsForRow(row) {
   const offsetX = (row % 2 === 1) ? HEX_COL_W / 2 : 0
-    // 計算在沒有置中的情況下，可以放多少泡泡
-    return Math.floor((GAME_AREA_RIGHT - BUBBLE_RADIUS - globalGridOffsetX - BUBBLE_RADIUS - offsetX) / HEX_COL_W) + 1
+  // 計算在沒有置中的情況下，可以放多少泡泡
+  // 這裡假設 GAME_AREA_LEFT 依然是 0，因為我們需要最大寬度來計算置中
+  return Math.floor((GAME_AREA_RIGHT - BUBBLE_RADIUS - 0 - BUBBLE_RADIUS - offsetX) / HEX_COL_W) + 1
 }
 
 // 六角鄰居（6 方向）
@@ -150,29 +151,29 @@ class GameScene extends Phaser.Scene {
 
     // ========== 左側泡泡遊戲區 (600x460, y=60~520) ==========
     graphics.fillStyle(0x0f3460, 0.4)
-    graphics.fillRect(GAME_AREA_LEFT, 60, GAME_AREA_RIGHT - GAME_AREA_LEFT, 460)
+    graphics.fillRect(0, 60, 600, 460)
     graphics.lineStyle(2, 0x4a90d9, 1)
-    graphics.strokeRect(GAME_AREA_LEFT, 60, GAME_AREA_RIGHT - GAME_AREA_LEFT, 460)
+    graphics.strokeRect(0, 60, 600, 460)
 
-    this.add.text(GAME_AREA_LEFT + 10, 68, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' })
+    this.add.text(10, 68, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' })
 
     // 失敗線（虛線紅線）
     const failGraphics = this.add.graphics()
     failGraphics.lineStyle(1, 0xff0000, 0.4)
-    for (let x = GAME_AREA_LEFT; x < GAME_AREA_RIGHT; x += 10) {
+    for (let x = 0; x < GAME_AREA_RIGHT; x += 10) {
       failGraphics.lineBetween(x, FAIL_LINE_Y, Math.min(x + 6, GAME_AREA_RIGHT), FAIL_LINE_Y)
     }
 
     // ========== 下方發射區 (600x80, y=520~600) ==========
     graphics.fillStyle(0x16213e, 0.9)
-    graphics.fillRect(GAME_AREA_LEFT, 520, GAME_AREA_RIGHT - GAME_AREA_LEFT, 80)
+    graphics.fillRect(0, 520, 600, 80)
     graphics.lineStyle(2, 0xe74c3c, 1)
-    graphics.strokeRect(GAME_AREA_LEFT, 520, GAME_AREA_RIGHT - GAME_AREA_LEFT, 80)
+    graphics.strokeRect(0, 520, 600, 80)
 
-    this.add.text(GAME_AREA_LEFT + 10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' })
+    this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' })
 
     // 小廚師 placeholder
-    const chefX = GAME_AREA_LEFT + 220 - 100
+    const chefX = 220
     const chefY = 555
     graphics.fillStyle(0x2c3e50, 0.8)
     graphics.fillRect(chefX - 27, chefY - 35, 55, 70)
@@ -205,7 +206,7 @@ class GameScene extends Phaser.Scene {
     this.updateCurrentBubble()
 
     // 下一顆泡泡（鍋子右側）
-    this.nextBubbleX = GAME_AREA_LEFT + 420 - 100
+    this.nextBubbleX = 420
     this.nextBubbleY = 555
     this.nextBubbleGraphics = this.add.graphics()
     this.nextBubbleLabel = this.add.text(this.nextBubbleX, this.nextBubbleY, '', {
@@ -248,29 +249,28 @@ class GameScene extends Phaser.Scene {
 
     // ========== 右側顧客任務區 (200x540, x=600, y=60) ==========
     graphics.fillStyle(0x16213e, 0.8)
-    graphics.fillRect(GAME_AREA_RIGHT, 60, 200, 540)
+    graphics.fillRect(600, 60, 200, 540)
     graphics.lineStyle(2, 0x9b59b6, 1)
-    graphics.strokeRect(GAME_AREA_RIGHT, 60, 200, 540)
+    graphics.strokeRect(600, 60, 200, 540)
 
     // ----- 顧客區 -----
-    const customerAreaX = GAME_AREA_RIGHT + 15
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(customerAreaX, 70, 170, 185)
+    graphics.fillRect(615, 70, 170, 185)
     graphics.lineStyle(1, 0xe74c3c, 0.8)
-    graphics.strokeRect(customerAreaX, 70, 170, 185)
+    graphics.strokeRect(615, 70, 170, 185)
 
     graphics.fillStyle(0x34495e, 0.6)
-    graphics.fillRoundedRect(customerAreaX + 10, 75, 150, 140, 8)
+    graphics.fillRoundedRect(625, 75, 150, 140, 8)
     graphics.lineStyle(2, 0xe74c3c, 0.5)
-    graphics.strokeRoundedRect(customerAreaX + 10, 75, 150, 140, 8)
-    this.add.text(customerAreaX + 85, 140, '🧑‍🍳', { fontSize: '56px' }).setOrigin(0.5)
+    graphics.strokeRoundedRect(625, 75, 150, 140, 8)
+    this.add.text(700, 140, '🧑‍🍳', { fontSize: '56px' }).setOrigin(0.5)
 
-    this.add.text(customerAreaX + 85, 240, '30 秒', {
+    this.add.text(700, 240, '30 秒', {
       fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5)
 
     // 情緒圖示
-    const emotionX = customerAreaX + 140
+    const emotionX = 755
     const emotionY = 95
     const emotionAnchors = { happy: '😊', angry: '😡', sad: '😢' }
 
@@ -296,13 +296,13 @@ class GameScene extends Phaser.Scene {
 
     // ----- 已完成料理區 -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(customerAreaX, 260, 170, 60)
+    graphics.fillRect(615, 260, 170, 60)
     graphics.lineStyle(1, 0x2ecc71, 0.8)
-    graphics.strokeRect(customerAreaX, 260, 170, 60)
+    graphics.strokeRect(615, 260, 170, 60)
 
     this.completedDishIcons = []
     for (let i = 0; i < 5; i++) {
-      const dx = customerAreaX + 29 + i * 28
+      const dx = 644 + i * 28
       const dy = 290
       graphics.lineStyle(2, 0x7f8c8d, 0.4)
       graphics.strokeCircle(dx, dy, 13)
@@ -312,11 +312,11 @@ class GameScene extends Phaser.Scene {
 
     // ----- 點餐任務區 -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(customerAreaX, 325, 170, 265)
+    graphics.fillRect(615, 325, 170, 265)
     graphics.lineStyle(1, 0xf39c12, 0.8)
-    graphics.strokeRect(customerAreaX, 325, 170, 265)
+    graphics.strokeRect(615, 325, 170, 265)
 
-    this.add.text(customerAreaX + 85, 335, '點餐任務', {
+    this.add.text(700, 335, '點餐任務', {
       fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
@@ -336,13 +336,13 @@ class GameScene extends Phaser.Scene {
       const card = dishCards[i]
       const cardY = cardStartY + i * (cardHeight + cardGap)
       graphics.fillStyle(0x1a252f, 0.8)
-      graphics.fillRect(customerAreaX + 8, cardY, 154, cardHeight)
+      graphics.fillRect(623, cardY, 154, cardHeight)
       graphics.lineStyle(1, 0xf39c12, 0.5)
-      graphics.strokeRect(customerAreaX + 8, cardY, 154, cardHeight)
-      this.add.text(customerAreaX + 16, cardY + 12, card.recipe, {
+      graphics.strokeRect(623, cardY, 154, cardHeight)
+      this.add.text(631, cardY + 12, card.recipe, {
         fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
       })
-      this.add.text(customerAreaX + 156, cardY + 12, `${card.count}/${card.required}`, {
+      this.add.text(771, cardY + 12, `${card.count}/${card.required}`, {
         fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
       }).setOrigin(1, 0)
     }
@@ -361,9 +361,7 @@ class GameScene extends Phaser.Scene {
     // 這邊假設偶數列會是最寬的，因為有 15 顆
     const maxRowWidth = 15 * HEX_COL_W
     // 重新計算 globalGridOffsetX 以置中整個網格
-    // 偶數列寬度為 15 顆泡泡 + 兩側各半徑
-    const evenRowVisualWidth = (15 * HEX_COL_W) + BUBBLE_RADIUS
-    globalGridOffsetX = GAME_AREA_LEFT + (GAME_AREA_RIGHT - GAME_AREA_LEFT - evenRowVisualWidth) / 2
+    globalGridOffsetX = GAME_AREA_LEFT + (GAME_AREA_RIGHT - GAME_AREA_LEFT - maxRowWidth) / 2
 
     // 根據需求生成初始盤面
     // 偶數列（0, 2, 4...）: 15 顆泡泡
@@ -488,7 +486,7 @@ class GameScene extends Phaser.Scene {
 
     const segLen = 8      // 每段虛線長度
     const gapLen = 6      // 間隙長度
-    const maxDist = GAME_AREA_RIGHT - GAME_AREA_LEFT // 最大預測距離 (遊戲區域寬度)
+    const maxDist = 600   // 最大預測距離
     const step = 4        // 每次推進步長
 
     this.aimGraphics.lineStyle(2, 0xffffff, 0.6)
@@ -506,11 +504,11 @@ class GameScene extends Phaser.Scene {
       if (ny <= GAME_AREA_TOP + BUBBLE_RADIUS) break
 
       // 碰右邊遊戲區邊界（反彈）
-      if (nx + BUBBLE_RADIUS > GAME_AREA_RIGHT - (GAME_AREA_RIGHT - (15 * HEX_COL_W + BUBBLE_RADIUS)) / 2) {
+      if (nx + BUBBLE_RADIUS > GAME_AREA_RIGHT) {
         vx = -Math.abs(vx)
       }
       // 碰左牆（反彈）
-    if (nx - BUBBLE_RADIUS < globalGridOffsetX + (GAME_AREA_RIGHT - (15 * HEX_COL_W + BUBBLE_RADIUS)) / 2) {
+    if (nx - BUBBLE_RADIUS < globalGridOffsetX) {
         vx = Math.abs(vx)
       }
 
@@ -690,7 +688,7 @@ class GameScene extends Phaser.Scene {
       for (let col = 0; col < cols; col++) {
         const pos = hexToWorld(col, row)
         // 只考慮遊戲區內
-        if (pos.x - BUBBLE_RADIUS < GAME_AREA_LEFT || pos.x + BUBBLE_RADIUS > GAME_AREA_RIGHT) continue
+        if (pos.x - BUBBLE_RADIUS < globalGridOffsetX || pos.x + BUBBLE_RADIUS > GAME_AREA_RIGHT) continue
         if (pos.y < GAME_AREA_TOP || pos.y > GAME_AREA_BOTTOM) continue
         // 必須是空格
         if (this.grid[row] && this.grid[row][col]) continue
@@ -847,21 +845,18 @@ class GameScene extends Phaser.Scene {
     // 黑色半透明遮罩
     const overlay = this.add.graphics().setDepth(20)
     overlay.fillStyle(0x000000, 0.7)
-    overlay.fillRect(0, 0, this.game.config.width, this.game.config.height)
+    overlay.fillRect(0, 0, 800, 600)
 
     // GAME OVER 文字
-    const centerX = this.game.config.width / 2
-    const centerY = this.game.config.height / 2
-
-    this.add.text(centerX, centerY - 40, 'GAME OVER', {
+    this.add.text(400, 280, 'GAME OVER', {
       fontSize: '48px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(21)
 
-    this.add.text(centerX, centerY + 20, `最終分數: ${this.score}`, {
+    this.add.text(400, 340, `最終分數: ${this.score}`, {
       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
     }).setOrigin(0.5).setDepth(21)
 
-    this.add.text(centerX, centerY + 70, '點擊畫面重新開始', {
+    this.add.text(400, 390, '點擊畫面重新開始', {
       fontSize: '18px', color: '#f39c12', fontFamily: 'Arial'
     }).setOrigin(0.5).setDepth(21)
 
