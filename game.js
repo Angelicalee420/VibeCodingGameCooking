@@ -133,33 +133,23 @@ class GameScene extends Phaser.Scene {
     graphics.lineStyle(1, 0xe74c3c, 0.8)
     graphics.strokeRect(610, 70, 180, 160)
 
-    // 顧客區標題
-    this.add.text(700, 80, '目前顧客', {
-      fontSize: '13px', color: '#e74c3c', fontFamily: 'Arial'
-    }).setOrigin(0.5)
-
-    // 顧客立繪 placeholder（圓形）
+    // 顧客立繪 placeholder（放大佔滿卡片）
+    graphics.fillStyle(0x34495e, 0.6)
+    graphics.fillRoundedRect(620, 75, 160, 120, 8)
     graphics.lineStyle(2, 0xe74c3c, 0.5)
-    graphics.strokeCircle(700, 125, 25)
-
-    // 顧客名稱
-    this.add.text(700, 158, '客人 A', {
-      fontSize: '12px', color: '#bdc3c7', fontFamily: 'Arial'
+    graphics.strokeRoundedRect(620, 75, 160, 120, 8)
+    this.add.text(700, 130, '🧑‍🍳', {
+      fontSize: '48px'
     }).setOrigin(0.5)
 
-    // 倒數計時
-    this.add.text(700, 178, '30 秒', {
+    // 倒數計時（底部）
+    this.add.text(700, 210, '30 秒', {
       fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5)
 
-    // 顧客狀態
-    this.add.text(700, 198, '等候中', {
-      fontSize: '11px', color: '#f39c12', fontFamily: 'Arial'
-    }).setOrigin(0.5)
-
     // ===== 情緒圖示（顧客卡片右上角 36x36） =====
-    const emotionX = 772
-    const emotionY = 88
+    const emotionX = 770
+    const emotionY = 85
     const emotionAnchors = { happy: '😊', angry: '😡', sad: '😢' }
 
     if (this.textures.exists('emotion_happy')) {
@@ -186,55 +176,55 @@ class GameScene extends Phaser.Scene {
       ease: 'Sine.easeInOut'
     })
 
-    // ----- 已完成料理區 (x=600, y=240, w=200, h=80) -----
+    // ----- 已完成料理區 (x=600, y=240, w=200, h=70) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 248, 180, 64)
+    graphics.fillRect(610, 240, 180, 70)
     graphics.lineStyle(1, 0x2ecc71, 0.8)
-    graphics.strokeRect(610, 248, 180, 64)
+    graphics.strokeRect(610, 240, 180, 70)
 
     // 已完成料理區標題
-    this.add.text(700, 256, '已完成料理', {
-      fontSize: '13px', color: '#2ecc71', fontFamily: 'Arial'
+    this.add.text(700, 250, '已完成料理', {
+      fontSize: '12px', color: '#2ecc71', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
-    // 5 個料理 icon placeholder
-    const dishColors = [0xe74c3c, 0x3498db, 0xf1c40f, 0x2ecc71, 0x9b59b6]
+    // 5 個料理 placeholder（空格子，完成後顯示料理圖片）
+    this.completedDishIcons = []
     for (let i = 0; i < 5; i++) {
-      const dx = 630 + i * 34
-      const dy = 292
-      graphics.lineStyle(2, dishColors[i], 0.6)
-      graphics.strokeCircle(dx, dy, 12)
+      const dx = 630 + i * 32
+      const dy = 288
+      graphics.lineStyle(2, 0x7f8c8d, 0.4)
+      graphics.strokeCircle(dx, dy, 13)
+      // 空白 placeholder
+      const placeholder = this.add.text(dx, dy, '', {
+        fontSize: '18px'
+      }).setOrigin(0.5)
+      this.completedDishIcons.push(placeholder)
     }
-
-    // 料理計數
-    this.add.text(700, 310, '0 / 5', {
-      fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
-    }).setOrigin(0.5)
 
     // ----- 點餐任務區 (x=600, y=320, w=200, h=280) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 328, 180, 264)
+    graphics.fillRect(610, 320, 180, 280)
     graphics.lineStyle(1, 0xf39c12, 0.8)
-    graphics.strokeRect(610, 328, 180, 264)
+    graphics.strokeRect(610, 320, 180, 280)
 
     // 點餐任務區標題
-    this.add.text(700, 338, '點餐任務', {
-      fontSize: '13px', color: '#f39c12', fontFamily: 'Arial'
+    this.add.text(700, 330, '點餐任務', {
+      fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 料理卡片資料（假資料）
     const dishCards = [
-      { name: '滷肉飯', recipe: '米 + 肉', count: 0, required: 3 },
-      { name: '魚排飯', recipe: '米 + 魚', count: 0, required: 2 },
-      { name: '蛋花湯', recipe: '蛋 + 水', count: 0, required: 1 },
-      { name: '炒青菜', recipe: '菜 + 油', count: 0, required: 2 },
-      { name: '滷蛋', recipe: '蛋 + 滷汁', count: 0, required: 1 }
+      { name: '滷肉飯', emoji: '🍛', recipe: '🍚＋🥩→🍛', count: 0, required: 3 },
+      { name: '魚排飯', emoji: '🐟', recipe: '🍚＋🐟→🐟', count: 0, required: 2 },
+      { name: '蛋花湯', emoji: '🥚', recipe: '🥚＋💧→🥚', count: 0, required: 1 },
+      { name: '炒青菜', emoji: '🥬', recipe: '🥬＋🫒→🥬', count: 0, required: 2 },
+      { name: '滷蛋', emoji: '🥚', recipe: '🥚＋🧂→🥚', count: 0, required: 1 }
     ]
 
-    // 繪製最多 5 張料理卡片
-    const cardHeight = 46
+    // 繪製最多 5 張料理卡片（左右橫向佈局）
+    const cardHeight = 48
     const cardGap = 4
-    const cardStartY = 352
+    const cardStartY = 350
 
     for (let i = 0; i < 5; i++) {
       const card = dishCards[i]
@@ -242,24 +232,23 @@ class GameScene extends Phaser.Scene {
 
       // 卡片背景
       graphics.fillStyle(0x1a252f, 0.8)
-      graphics.fillRect(620, cardY, 160, cardHeight)
+      graphics.fillRect(618, cardY, 164, cardHeight)
       graphics.lineStyle(1, 0xf39c12, 0.5)
-      graphics.strokeRect(620, cardY, 160, cardHeight)
+      graphics.strokeRect(618, cardY, 164, cardHeight)
 
-      // 料理名稱
-      this.add.text(700, cardY + 10, card.name, {
+      // 第一行：料理 emoji + 名稱（左） + 完成數（右）
+      this.add.text(628, cardY + 8, card.emoji + ' ' + card.name, {
         fontSize: '12px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
-      }).setOrigin(0.5)
+      })
 
-      // 配方
-      this.add.text(700, cardY + 24, card.recipe, {
-        fontSize: '11px', color: '#bdc3c7', fontFamily: 'Arial'
-      }).setOrigin(0.5)
-
-      // 需求份數
-      this.add.text(700, cardY + 38, `${card.count} / ${card.required}`, {
+      this.add.text(774, cardY + 8, `${card.count}/${card.required}`, {
         fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
-      }).setOrigin(0.5)
+      }).setOrigin(1, 0)
+
+      // 第二行：配方流程
+      this.add.text(628, cardY + 26, card.recipe, {
+        fontSize: '11px', color: '#bdc3c7', fontFamily: 'Arial'
+      })
     }
   }
 
