@@ -19,6 +19,8 @@ const BUBBLE_SPEED = 700
 const HEX_COL_W = BUBBLE_RADIUS * 2
 const HEX_ROW_H = BUBBLE_RADIUS * Math.sqrt(3)
 
+let globalGridOffsetX = 0 // 將 globalGridOffsetX 宣告為全域變數，並在 initGrid 中初始化
+
 // 泡泡種類
 const BUBBLE_TYPES = ['rice', 'meat', 'fish', 'vegetable', 'egg']
 const BUBBLE_COLORS = {
@@ -38,9 +40,10 @@ function randomType() {
 }
 
 // 六角格中心座標（row=0 為最頂列）
+// globalGridOffsetX 會在 initGrid 中根據遊戲區域寬度動態計算
 function hexToWorld(col, row) {
   const offsetX = (row % 2 === 1) ? HEX_COL_W / 2 : 0
-  const x = GAME_AREA_LEFT + BUBBLE_RADIUS + col * HEX_COL_W + offsetX
+  const x = globalGridOffsetX + BUBBLE_RADIUS + col * HEX_COL_W + offsetX
   const y = GAME_AREA_TOP + BUBBLE_RADIUS + row * HEX_ROW_H
   return { x, y }
 }
@@ -49,20 +52,23 @@ function hexToWorld(col, row) {
 function worldToHex(wx, wy) {
   const row = Math.round((wy - GAME_AREA_TOP - BUBBLE_RADIUS) / HEX_ROW_H)
   const offsetX = (row % 2 === 1) ? HEX_COL_W / 2 : 0
-  const col = Math.round((wx - GAME_AREA_LEFT - BUBBLE_RADIUS - offsetX) / HEX_COL_W)
+  // 注意這裡也要用 globalGridOffsetX
+  const col = Math.round((wx - globalGridOffsetX - BUBBLE_RADIUS - offsetX) / HEX_COL_W)
   return { col, row }
 }
 
 // 某列最大欄數
 function maxColsForRow(row) {
   const offsetX = (row % 2 === 1) ? HEX_COL_W / 2 : 0
-  // x from GAME_AREA_LEFT+R+offsetX to GAME_AREA_RIGHT-R
-  return Math.floor((GAME_AREA_RIGHT - BUBBLE_RADIUS - GAME_AREA_LEFT - BUBBLE_RADIUS - offsetX) / HEX_COL_W) + 1
+  // 計算在沒有置中的情況下，可以放多少泡泡
+  // 這裡假設 GAME_AREA_LEFT 依然是 0，因為我們需要最大寬度來計算置中
+  return Math.floor((GAME_AREA_RIGHT - BUBBLE_RADIUS - 0 - BUBBLE_RADIUS - offsetX) / HEX_COL_W) + 1
 }
 
 // 六角鄰居（6 方向）
 function hexNeighbors(col, row) {
   const isOdd = row % 2 === 1
+
   return [
     { col: col - 1, row },
     { col: col + 1, row },
@@ -351,12 +357,21 @@ class GameScene extends Phaser.Scene {
     // 根據需求生成初始盤面
     // 偶數列（0, 2, 4...）: 15 顆泡泡
     // 奇數列（1, 3, 5...）: 14 顆泡泡
+    // 計算盤面最大列寬（偶數列15顆，奇數列14顆）
+    // 這邊假設偶數列會是最寬的，因為有 15 顆
+    const maxRowWidth = 15 * HEX_COL_W
+    // 重新計算 globalGridOffsetX 以置中整個網格
+    globalGridOffsetX = GAME_AREA_LEFT + (GAME_AREA_RIGHT - GAME_AREA_LEFT - maxRowWidth) / 2
+
+    // 根據需求生成初始盤面
+    // 偶數列（0, 2, 4...）: 15 顆泡泡
+    // 奇數列（1, 3, 5...）: 14 顆泡泡
     const rowConfigs = [
-      { row: 0, cols: 15 },  // 偶數列
-      { row: 1, cols: 14 },  // 奇數列
-      { row: 2, cols: 15 },  // 偶數列
-      { row: 3, cols: 14 },  // 奇數列
-      { row: 4, cols: 15 }   // 偶數列
+      { row: 0, cols: 15 },
+      { row: 1, cols: 14 },
+      { row: 2, cols: 15 },
+      { row: 3, cols: 14 },
+      { row: 4, cols: 15 }
     ]
 
     for (const config of rowConfigs) {
@@ -364,39 +379,17 @@ class GameScene extends Phaser.Scene {
       const numCols = config.cols
       this.grid[row] = []
 
-      // 計算該列的偏移量（置中）
-      const isOdd = row % 2 === 1
-      const offsetX = isOdd ? HEX_COL_W / 2 : 0
-      
-      // 計算盤面寬度，使泡泡置中
-      const totalWidth = numCols * HEX_COL_W
-      const startX = GAME_AREA_LEFT + (GAME_AREA_RIGHT - GAME_AREA_LEFT - totalWidth) / 2 + BUBBLE_RADIUS + offsetX
-
-      for (let i = 0; i < numCols; i++) {
-        // 直接計算世界座標，不依賴 hexToWorld（因為置中後列的起始位置改變）
-        const x = startX + i * HEX_COL_W
-        const y = GAME_AREA_TOP + BUBBLE_RADIUS + row * HEX_ROW_H
-
+      for (let col = 0; col < numCols; col++) {
         // 確保在遊戲區上下邊界內
-        if (y + BUBBLE_RADIUS > GAME_AREA_BOTTOM) {
-          this.grid[row][i] = null
+        const worldY = hexToWorld(col, row).y
+        if (worldY + BUBBLE_RADIUS > GAME_AREA_BOTTOM) {
+          this.grid[row][col] = null
           continue
         }
 
         const type = randomType()
-        // 建立泡泡，但手動設定座標而非依賴 hexToWorld
-        const color = BUBBLE_COLORS[type]
-        const gfx = this.add.graphics().setDepth(5)
-        gfx.fillStyle(color, 1)
-        gfx.fillCircle(x, y, BUBBLE_RADIUS)
-        gfx.lineStyle(2, 0xffffff, 0.4)
-        gfx.strokeCircle(x, y, BUBBLE_RADIUS)
-
-        const label = this.add.text(x, y, BUBBLE_LABELS[type], {
-          fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-        }).setOrigin(0.5).setDepth(6)
-
-        this.grid[row][i] = { type, graphics: gfx, labelText: label, col: i, row }
+        const bubble = this.createGridBubble(col, row, type)
+        this.grid[row][col] = bubble
       }
     }
   }
@@ -515,7 +508,7 @@ class GameScene extends Phaser.Scene {
         vx = -Math.abs(vx)
       }
       // 碰左牆（反彈）
-      if (nx - BUBBLE_RADIUS < GAME_AREA_LEFT) {
+    if (nx - BUBBLE_RADIUS < globalGridOffsetX) {
         vx = Math.abs(vx)
       }
 
@@ -695,7 +688,7 @@ class GameScene extends Phaser.Scene {
       for (let col = 0; col < cols; col++) {
         const pos = hexToWorld(col, row)
         // 只考慮遊戲區內
-        if (pos.x - BUBBLE_RADIUS < GAME_AREA_LEFT || pos.x + BUBBLE_RADIUS > GAME_AREA_RIGHT) continue
+        if (pos.x - BUBBLE_RADIUS < globalGridOffsetX || pos.x + BUBBLE_RADIUS > GAME_AREA_RIGHT) continue
         if (pos.y < GAME_AREA_TOP || pos.y > GAME_AREA_BOTTOM) continue
         // 必須是空格
         if (this.grid[row] && this.grid[row][col]) continue
