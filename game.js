@@ -127,23 +127,23 @@ class GameScene extends Phaser.Scene {
     graphics.lineStyle(2, 0x9b59b6, 1)
     graphics.strokeRect(600, 60, 200, 540)
 
-    // ----- 顧客區 (x=600, y=60, w=200, h=180) -----
+    // ----- 顧客區 (x=610, y=70, w=180, h=185) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 70, 180, 160)
+    graphics.fillRect(610, 70, 180, 185)
     graphics.lineStyle(1, 0xe74c3c, 0.8)
-    graphics.strokeRect(610, 70, 180, 160)
+    graphics.strokeRect(610, 70, 180, 185)
 
     // 顧客立繪 placeholder（放大佔滿卡片）
     graphics.fillStyle(0x34495e, 0.6)
-    graphics.fillRoundedRect(620, 75, 160, 120, 8)
+    graphics.fillRoundedRect(620, 75, 160, 140, 8)
     graphics.lineStyle(2, 0xe74c3c, 0.5)
-    graphics.strokeRoundedRect(620, 75, 160, 120, 8)
-    this.add.text(700, 130, '🧑‍🍳', {
-      fontSize: '48px'
+    graphics.strokeRoundedRect(620, 75, 160, 140, 8)
+    this.add.text(700, 140, '🧑‍🍳', {
+      fontSize: '56px'
     }).setOrigin(0.5)
 
     // 倒數計時（底部）
-    this.add.text(700, 210, '30 秒', {
+    this.add.text(700, 240, '30 秒', {
       fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5)
 
@@ -176,17 +176,17 @@ class GameScene extends Phaser.Scene {
       ease: 'Sine.easeInOut'
     })
 
-    // ----- 已完成料理區 (x=600, y=240, w=200, h=36) -----
+    // ----- 已完成料理區 (x=610, y=260, w=180, h=60) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 240, 180, 36)
+    graphics.fillRect(610, 260, 180, 60)
     graphics.lineStyle(1, 0x2ecc71, 0.8)
-    graphics.strokeRect(610, 240, 180, 36)
+    graphics.strokeRect(610, 260, 180, 60)
 
     // 5 個料理 placeholder（空格子，完成後顯示料理圖片）
     this.completedDishIcons = []
     for (let i = 0; i < 5; i++) {
-      const dx = 630 + i * 32
-      const dy = 258
+      const dx = 638 + i * 28
+      const dy = 290
       graphics.lineStyle(2, 0x7f8c8d, 0.4)
       graphics.strokeCircle(dx, dy, 13)
       // 空白 placeholder
@@ -196,14 +196,14 @@ class GameScene extends Phaser.Scene {
       this.completedDishIcons.push(placeholder)
     }
 
-    // ----- 點餐任務區 (x=600, y=280, w=200, h=320) -----
+    // ----- 點餐任務區 (x=610, y=325, w=180, h=265) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 280, 180, 320)
+    graphics.fillRect(610, 325, 180, 265)
     graphics.lineStyle(1, 0xf39c12, 0.8)
-    graphics.strokeRect(610, 280, 180, 320)
+    graphics.strokeRect(610, 325, 180, 265)
 
     // 點餐任務區標題
-    this.add.text(700, 290, '點餐任務', {
+    this.add.text(700, 335, '點餐任務', {
       fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
@@ -217,9 +217,9 @@ class GameScene extends Phaser.Scene {
     ]
 
     // 繪製最多 5 張料理卡片（單行佈局）
-    const cardHeight = 38
+    const cardHeight = 46
     const cardGap = 4
-    const cardStartY = 310
+    const cardStartY = 355
 
     for (let i = 0; i < 5; i++) {
       const card = dishCards[i]
@@ -232,11 +232,11 @@ class GameScene extends Phaser.Scene {
       graphics.strokeRect(618, cardY, 164, cardHeight)
 
       // 單行：配方 → 料理名稱（左） + 進度（右）
-      this.add.text(626, cardY + 10, card.recipe, {
+      this.add.text(626, cardY + 14, card.recipe, {
         fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
       })
 
-      this.add.text(774, cardY + 10, `${card.count}/${card.required}`, {
+      this.add.text(774, cardY + 14, `${card.count}/${card.required}`, {
         fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
       }).setOrigin(1, 0)
     }
