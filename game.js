@@ -127,17 +127,17 @@ class GameScene extends Phaser.Scene {
     graphics.lineStyle(2, 0x9b59b6, 1)
     graphics.strokeRect(600, 60, 200, 540)
 
-    // ----- 顧客區 (x=610, y=70, w=180, h=185) -----
+    // ----- 顧客區 (x=615, y=70, w=170, h=185) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 70, 180, 185)
+    graphics.fillRect(615, 70, 170, 185)
     graphics.lineStyle(1, 0xe74c3c, 0.8)
-    graphics.strokeRect(610, 70, 180, 185)
+    graphics.strokeRect(615, 70, 170, 185)
 
     // 顧客立繪 placeholder（放大佔滿卡片）
     graphics.fillStyle(0x34495e, 0.6)
-    graphics.fillRoundedRect(620, 75, 160, 140, 8)
+    graphics.fillRoundedRect(625, 75, 150, 140, 8)
     graphics.lineStyle(2, 0xe74c3c, 0.5)
-    graphics.strokeRoundedRect(620, 75, 160, 140, 8)
+    graphics.strokeRoundedRect(625, 75, 150, 140, 8)
     this.add.text(700, 140, '🧑‍🍳', {
       fontSize: '56px'
     }).setOrigin(0.5)
@@ -147,20 +147,20 @@ class GameScene extends Phaser.Scene {
       fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5)
 
-    // ===== 情緒圖示（顧客卡片右上角 36x36） =====
-    const emotionX = 770
-    const emotionY = 85
+    // ===== 情緒圖示（顧客卡片右上角 30x30） =====
+    const emotionX = 755
+    const emotionY = 95
     const emotionAnchors = { happy: '😊', angry: '😡', sad: '😢' }
 
     if (this.textures.exists('emotion_happy')) {
       // 圖片已載入，使用 Image 顯示
       this.emotionImage = this.add.image(emotionX, emotionY, 'emotion_happy')
-        .setDisplaySize(36, 36)
+        .setDisplaySize(30, 30)
       this.emotionText = null
     } else {
       // 圖片不存在，使用 Text emoji placeholder
       this.emotionText = this.add.text(emotionX, emotionY, emotionAnchors.happy, {
-        fontSize: '28px'
+        fontSize: '24px'
       }).setOrigin(0.5)
       this.emotionImage = null
     }
@@ -176,16 +176,16 @@ class GameScene extends Phaser.Scene {
       ease: 'Sine.easeInOut'
     })
 
-    // ----- 已完成料理區 (x=610, y=260, w=180, h=60) -----
+    // ----- 已完成料理區 (x=615, y=260, w=170, h=60) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 260, 180, 60)
+    graphics.fillRect(615, 260, 170, 60)
     graphics.lineStyle(1, 0x2ecc71, 0.8)
-    graphics.strokeRect(610, 260, 180, 60)
+    graphics.strokeRect(615, 260, 170, 60)
 
     // 5 個料理 placeholder（空格子，完成後顯示料理圖片）
     this.completedDishIcons = []
     for (let i = 0; i < 5; i++) {
-      const dx = 638 + i * 28
+      const dx = 644 + i * 28
       const dy = 290
       graphics.lineStyle(2, 0x7f8c8d, 0.4)
       graphics.strokeCircle(dx, dy, 13)
@@ -196,11 +196,11 @@ class GameScene extends Phaser.Scene {
       this.completedDishIcons.push(placeholder)
     }
 
-    // ----- 點餐任務區 (x=610, y=325, w=180, h=265) -----
+    // ----- 點餐任務區 (x=615, y=325, w=170, h=265) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 325, 180, 265)
+    graphics.fillRect(615, 325, 170, 265)
     graphics.lineStyle(1, 0xf39c12, 0.8)
-    graphics.strokeRect(610, 325, 180, 265)
+    graphics.strokeRect(615, 325, 170, 265)
 
     // 點餐任務區標題
     this.add.text(700, 335, '點餐任務', {
@@ -227,16 +227,16 @@ class GameScene extends Phaser.Scene {
 
       // 卡片背景
       graphics.fillStyle(0x1a252f, 0.8)
-      graphics.fillRect(618, cardY, 164, cardHeight)
+      graphics.fillRect(623, cardY, 154, cardHeight)
       graphics.lineStyle(1, 0xf39c12, 0.5)
-      graphics.strokeRect(618, cardY, 164, cardHeight)
+      graphics.strokeRect(623, cardY, 154, cardHeight)
 
       // 單行：配方 → 料理名稱（左） + 進度（右）
-      this.add.text(626, cardY + 14, card.recipe, {
+      this.add.text(631, cardY + 14, card.recipe, {
         fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
       })
 
-      this.add.text(774, cardY + 14, `${card.count}/${card.required}`, {
+      this.add.text(771, cardY + 14, `${card.count}/${card.required}`, {
         fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
       }).setOrigin(1, 0)
     }
