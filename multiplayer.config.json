@@ -1,0 +1,64 @@
+{
+  "$schema": "multiplayer-config-schema",
+  "$description": "多人遊戲配置範例 - 定義需要同步的遊戲元素",
+
+  "gameType": "arcade",
+
+  "syncObjects": [
+    {
+      "name": "player",
+      "description": "玩家控制的球拍",
+      "type": "controlled",
+      "syncProperties": ["x", "y"],
+      "syncFrequency": "realtime"
+    },
+    {
+      "name": "ball",
+      "description": "共享的球",
+      "type": "shared",
+      "syncProperties": ["x", "y", "velocityX", "velocityY"],
+      "authority": "host",
+      "syncFrequency": "snapshot"
+    },
+    {
+      "name": "bricks",
+      "description": "可破壞的磚塊",
+      "type": "destructible",
+      "syncEvents": ["destroy"],
+      "syncFrequency": "onEvent"
+    }
+  ],
+
+  "syncActions": [
+    {
+      "name": "launch",
+      "description": "發射球",
+      "authority": "host",
+      "data": ["velocityX", "velocityY"]
+    },
+    {
+      "name": "hit",
+      "description": "磚塊被擊中",
+      "authority": "any",
+      "data": ["objectId", "objectType"]
+    }
+  ],
+
+  "gameMode": "cooperative",
+  "maxPlayers": 2,
+
+  "snapshotConfig": {
+    "enabled": true,
+    "interval": 1500,
+    "includeProperties": ["score", "lives", "ballLaunched", "gameOver", "gameWin"]
+  },
+
+  "_comments": {
+    "gameType": "遊戲類型：arcade（街機）、racing（賽車）、puzzle（解謎）、turnbased（回合制）",
+    "syncObjects.type": "物件類型：controlled（玩家控制）、shared（共享）、destructible（可破壞）",
+    "syncObjects.authority": "更新權限：host（房主）、any（任何人）、owner（擁有者）",
+    "syncObjects.syncFrequency": "同步頻率：realtime（即時）、snapshot（快照）、onEvent（事件觸發）",
+    "syncActions.authority": "動作權限：host（房主）、any（任何人）",
+    "gameMode": "遊戲模式：cooperative（合作）、competitive（競爭）、freeforall（自由對戰）"
+  }
+}

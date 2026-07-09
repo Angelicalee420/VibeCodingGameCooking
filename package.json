@@ -1,0 +1,21 @@
+{
+  "name": "phaser-default-game",
+  "version": "1.0.0",
+  "description": "A new Phaser.js game created with AI",
+  "main": "index.html",
+  "scripts": {
+    "start": "live-server --port=3000 --open=index.html",
+    "serve": "http-server -p 3000 -o"
+  },
+  "keywords": [
+    "phaser",
+    "game",
+    "html5"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "live-server": "^1.2.2",
+    "http-server": "^14.1.1"
+  }
+}

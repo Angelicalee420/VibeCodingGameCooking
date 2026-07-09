@@ -1,0 +1,11 @@
+{
+  "name": "泡泡龍兼職去",
+  "version": "1.0.0",
+  "description": "",
+  "createdAt": "2026-07-05T06:02:18.535Z",
+  "updatedAt": "2026-07-09T04:04:09.510Z",
+  "width": 800,
+  "height": 600,
+  "physics": "arcade",
+  "templateType": "default"
+}
