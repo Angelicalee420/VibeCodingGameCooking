@@ -217,9 +217,9 @@ class GameScene extends Phaser.Scene {
     ]
 
     // 繪製最多 5 張料理卡片（單行佈局）
-    const cardHeight = 46
+    const cardHeight = 40
     const cardGap = 4
-    const cardStartY = 355
+    const cardStartY = 350
 
     for (let i = 0; i < 5; i++) {
       const card = dishCards[i]
@@ -232,11 +232,11 @@ class GameScene extends Phaser.Scene {
       graphics.strokeRect(623, cardY, 154, cardHeight)
 
       // 單行：配方 → 料理名稱（左） + 進度（右）
-      this.add.text(631, cardY + 14, card.recipe, {
+      this.add.text(631, cardY + 12, card.recipe, {
         fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
       })
 
-      this.add.text(771, cardY + 14, `${card.count}/${card.required}`, {
+      this.add.text(771, cardY + 12, `${card.count}/${card.required}`, {
         fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
       }).setOrigin(1, 0)
     }
