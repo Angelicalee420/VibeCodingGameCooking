@@ -16,11 +16,18 @@ class GameScene extends Phaser.Scene {
     this.currentBubbleGraphics = null
     this.nextBubbleGraphics = null
     this.swapHintText = null
+    // 情緒圖示相關
+    this.emotionImage = null
+    this.emotionText = null
+    this.currentEmotion = 'happy'
   }
 
   // 預載入資源
   preload() {
-    // 在這裡載入遊戲資源
+    // 載入情緒圖片（若檔案不存在則自動忽略，create 時改用 emoji）
+    this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
+    this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
+    this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
   }
 
   // 建立遊戲物件
@@ -150,6 +157,35 @@ class GameScene extends Phaser.Scene {
       fontSize: '11px', color: '#f39c12', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
+    // ===== 情緒圖示（顧客卡片右上角 36x36） =====
+    const emotionX = 772
+    const emotionY = 88
+    const emotionAnchors = { happy: '😊', angry: '😡', sad: '😢' }
+
+    if (this.textures.exists('emotion_happy')) {
+      // 圖片已載入，使用 Image 顯示
+      this.emotionImage = this.add.image(emotionX, emotionY, 'emotion_happy')
+        .setDisplaySize(36, 36)
+      this.emotionText = null
+    } else {
+      // 圖片不存在，使用 Text emoji placeholder
+      this.emotionText = this.add.text(emotionX, emotionY, emotionAnchors.happy, {
+        fontSize: '28px'
+      }).setOrigin(0.5)
+      this.emotionImage = null
+    }
+
+    // 情緒圖示浮動動畫
+    const emotionTarget = this.emotionImage || this.emotionText
+    this.tweens.add({
+      targets: emotionTarget,
+      y: emotionTarget.y - 4,
+      duration: 800,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    })
+
     // ----- 已完成料理區 (x=600, y=240, w=200, h=80) -----
     graphics.fillStyle(0x2c3e50, 0.6)
     graphics.fillRect(610, 248, 180, 64)
@@ -243,6 +279,21 @@ class GameScene extends Phaser.Scene {
     this.nextBubbleGraphics.fillCircle(this.nextBubbleX, this.nextBubbleY, 12)
     this.nextBubbleGraphics.lineStyle(2, this.nextBubbleColor, 0.8)
     this.nextBubbleGraphics.strokeCircle(this.nextBubbleX, this.nextBubbleY, 12)
+  }
+
+  // 切換顧客情緒圖示
+  setEmotion(emotion) {
+    const emotionAnchors = { happy: '😊', angry: '😡', sad: '😢' }
+    const imageKeys = { happy: 'emotion_happy', angry: 'emotion_angry', sad: 'emotion_sad' }
+    this.currentEmotion = emotion
+
+    if (this.emotionImage) {
+      if (this.textures.exists(imageKeys[emotion])) {
+        this.emotionImage.setTexture(imageKeys[emotion])
+      }
+    } else if (this.emotionText) {
+      this.emotionText.setText(emotionAnchors[emotion] || '')
+    }
   }
 
   // 遊戲更新迴圈
