@@ -345,58 +345,22 @@ class GameScene extends Phaser.Scene {
     this.initGrid()
   }
 
-  // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
+  // ===== 初始化六角盤面（5 排）=====
   initGrid() {
     this.grid = []
-    // 根據需求生成初始盤面
-    // 偶數列（0, 2, 4...）: 15 顆泡泡
-    // 奇數列（1, 3, 5...）: 14 顆泡泡
-    const rowConfigs = [
-      { row: 0, cols: 15 },  // 偶數列
-      { row: 1, cols: 14 },  // 奇數列
-      { row: 2, cols: 15 },  // 偶數列
-      { row: 3, cols: 14 },  // 奇數列
-      { row: 4, cols: 15 }   // 偶數列
-    ]
-
-    for (const config of rowConfigs) {
-      const row = config.row
-      const numCols = config.cols
+    const initialRows = 5
+    for (let row = 0; row < initialRows; row++) {
       this.grid[row] = []
-
-      // 計算該列的偏移量（置中）
-      const isOdd = row % 2 === 1
-      const offsetX = isOdd ? HEX_COL_W / 2 : 0
-      
-      // 計算盤面寬度，使泡泡置中
-      const totalWidth = numCols * HEX_COL_W
-      const startX = GAME_AREA_LEFT + (GAME_AREA_RIGHT - GAME_AREA_LEFT - totalWidth) / 2 + BUBBLE_RADIUS + offsetX
-
-      for (let i = 0; i < numCols; i++) {
-        // 直接計算世界座標，不依賴 hexToWorld（因為置中後列的起始位置改變）
-        const x = startX + i * HEX_COL_W
-        const y = GAME_AREA_TOP + BUBBLE_RADIUS + row * HEX_ROW_H
-
-        // 確保在遊戲區上下邊界內
-        if (y + BUBBLE_RADIUS > GAME_AREA_BOTTOM) {
-          this.grid[row][i] = null
+      const cols = maxColsForRow(row)
+      for (let col = 0; col < cols; col++) {
+        const pos = hexToWorld(col, row)
+        // 確保在遊戲區左右邊界內
+        if (pos.x - BUBBLE_RADIUS < GAME_AREA_LEFT || pos.x + BUBBLE_RADIUS > GAME_AREA_RIGHT) {
+          this.grid[row][col] = null
           continue
         }
-
         const type = randomType()
-        // 建立泡泡，但手動設定座標而非依賴 hexToWorld
-        const color = BUBBLE_COLORS[type]
-        const gfx = this.add.graphics().setDepth(5)
-        gfx.fillStyle(color, 1)
-        gfx.fillCircle(x, y, BUBBLE_RADIUS)
-        gfx.lineStyle(2, 0xffffff, 0.4)
-        gfx.strokeCircle(x, y, BUBBLE_RADIUS)
-
-        const label = this.add.text(x, y, BUBBLE_LABELS[type], {
-          fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-        }).setOrigin(0.5).setDepth(6)
-
-        this.grid[row][i] = { type, graphics: gfx, labelText: label, col: i, row }
+        this.grid[row][col] = this.createGridBubble(col, row, type)
       }
     }
   }
