@@ -221,6 +221,13 @@ class GameScene extends Phaser.Scene {
       if (!this.isGameOver) this.shootBubble()
     })
 
+    // 綁定滑鼠左鍵發射
+    this.input.on('pointerdown', (pointer) => {
+      if (pointer.leftButtonDown() && !this.isGameOver) {
+        this.shootBubble()
+      }
+    })
+
     // 綁定 X 鍵交換
     this.input.keyboard.on('keydown-X', () => {
       if (this.canSwap && !this.isGameOver) {
