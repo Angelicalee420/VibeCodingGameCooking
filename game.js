@@ -21,82 +21,127 @@ class GameScene extends Phaser.Scene {
 
     const graphics = this.add.graphics()
 
-    // ========== 上方狀態列 (800x40) ==========
-    // 狀態列背景
+    // ========== 上方 HUD 區 (800x60) ==========
     graphics.fillStyle(0x16213e, 1)
-    graphics.fillRect(0, 0, 800, 40)
+    graphics.fillRect(0, 0, 800, 60)
     graphics.lineStyle(1, 0x4a90d9, 1)
-    graphics.strokeRect(0, 0, 800, 40)
+    graphics.strokeRect(0, 0, 800, 60)
 
-    // 狀態列文字：分數、時間、顧客、階段
+    // HUD 文字：分數、時間、顧客、階段
     const statusStyle = { fontSize: '14px', color: '#e0e0e0', fontFamily: 'Arial' }
 
-    this.add.text(20, 12, '分數 0', statusStyle)
-    this.add.text(200, 12, '時間 00:00', statusStyle)
-    this.add.text(400, 12, '顧客 0', statusStyle)
-    this.add.text(580, 12, '階段 Lv1', statusStyle)
+    this.add.text(20, 22, '分數 0', statusStyle)
+    this.add.text(200, 22, '時間 00:00', statusStyle)
+    this.add.text(400, 22, '顧客 0', statusStyle)
+    this.add.text(580, 22, '階段 Lv1', statusStyle)
 
-    // ========== 左側泡泡區 (600x500, y從40開始) ==========
-    // 泡泡區背景
+    // ========== 左側泡泡遊戲區 (600x460, y=60~520) ==========
     graphics.fillStyle(0x0f3460, 0.4)
-    graphics.fillRect(0, 40, 600, 500)
-    // 泡泡區框線
+    graphics.fillRect(0, 60, 600, 460)
     graphics.lineStyle(2, 0x4a90d9, 1)
-    graphics.strokeRect(0, 40, 600, 500)
+    graphics.strokeRect(0, 60, 600, 460)
 
     // 泡泡區標籤
-    this.add.text(10, 48, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' })
+    this.add.text(10, 68, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' })
 
-    // ========== 右側顧客點餐區 (200x500, x從600開始) ==========
-    // 資訊區背景
-    graphics.fillStyle(0x16213e, 0.8)
-    graphics.fillRect(600, 40, 200, 500)
-    // 資訊區框線
-    graphics.lineStyle(2, 0x9b59b6, 1)
-    graphics.strokeRect(600, 40, 200, 500)
+    // ========== 下方發射區 (600x80, y=520~600) ==========
+    graphics.fillStyle(0x16213e, 0.9)
+    graphics.fillRect(0, 520, 600, 80)
+    graphics.lineStyle(2, 0xe74c3c, 1)
+    graphics.strokeRect(0, 520, 600, 80)
 
-    // 資訊區標題
-    this.add.text(700, 60, '顧客點餐', {
-      fontSize: '16px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
+    // 發射區標籤
+    this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' })
+
+    // 小廚師 placeholder（鍋子左側）
+    const chefX = 220
+    const chefY = 555
+    graphics.fillStyle(0x2c3e50, 0.8)
+    graphics.fillRect(chefX - 27, chefY - 35, 55, 70)
+    graphics.lineStyle(2, 0xf39c12, 0.6)
+    graphics.strokeRect(chefX - 27, chefY - 35, 55, 70)
+    this.add.text(chefX, chefY, '廚師', {
+      fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
-    // 分隔線
-    graphics.lineStyle(1, 0x9b59b6, 0.5)
-    graphics.lineBetween(610, 82, 790, 82)
+    // 鍋子（發射器）- 橢圓形 90x55
+    const cauldronX = 300
+    const cauldronY = 565
+    graphics.fillStyle(0x1a252f, 0.8)
+    graphics.fillEllipse(cauldronX, cauldronY, 90, 55)
+    graphics.lineStyle(3, 0xe67e22, 1)
+    graphics.strokeEllipse(cauldronX, cauldronY, 90, 55)
+    graphics.lineStyle(1, 0xf39c12, 0.6)
+    graphics.strokeEllipse(cauldronX, cauldronY, 60, 35)
+    this.add.text(cauldronX, cauldronY, '鍋', {
+      fontSize: '16px', color: '#e67e22', fontFamily: 'Arial', fontStyle: 'bold'
+    }).setOrigin(0.5)
 
-    // ----- 顧客區 (y=90~220) -----
+    // 目前泡泡（鍋子正上方中心）
+    const currentBubbleX = 300
+    const currentBubbleY = 525
+    graphics.fillStyle(0x1a252f, 0.8)
+    graphics.fillCircle(currentBubbleX, currentBubbleY, 16)
+    graphics.lineStyle(2, 0x3498db, 0.8)
+    graphics.strokeCircle(currentBubbleX, currentBubbleY, 16)
+
+    // 下一顆泡泡（鍋子右側）
+    const nextBubbleX = 420
+    const nextBubbleY = 555
+    graphics.fillStyle(0x1a252f, 0.8)
+    graphics.fillCircle(nextBubbleX, nextBubbleY, 12)
+    graphics.lineStyle(2, 0x2ecc71, 0.8)
+    graphics.strokeCircle(nextBubbleX, nextBubbleY, 12)
+
+    // 下一顆泡泡提示文字
+    this.add.text(nextBubbleX, nextBubbleY + 20, 'SPACE 交換', {
+      fontSize: '11px', color: '#2ecc71', fontFamily: 'Arial'
+    }).setOrigin(0.5)
+
+    // ========== 右側顧客任務區 (200x540, x=600, y=60) ==========
+    graphics.fillStyle(0x16213e, 0.8)
+    graphics.fillRect(600, 60, 200, 540)
+    graphics.lineStyle(2, 0x9b59b6, 1)
+    graphics.strokeRect(600, 60, 200, 540)
+
+    // ----- 顧客區 (x=600, y=60, w=200, h=180) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 90, 180, 130)
+    graphics.fillRect(610, 70, 180, 160)
     graphics.lineStyle(1, 0xe74c3c, 0.8)
-    graphics.strokeRect(610, 90, 180, 130)
+    graphics.strokeRect(610, 70, 180, 160)
 
     // 顧客區標題
-    this.add.text(700, 100, '目前顧客', {
+    this.add.text(700, 80, '目前顧客', {
       fontSize: '13px', color: '#e74c3c', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 顧客立繪 placeholder（圓形）
     graphics.lineStyle(2, 0xe74c3c, 0.5)
-    graphics.strokeCircle(700, 145, 25)
+    graphics.strokeCircle(700, 125, 25)
 
     // 顧客名稱
-    this.add.text(700, 178, '客人 A', {
+    this.add.text(700, 158, '客人 A', {
       fontSize: '12px', color: '#bdc3c7', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 倒數計時
-    this.add.text(700, 198, '30 秒', {
+    this.add.text(700, 178, '30 秒', {
       fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5)
 
-    // ----- 已完成料理區 (y=230~340) -----
+    // 顧客狀態
+    this.add.text(700, 198, '等候中', {
+      fontSize: '11px', color: '#f39c12', fontFamily: 'Arial'
+    }).setOrigin(0.5)
+
+    // ----- 已完成料理區 (x=600, y=240, w=200, h=80) -----
     graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 230, 180, 110)
+    graphics.fillRect(610, 248, 180, 64)
     graphics.lineStyle(1, 0x2ecc71, 0.8)
-    graphics.strokeRect(610, 230, 180, 110)
+    graphics.strokeRect(610, 248, 180, 64)
 
     // 已完成料理區標題
-    this.add.text(700, 240, '已完成料理', {
+    this.add.text(700, 256, '已完成料理', {
       fontSize: '13px', color: '#2ecc71', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
@@ -104,98 +149,66 @@ class GameScene extends Phaser.Scene {
     const dishColors = [0xe74c3c, 0x3498db, 0xf1c40f, 0x2ecc71, 0x9b59b6]
     for (let i = 0; i < 5; i++) {
       const dx = 630 + i * 34
-      const dy = 285
+      const dy = 292
       graphics.lineStyle(2, dishColors[i], 0.6)
-      graphics.strokeCircle(dx, dy, 14)
+      graphics.strokeCircle(dx, dy, 12)
     }
 
     // 料理計數
-    this.add.text(700, 318, '0 / 5', {
-      fontSize: '12px', color: '#7f8c8d', fontFamily: 'Arial'
-    }).setOrigin(0.5)
-
-    // ----- 點餐任務區 (y=350~530) -----
-    graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(610, 350, 180, 180)
-    graphics.lineStyle(1, 0xf39c12, 0.8)
-    graphics.strokeRect(610, 350, 180, 180)
-
-    // 點餐任務區標題
-    this.add.text(700, 362, '點餐任務', {
-      fontSize: '13px', color: '#f39c12', fontFamily: 'Arial'
-    }).setOrigin(0.5)
-
-    // 料理配方卡片
-    graphics.fillStyle(0x1a252f, 0.8)
-    graphics.fillRect(620, 380, 160, 50)
-    graphics.lineStyle(1, 0xf39c12, 0.5)
-    graphics.strokeRect(620, 380, 160, 50)
-    this.add.text(700, 393, '滷肉飯', {
-      fontSize: '13px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5)
-    this.add.text(700, 413, '米 + 肉', {
-      fontSize: '12px', color: '#bdc3c7', fontFamily: 'Arial'
-    }).setOrigin(0.5)
-
-    // 第二張配方卡片 placeholder
-    graphics.fillStyle(0x1a252f, 0.8)
-    graphics.fillRect(620, 440, 160, 50)
-    graphics.lineStyle(1, 0x7f8c8d, 0.5)
-    graphics.strokeRect(620, 440, 160, 50)
-    this.add.text(700, 453, '???', {
-      fontSize: '13px', color: '#7f8c8d', fontFamily: 'Arial'
-    }).setOrigin(0.5)
-    this.add.text(700, 473, '完成上一道解鎖', {
+    this.add.text(700, 310, '0 / 5', {
       fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
-    // ========== 下方發射區 (600x60, y從540開始) ==========
-    // 發射區背景
-    graphics.fillStyle(0x16213e, 0.9)
-    graphics.fillRect(0, 540, 600, 60)
-    // 發射區框線
-    graphics.lineStyle(2, 0xe74c3c, 1)
-    graphics.strokeRect(0, 540, 600, 60)
+    // ----- 點餐任務區 (x=600, y=320, w=200, h=280) -----
+    graphics.fillStyle(0x2c3e50, 0.6)
+    graphics.fillRect(610, 328, 180, 264)
+    graphics.lineStyle(1, 0xf39c12, 0.8)
+    graphics.strokeRect(610, 328, 180, 264)
 
-    // 發射區標籤
-    this.add.text(10, 548, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' })
-
-    // 目前泡泡（鍋子左側）
-    const currentBubbleX = 220
-    const currentBubbleY = 570
-    graphics.fillStyle(0x1a252f, 0.8)
-    graphics.fillCircle(currentBubbleX, currentBubbleY, 24)
-    graphics.lineStyle(2, 0x3498db, 0.8)
-    graphics.strokeCircle(currentBubbleX, currentBubbleY, 24)
-    this.add.text(currentBubbleX, currentBubbleY - 36, '目前', {
-      fontSize: '11px', color: '#3498db', fontFamily: 'Arial'
+    // 點餐任務區標題
+    this.add.text(700, 338, '點餐任務', {
+      fontSize: '13px', color: '#f39c12', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
-    // 鍋子（發射器）在左側發射區中央
-    const cauldronX = 300
-    const cauldronY = 570
+    // 料理卡片資料（假資料）
+    const dishCards = [
+      { name: '滷肉飯', recipe: '米 + 肉', count: 0, required: 3 },
+      { name: '魚排飯', recipe: '米 + 魚', count: 0, required: 2 },
+      { name: '蛋花湯', recipe: '蛋 + 水', count: 0, required: 1 },
+      { name: '炒青菜', recipe: '菜 + 油', count: 0, required: 2 },
+      { name: '滷蛋', recipe: '蛋 + 滷汁', count: 0, required: 1 }
+    ]
 
-    // 煉金鍋外圓
-    graphics.lineStyle(3, 0xe67e22, 1)
-    graphics.strokeCircle(cauldronX, cauldronY, 22)
-    // 煉金鍋內圓（裝飾）
-    graphics.lineStyle(1, 0xf39c12, 0.6)
-    graphics.strokeCircle(cauldronX, cauldronY, 14)
-    // 煉金鍋標籤
-    this.add.text(cauldronX, cauldronY, '鍋', {
-      fontSize: '14px', color: '#e67e22', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5)
+    // 繪製最多 5 張料理卡片
+    const cardHeight = 46
+    const cardGap = 4
+    const cardStartY = 352
 
-    // 下一顆泡泡（鍋子右側）
-    const nextBubbleX = 380
-    const nextBubbleY = 570
-    graphics.fillStyle(0x1a252f, 0.8)
-    graphics.fillCircle(nextBubbleX, nextBubbleY, 20)
-    graphics.lineStyle(2, 0x2ecc71, 0.8)
-    graphics.strokeCircle(nextBubbleX, nextBubbleY, 20)
-    this.add.text(nextBubbleX, nextBubbleY - 32, '下一顆', {
-      fontSize: '11px', color: '#2ecc71', fontFamily: 'Arial'
-    }).setOrigin(0.5)
+    for (let i = 0; i < 5; i++) {
+      const card = dishCards[i]
+      const cardY = cardStartY + i * (cardHeight + cardGap)
+
+      // 卡片背景
+      graphics.fillStyle(0x1a252f, 0.8)
+      graphics.fillRect(620, cardY, 160, cardHeight)
+      graphics.lineStyle(1, 0xf39c12, 0.5)
+      graphics.strokeRect(620, cardY, 160, cardHeight)
+
+      // 料理名稱
+      this.add.text(700, cardY + 10, card.name, {
+        fontSize: '12px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
+      }).setOrigin(0.5)
+
+      // 配方
+      this.add.text(700, cardY + 24, card.recipe, {
+        fontSize: '11px', color: '#bdc3c7', fontFamily: 'Arial'
+      }).setOrigin(0.5)
+
+      // 需求份數
+      this.add.text(700, cardY + 38, `${card.count} / ${card.required}`, {
+        fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
+      }).setOrigin(0.5)
+    }
   }
 
   // 遊戲更新迴圈
