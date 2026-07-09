@@ -361,7 +361,7 @@ class GameScene extends Phaser.Scene {
     // 這邊假設偶數列會是最寬的，因為有 15 顆
     const maxRowWidth = 15 * HEX_COL_W
     // 重新計算 globalGridOffsetX 以置中整個網格
-    globalGridOffsetX = GAME_AREA_LEFT + (GAME_AREA_RIGHT - GAME_AREA_LEFT - maxRowWidth) / 2
+    globalGridOffsetX = GAME_AREA_LEFT
 
     // 根據需求生成初始盤面
     // 偶數列（0, 2, 4...）: 15 顆泡泡
