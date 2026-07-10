@@ -373,17 +373,38 @@ class GameScene extends Phaser.Scene {
       }
     }
 
-    if (processedBubbles.length > 0) {
-      console.log(`運動員獎勵處理了 ${processedBubbles.length} 顆泡泡`)
-      // 如果有清除燒焦泡泡，需要執行浮空判定
-      const hasBurnedRemoved = processedBubbles.some(b => !b.frozen) // 檢查是否有燒焦泡泡被移除
-      if (hasBurnedRemoved) {
-        const floatingRemoved = this.removeFloatingBubbles()
-        if (floatingRemoved > 0) {
-          this.addScore(floatingRemoved * 20) // 浮空泡泡得分
-          console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+      if (processedBubbles.length > 0) {
+        console.log(`運動員獎勵處理了 ${processedBubbles.length} 顆泡泡`)
+        let burnedBubblesActuallyRemoved = false // 新增旗標，追蹤是否有燒焦泡泡被實際清除
+        
+        // 檢查 processedBubbles 中是否有泡泡在處理後不再是 frozen 且不是 burned 的（即燒焦泡泡被清除了）
+        // 這裡需要更精確地判斷：只有當處理的泡泡是 burned 狀態，並且被 removeGridBubble 移除了才算
+        // processedBubbles 陣列中儲存的是原始的 bubble 物件，需要檢查它們是否真的從 grid 中移除了
+
+        // 重新檢查是否有 burned 泡泡被清除 (因為 processedBubbles 裡面可能同時包含 frozen 和 burned 的原始泡泡)
+        // 更好的方式是在 removeGridBubble 的地方追蹤
+        // 由於 removeGridBubble 會真正從 grid 中移除，因此這裡檢查 processedBubbles 中是否有泡泡在移除前是 burned 狀態的
+        
+        // 在處理燒焦泡泡時設定此旗標
+        const initialBurnedBubbles = bubbles.filter(b => b.burned)
+        for (const bubble of initialBurnedBubbles) {
+          if (processedBubbles.includes(bubble) && !this.getBubbleAt(bubble.col, bubble.row)) {
+            // 如果泡泡在 processedBubbles 裡面，且它已經不在 grid 上了，代表它被清除了
+            burnedBubblesActuallyRemoved = true
+            break
+          }
         }
-      }
+        
+        // 只有在實際清除燒焦泡泡時才執行浮空判定
+        if (burnedBubblesActuallyRemoved) {
+          const floatingRemoved = this.removeFloatingBubbles()
+          if (floatingRemoved > 0) {
+            this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+            console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+          }
+        } else {
+          console.log('本次運動員獎勵沒有清除燒焦泡泡，不執行浮空判定。')
+        }
     } else {
       console.log('沒有冷凍或燒焦泡泡可處理，運動員獎勵無效')
     }
