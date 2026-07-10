@@ -732,12 +732,127 @@ class GameScene extends Phaser.Scene {
       name: recipe.name,
       ingredients: recipe.ingredients,
       image: recipe.image,
-      required: 1, // 每道料理需求數量固定為 1
+      required: 1, // 初始設定為 1，稍後依顧客階段設定實際需求份數
       progress: 0
     }));
-    this.completedDishes = []
-    this.completedDishNames = [] // 清空已完成料理名稱
-  }
+
+    // 根據顧客階段設定料理需求份數與總份數上限
+    customerNumber = this.customerCount + 1; // 從 1 開始計算顧客數
+    let maxTotalRequired = 0;
+
+    if (customerNumber >= 1 && customerNumber <= 10) {
+      // 第 1～10 位顧客：每道料理固定需求 1 份。
+      this.currentOrders.forEach(order => {
+        order.required = 1;
+      });
+      maxTotalRequired = this.currentOrders.length; // 總份數就是任務數量
+    } else if (customerNumber >= 11 && customerNumber <= 15) {
+      // 第 11～15 位顧客：每道料理隨機需求 1～2 份。所有任務合計最多 3 份。
+      maxTotalRequired = 3;
+      let currentTotalRequired = 0;
+      this.currentOrders.forEach(order => {
+        if (currentTotalRequired < maxTotalRequired) {
+          order.required = Phaser.Math.Between(1, 2);
+          if (currentTotalRequired + order.required > maxTotalRequired) {
+            order.required = maxTotalRequired - currentTotalRequired;
+          }
+          currentTotalRequired += order.required;
+        } else {
+          order.required = 0; // 如果已達上限，則後續料理需求為 0
+        }
+      });
+    } else if (customerNumber >= 16 && customerNumber <= 20) {
+      // 第 16～20 位顧客：每道料理隨機需求 1～2 份。所有任務合計最多 4 份。
+      maxTotalRequired = 4;
+      let currentTotalRequired = 0;
+      this.currentOrders.forEach(order => {
+        if (currentTotalRequired < maxTotalRequired) {
+          order.required = Phaser.Math.Between(1, 2);
+          if (currentTotalRequired + order.required > maxTotalRequired) {
+            order.required = maxTotalRequired - currentTotalRequired;
+          }
+          currentTotalRequired += order.required;
+        } else {
+          order.required = 0;
+        }
+      });
+    } else if (customerNumber >= 21 && customerNumber <= 30) {
+      // 第 21～30 位顧客：每道料理隨機需求 1～3 份。所有任務合計最多 6 份。最多只能有一張任務要求 3 份。
+      maxTotalRequired = 6;
+      let currentTotalRequired = 0;
+      let threeRequiredDishesCount = 0;
+      this.currentOrders.forEach(order => {
+        if (currentTotalRequired < maxTotalRequired) {
+          let required = Phaser.Math.Between(1, 3);
+          if (required === 3 && threeRequiredDishesCount >= 1) {
+            required = Phaser.Math.Between(1, 2); // 限制只能有一張要求 3 份
+          }
+          if (required === 3) {
+            threeRequiredDishesCount++;
+          }
+          
+          if (currentTotalRequired + required > maxTotalRequired) {
+            required = maxTotalRequired - currentTotalRequired;
+          }
+          currentTotalRequired += required;
+          order.required = required;
+        } else {
+          order.required = 0;
+        }
+      });
+    } else if (customerNumber >= 31) {
+      // 第 31 位以後：每道料理隨機需求 1～3 份。所有任務合計最多 8 份。最多只能有一張任務要求 3 份。其餘任務最多要求 2 份。
+      maxTotalRequired = 8;
+      let currentTotalRequired = 0;
+      let threeRequiredDishesCount = 0;
+      this.currentOrders.forEach(order => {
+        if (currentTotalRequired < maxTotalRequired) {
+          let required = Phaser.Math.Between(1, 3);
+          if (required === 3 && threeRequiredDishesCount >= 1) {
+            required = Phaser.Math.Between(1, 2); // 限制只能有一張要求 3 份
+          }
+          if (required === 3) {
+            threeRequiredDishesCount++;
+          } else if (required === 2 && currentTotalRequired + required > maxTotalRequired && threeRequiredDishesCount < 1) {
+            // 如果任務合計已接近上限，並且沒有 3 份的任務，則將 2 份降為 1 份
+            required = 1;
+          }
+          
+          if (currentTotalRequired + required > maxTotalRequired) {
+            required = maxTotalRequired - currentTotalRequired;
+          }
+          currentTotalRequired += required;
+          order.required = required;
+        } else {
+          order.required = 0;
+        }
+      });
+    }
+    
+    // 如果因為上述限制導致總需求份數不足，需要重新調整。
+    // 這裡不做複雜的重分配，僅確保不會超過 maxTotalRequired
+    let actualTotalRequired = this.currentOrders.reduce((sum, order) => sum + order.required, 0);
+    if (actualTotalRequired > maxTotalRequired) {
+      // 如果超出了，則從後面的訂單開始減少，直到符合上限
+      for (let i = this.currentOrders.length - 1; i >= 0; i--) {
+        if (actualTotalRequired <= maxTotalRequired) break;
+        const order = this.currentOrders[i];
+        const diff = actualTotalRequired - maxTotalRequired;
+        if (order.required > 0) {
+          order.required = Math.max(0, order.required - diff);
+          actualTotalRequired -= diff;
+        }
+      }
+    }
+    
+    // 確保最終至少有一道料理有需求
+    if (this.currentOrders.every(order => order.required === 0) && this.currentOrders.length > 0) {
+      this.currentOrders[0].required = 1;
+    }
+     
+     this.completedDishes = []
+     this.completedDishNames = [] // 清空已完成料理名稱
+   }
 
   // ===== 初始化顧客資料 =====
   // ===== 初始化顧客資料 =====
@@ -1416,18 +1531,23 @@ class GameScene extends Phaser.Scene {
               // 2. 消除與它配對成功的相鄰泡泡
               this.removeGridBubble(n.col, n.row)
 
-              // 3. 該料理的任務進度由 0/1 更新為 1/1
-              if (order.progress === 0) { // 確保只加分一次
-                order.progress = 1
-                this.addScore(100) // 完成一份料理加 100 分
+              // 3. 該料理的任務進度增加 1
+              // 檢查該任務是否已完全滿足需求份數。若尚未滿足，則增加進度並加分
+              if (order.progress < order.required) {
+                order.progress += 1
+                this.addScore(100) // 每完成一份料理加 100 分
+              } else {
+                // 如果已經達到需求份數，則不增加進度也不重複加分
+                return true; // 仍然視為一次有效的消除，避免泡泡停留在盤面
               }
+
 
           // 4. 更新右側對應任務卡
           this.updateTaskCards()
 
-          // 5. 在上方「已完成料理區」的第一個空位置顯示該料理
-          // 確保不重複添加已完成的料理名稱
-          if (!this.completedDishNames.includes(order.name)) {
+          // 5. 在上方「已完成料理區」顯示已完成的料理
+          // 只有當該料理的需求份數全部完成時才標記為完成
+          if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
             this.completedDishNames.push(order.name)
             this.updateCompletedDishes()
           }
