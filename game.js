@@ -197,6 +197,8 @@ class GameScene extends Phaser.Scene {
       this.unfreezeBubblesReward()
     } else if (rewardType === 'clearBottomBubbles') {
       this.clearBottomBubblesReward()
+    } else if (rewardType === 'smallExplosion') {
+      this.smallExplosionReward()
     }
   }
 
@@ -278,10 +280,51 @@ class GameScene extends Phaser.Scene {
       console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
     }
   }
-  preload() {
-    this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
-    this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
-    this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
+
+
+  // ===== 小範圍爆炸獎勵 (老爺爺) =====
+  smallExplosionReward() {
+    const existingBubbles = []
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const bubble = this.grid[row][col]
+        if (bubble) {
+          existingBubbles.push({ col, row })
+        }
+      }
+    }
+
+    if (existingBubbles.length === 0) {
+      console.log('盤面沒有泡泡可觸發爆炸，獎勵無效')
+      return
+    }
+
+    // 隨機選擇一個存在的泡泡作為中心
+    const center = Phaser.Utils.Array.GetRandom(existingBubbles)
+    console.log(`觸發小範圍爆炸，中心點: (${center.col}, ${center.row})`)
+
+    // 爆炸範圍包括中心泡泡及其相鄰 6 個方向
+    const bubblesToClear = [{ col: center.col, row: center.row }]
+    const neighbors = hexNeighbors(center.col, center.row)
+    for (const n of neighbors) {
+      // 檢查相鄰位置是否有泡泡
+      if (this.getBubbleAt(n.col, n.row)) {
+        bubblesToClear.push(n)
+      }
+    }
+
+    // 清除爆炸範圍內的泡泡
+    for (const bubblePos of bubblesToClear) {
+      this.removeGridBubble(bubblePos.col, bubblePos.row)
+    }
+
+    // 爆炸結束後執行浮空判定
+    const floatingRemoved = this.removeFloatingBubbles()
+    if (floatingRemoved > 0) {
+      this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+      console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+    }
   }
 
   // 建立遊戲物件
