@@ -570,26 +570,51 @@ class GameScene extends Phaser.Scene {
     this.setEmotion(emotion)
 
     this.time.delayedCall(2000, () => {
-      // 隨機選取最多 5 顆普通食材泡泡並冷凍
-      const normalBubbles = []
-      for (let r = 0; r < this.grid.length; r++) {
-        if (!this.grid[r]) continue
-        for (let c = 0; c < this.grid[r].length; c++) {
-          const bubble = this.grid[r][c]
-          if (bubble && !bubble.frozen) { // 確保只選擇普通且未冷凍的泡泡
-            normalBubbles.push(bubble)
+      // 50% 機率冷凍事件，50% 機率燒焦事件
+      if (Math.random() < 0.5) {
+        // 冷凍事件
+        const normalBubbles = []
+        for (let r = 0; r < this.grid.length; r++) {
+          if (!this.grid[r]) continue
+          for (let c = 0; c < this.grid[r].length; c++) {
+            const bubble = this.grid[r][c]
+            if (bubble && !bubble.frozen && !bubble.burned) { // 確保只選擇普通、未冷凍、未燒焦的泡泡
+              normalBubbles.push(bubble)
+            }
           }
         }
-      }
 
-      // 隨機打亂並選取最多 5 顆
-      Phaser.Utils.Array.Shuffle(normalBubbles)
-      const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+        // 隨機打亂並選取最多 5 顆
+        Phaser.Utils.Array.Shuffle(normalBubbles)
+        const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
 
-      for (const bubble of bubblesToFreeze) {
-        bubble.frozen = true
-        // 更新冷凍泡泡外觀
-        this.updateFrozenBubbleAppearance(bubble)
+        for (const bubble of bubblesToFreeze) {
+          bubble.frozen = true
+          bubble.burned = false // 確保不與燒焦同時存在
+          this.updateBubbleAppearance(bubble) // 使用統一的更新函式
+        }
+      } else {
+        // 燒焦事件
+        const normalBubbles = []
+        for (let r = 0; r < this.grid.length; r++) {
+          if (!this.grid[r]) continue
+          for (let c = 0; c < this.grid[r].length; c++) {
+            const bubble = this.grid[r][c]
+            if (bubble && !bubble.frozen && !bubble.burned) { // 確保只選擇普通、未冷凍、未燒焦的泡泡
+              normalBubbles.push(bubble)
+            }
+          }
+        }
+
+        // 隨機打亂並選取最多 5 顆
+        Phaser.Utils.Array.Shuffle(normalBubbles)
+        const bubblesToBurn = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+        for (const bubble of bubblesToBurn) {
+          bubble.burned = true
+          bubble.frozen = false // 確保不與冷凍同時存在
+          this.updateBubbleAppearance(bubble) // 使用統一的更新函式
+        }
       }
 
       this.resetCustomerAndOrders()
@@ -597,8 +622,8 @@ class GameScene extends Phaser.Scene {
     }, [], this)
   }
 
-  // ===== 更新冷凍泡泡外觀 =====
-  updateFrozenBubbleAppearance(bubble) {
+  // ===== 更新泡泡外觀（統一處理冷凍和燒焦）=====
+  updateBubbleAppearance(bubble) {
     if (!bubble || !bubble.graphics) return
 
     // 清除舊的繪圖
@@ -615,20 +640,29 @@ class GameScene extends Phaser.Scene {
     if (bubble.frozen) {
       bubble.graphics.lineStyle(3, 0x87ceeb, 1) // 淺藍色描邊
       bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS - 1)
-      // 可以在這裡添加雪花符號或其他視覺效果
-      // 例如：
-      // if (!bubble.snowflakeText) {
-      //   bubble.snowflakeText = this.add.text(pos.x, pos.y - BUBBLE_RADIUS / 2, '❄️', { fontSize: '16px' }).setOrigin(0.5).setDepth(7);
-      // } else {
-      //   bubble.snowflakeText.setPosition(pos.x, pos.y - BUBBLE_RADIUS / 2).setVisible(true);
-      // }
+    } else if (bubble.burned) {
+      bubble.graphics.lineStyle(3, 0x5a2d0c, 1) // 深棕色描邊 (燒焦)
+      bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS - 1)
+      // 可以在這裡添加火或其他視覺效果
+      // bubble.labelText.setText('🔥'); // 暫時用 emoji 表示燒焦
     } else {
+      // 正常狀態
       bubble.graphics.lineStyle(2, 0xffffff, 0.4)
       bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS)
-      // if (bubble.snowflakeText) {
-      //   bubble.snowflakeText.setVisible(false);
-      // }
     }
+
+    // 更新文字層級確保在描邊之上
+    if (bubble.labelText) {
+      bubble.labelText.setDepth(bubble.graphics.depth + 1);
+    }
+  }
+
+  // ===== 更新冷凍泡泡外觀 =====
+  // 這個函數已棄用，因為現在統一使用 updateBubbleAppearance
+  // 但為了避免潛在的錯誤，先保留一個空函數或日誌警告
+  updateFrozenBubbleAppearance(bubble) {
+    console.warn("updateFrozenBubbleAppearance is deprecated. Use updateBubbleAppearance instead.")
+    this.updateBubbleAppearance(bubble)
   }
 
   // ===== 重設顧客與訂單 =====
@@ -693,7 +727,7 @@ class GameScene extends Phaser.Scene {
       fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(6)
 
-    const bubble = { type, graphics: gfx, labelText: label, col, row, frozen: false }
+    const bubble = { type, graphics: gfx, labelText: label, col, row, frozen: false, burned: false }
     this.updateFrozenBubbleAppearance(bubble)
     return bubble
   }
