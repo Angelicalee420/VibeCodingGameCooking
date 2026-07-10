@@ -566,6 +566,8 @@ class GameScene extends Phaser.Scene {
 
   // ===== 重設顧客與訂單 =====
   resetCustomerAndOrders() {
+    // 清空情緒區
+    this.setEmotion(null)
     // 重新初始化顧客
     this.initCustomer()
     // 重新初始化訂單
@@ -1049,7 +1051,7 @@ class GameScene extends Phaser.Scene {
             this.customerPass()
           }
 
-          // 設定顧客情緒
+          // 設定顧客情緒: 只有當所有任務都完成時才設置，已移到下方 allTasksCompleted 判斷式中。
 
 
           // 一次發射最多完成一份料理
