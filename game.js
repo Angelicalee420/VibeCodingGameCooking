@@ -201,6 +201,8 @@ class GameScene extends Phaser.Scene {
       this.smallExplosionReward()
     } else if (rewardType === 'prioritizeFrozenBurned') {
       this.prioritizeFrozenBurnedReward()
+    } else if (rewardType === 'clearRandomBurnedBubbles') {
+      this.clearRandomBurnedBubblesReward()
     }
   }
 
