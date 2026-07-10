@@ -153,6 +153,7 @@ class GameScene extends Phaser.Scene {
     // 分數
     this.score = 0
     this.scoreText = null
+    this.customerCount = 0
 
     // 任務資料
     this.currentOrders = []
@@ -161,6 +162,16 @@ class GameScene extends Phaser.Scene {
 
     // 顧客資料
     this.currentCustomer = null
+    this.customerCount = 0
+    this.customerCountText = null
+
+    // 顧客倒數計時
+    this.customerTimer = 30 // 初始 30 秒
+    this.customerTimerText = null
+    this.customerTimerEvent = null // 計時器事件
+
+    // 確保流程安全，避免重複觸發
+    this.isCustomerTransitioning = false
   }
 
   // 預載入資源
@@ -186,7 +197,7 @@ class GameScene extends Phaser.Scene {
 
     this.scoreText = this.add.text(20, 22, '分數 0', statusStyle)
     this.add.text(200, 22, '時間 00:00', statusStyle)
-    this.add.text(400, 22, '顧客 0', statusStyle)
+    this.customerCountText = this.add.text(400, 22, `顧客 ${this.customerCount}`, statusStyle)
     this.add.text(580, 22, '階段 Lv1', statusStyle)
 
     // ========== 左側泡泡遊戲區 (600x460, y=60~520) ==========
@@ -308,9 +319,12 @@ class GameScene extends Phaser.Scene {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5)
 
-    this.add.text(700, 240, '30 秒', {
+    this.customerTimerText = this.add.text(700, 240, '30 秒', {
       fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5)
+
+    // 初始化顧客倒數計時器
+    this.initCustomerTimer()
 
     // 情緒圖示
     const emotionX = 755
@@ -466,10 +480,91 @@ class GameScene extends Phaser.Scene {
   }
 
   // ===== 初始化顧客資料 =====
+  // ===== 初始化顧客資料 =====
   initCustomer() {
     this.currentCustomer = Phaser.Utils.Array.GetRandom(CUSTOMERS)
     this.customerImageText.setText(this.currentCustomer.image)
     this.customerNameText.setText(this.currentCustomer.name)
+  }
+
+  // ===== 初始化顧客倒數計時器 =====
+  initCustomerTimer() {
+    if (this.customerTimerEvent) {
+      this.customerTimerEvent.remove(false)
+    }
+    this.customerTimer = 30
+    this.customerTimerText.setText(`${this.customerTimer} 秒`)
+    this.customerTimerEvent = this.time.addEvent({
+      delay: 1000,
+      callback: this.customerCountdown, 
+      callbackScope: this,
+      loop: true
+    })
+  }
+
+  // ===== 顧客倒數計時 =====
+  customerCountdown() {
+    if (this.isGameOver || this.isCustomerTransitioning) return
+    this.customerTimer--
+    this.customerTimerText.setText(`${this.customerTimer} 秒`)
+    if (this.customerTimer <= 0) {
+      this.customerTimerEvent.remove(false)
+      // 檢查是否所有任務都已完成
+      const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+      if (!allTasksCompleted) {
+        this.customerFail()
+      } else {
+        // 如果計時結束但所有任務都完成了，也算成功 (防呆)
+        this.customerPass()
+      }
+    }
+  }
+
+  // ===== 顧客成功處理 =====
+  customerPass() {
+    if (this.isCustomerTransitioning) return
+    this.isCustomerTransitioning = true
+    
+    this.customerCount++
+    this.customerCountText.setText(`顧客 ${this.customerCount}`)
+    this.setEmotion('happy')
+
+    this.time.delayedCall(2000, () => {
+      this.resetCustomerAndOrders()
+      this.isCustomerTransitioning = false
+    }, [], this)
+  }
+
+  // ===== 顧客失敗處理 =====
+  customerFail() {
+    if (this.isCustomerTransitioning) return
+    this.isCustomerTransitioning = true
+
+    this.customerCount++
+    this.customerCountText.setText(`顧客 ${this.customerCount}`)
+
+    // 隨機顯示生氣或傷心情緒
+    const emotion = Phaser.Utils.Array.GetRandom(['angry', 'sad'])
+    this.setEmotion(emotion)
+
+    this.time.delayedCall(2000, () => {
+      this.resetCustomerAndOrders()
+      this.isCustomerTransitioning = false
+    }, [], this)
+  }
+
+  // ===== 重設顧客與訂單 =====
+  resetCustomerAndOrders() {
+    // 重新初始化顧客
+    this.initCustomer()
+    // 重新初始化訂單
+    this.initOrders()
+    this.updateTaskCards()
+    // 清空已完成料理區
+    this.completedDishNames = []
+    this.updateCompletedDishes()
+    // 重設倒數計時
+    this.initCustomerTimer()
   }
 
 
@@ -929,6 +1024,13 @@ class GameScene extends Phaser.Scene {
           // 播放成功音效 (若有)
           // this.sound.play('dish_complete_sound')
 
+          // 檢查所有任務是否都已完成
+          const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+          if (allTasksCompleted) {
+            this.customerTimerEvent.remove(false)
+            this.customerPass()
+          }
+
           // 設定顧客情緒
           this.setEmotion('happy')
 
@@ -1034,6 +1136,9 @@ class GameScene extends Phaser.Scene {
     this.isGameOver = true
     this.canShoot = false
     this.canSwap = false
+    if (this.customerTimerEvent) {
+      this.customerTimerEvent.remove(false)
+    }
 
     // 黑色半透明遮罩
     const overlay = this.add.graphics().setDepth(20)
@@ -1056,14 +1161,13 @@ class GameScene extends Phaser.Scene {
     // 點擊重新開始
     this.input.once('pointerdown', () => {
       this.scene.restart()
-      // 重新選擇顧客
-
     })
   }
 
   // ===== 遊戲更新迴圈 =====
   update(time, delta) {
     if (this.isGameOver) return
+    if (this.isCustomerTransitioning) return
 
     // 更新飛行泡泡
     this.updateFlyingBubble(delta)
