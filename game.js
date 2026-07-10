@@ -329,27 +329,38 @@ class GameScene extends Phaser.Scene {
     // 情緒圖示
     const emotionX = 755
     const emotionY = 95
-    const emotionAnchors = { happy: '😊', angry: '😡', sad: '😢' }
 
     if (this.textures.exists('emotion_happy')) {
-      this.emotionImage = this.add.image(emotionX, emotionY, 'emotion_happy').setDisplaySize(30, 30)
+      this.emotionImage = this.add.image(emotionX, emotionY, 'emotion_happy').setDisplaySize(30, 30).setVisible(false)
       this.emotionText = null
     } else {
-      this.emotionText = this.add.text(emotionX, emotionY, emotionAnchors.happy, {
+      this.emotionText = this.add.text(emotionX, emotionY, '', {
         fontSize: '24px'
       }).setOrigin(0.5)
       this.emotionImage = null
     }
 
-    const emotionTarget = this.emotionImage || this.emotionText
-    this.tweens.add({
-      targets: emotionTarget,
-      y: emotionTarget.y - 4,
-      duration: 800,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    })
+    // 如果 emotionImage 存在，則套用動畫
+    if (this.emotionImage) {
+      this.tweens.add({
+        targets: this.emotionImage,
+        y: this.emotionImage.y - 4,
+        duration: 800,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      })
+    } else if (this.emotionText) {
+      // 如果 emotionText 存在，則套用動畫
+      this.tweens.add({
+        targets: this.emotionText,
+        y: this.emotionText.y - 4,
+        duration: 800,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      })
+    }
 
     // ----- 已完成料理區 -----
     graphics.fillStyle(0x2c3e50, 0.6)
@@ -662,11 +673,18 @@ class GameScene extends Phaser.Scene {
     const imageKeys = { happy: 'emotion_happy', angry: 'emotion_angry', sad: 'emotion_sad' }
     this.currentEmotion = emotion
     if (this.emotionImage) {
-      if (this.textures.exists(imageKeys[emotion])) {
+      if (emotion === null) {
+        this.emotionImage.setVisible(false)
+      } else if (this.textures.exists(imageKeys[emotion])) {
         this.emotionImage.setTexture(imageKeys[emotion])
+        this.emotionImage.setVisible(true)
       }
     } else if (this.emotionText) {
-      this.emotionText.setText(emotionAnchors[emotion] || '')
+      if (emotion === null) {
+        this.emotionText.setText('')
+      } else {
+        this.emotionText.setText(emotionAnchors[emotion] || '')
+      }
     }
   }
 
