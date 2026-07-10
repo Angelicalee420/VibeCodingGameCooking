@@ -1155,8 +1155,8 @@ class GameScene extends Phaser.Scene {
 
             const orderIngredients = [...order.ingredients].sort()
 
-            // 新增：如果配方中的任一顆泡泡為冷凍狀態，則不得完成料理
-            if (centerBubble.frozen || neighborBubble.frozen) {
+            // 新增：如果配方中的任一顆泡泡為冷凍或燒焦狀態，則不得完成料理
+            if (centerBubble.frozen || neighborBubble.frozen || centerBubble.burned || neighborBubble.burned) {
               continue // 跳過當前訂單，不完成料理
             }
 
