@@ -549,6 +549,7 @@ class GameScene extends Phaser.Scene {
 
   // ===== 顧客成功處理 =====
   customerPass() {
+    console.log('進入 customerPass 函式')
     if (this.isCustomerTransitioning) return
     this.isCustomerTransitioning = true
     
@@ -672,6 +673,7 @@ class GameScene extends Phaser.Scene {
 
   // ===== 重設顧客與訂單 =====
   resetCustomerAndOrders() {
+    console.log('進入 resetCustomerAndOrders 函式')
     // 清空情緒區
     this.setEmotion(null)
     // 重新初始化顧客
@@ -1187,7 +1189,8 @@ class GameScene extends Phaser.Scene {
 
           // 檢查所有任務是否都已完成
           const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
-          if (allTasksCompleted) {
+          if (allTasksCompleted && !this.isCustomerTransitioning) { // 確保只在所有任務完成且未處於轉換中時觸發
+            console.log('所有訂單完成，觸發顧客成功流程！')
             this.customerTimerEvent.remove(false)
             this.customerPass()
           }
