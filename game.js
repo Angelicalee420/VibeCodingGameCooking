@@ -1575,8 +1575,61 @@ class GameScene extends Phaser.Scene {
     // 更新飛行泡泡
     this.updateFlyingBubble(delta)
 
-    // 繪製瞄準線（僅在可射擊且無飛行泡泡時）
-    this.drawAimLine()
+     // 繪製瞄準線（僅在可射擊且無飛行泡泡時）
+     this.drawAimLine()
+   }
+
+  // ===== 隨機清除最多 5 個燒焦泡泡獎勵 (小朋友) =====
+  clearRandomBurnedBubblesReward() {
+    // 1. 收集盤面上所有燒焦泡泡
+    const allBurnedBubbles = []
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const bubble = this.grid[row][col]
+        if (bubble && bubble.burned) {
+          allBurnedBubbles.push({ bubble: bubble, col: col, row: row })
+        }
+      }
+    }
+
+    // 2. 隨機選取最多 5 顆燒焦泡泡。若燒焦泡泡少於 5 顆，就全部清除。
+    // 3. 被選中的燒焦泡泡直接整顆清除。
+    let bubblesToClear = []
+    if (allBurnedBubbles.length > 0) {
+      Phaser.Utils.Array.Shuffle(allBurnedBubbles)
+      bubblesToClear = allBurnedBubbles.slice(0, Math.min(5, allBurnedBubbles.length))
+    }
+
+    let actualClearedCount = 0
+    if (bubblesToClear.length > 0) {
+      console.log(`小朋友獎勵：準備清除 ${bubblesToClear.length} 顆燒焦泡泡`)
+      for (const item of bubblesToClear) {
+        this.removeGridBubble(item.col, item.row)
+        actualClearedCount++
+      }
+    } else {
+      console.log('小朋友獎勵：盤面上沒有燒焦泡泡可清除。')
+    }
+
+    // 8. 有實際清除燒焦泡泡時，執行既有浮空判定。
+    if (actualClearedCount > 0) {
+      console.log(`小朋友獎勵：實際清除了 ${actualClearedCount} 顆燒焦泡泡，執行浮空判定。`)
+      const floatingRemoved = this.removeFloatingBubbles()
+      if (floatingRemoved > 0) {
+        // 9. 浮空泡泡依既有分數規則處理。
+        this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+        console.log(`小朋友獎勵：浮空判定清除了 ${floatingRemoved} 顆浮空泡泡。`)
+      }
+    } else {
+      console.log('小朋友獎勵：沒有清除任何燒焦泡泡，不執行浮空判定。')
+    }
+
+    // 不影響冷凍泡泡 (邏輯上已保證，因為只針對 burned 泡泡操作)
+    // 不足 5 顆時，不補清普通泡泡 (邏輯上已保證，只處理 burned 泡泡)
+    // 若沒有燒焦泡泡，不發生任何效果 (已在前面判斷)
+    // 無論盤面是否存在燒焦泡泡，獎勵處理完成後，都必須正常繼續原本的顧客成功流程
+    // 這部分由 customerPass 函式處理延遲呼叫 resetCustomerAndOrders() 來確保。
   }
 }
 
