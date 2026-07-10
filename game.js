@@ -377,14 +377,14 @@ class GameScene extends Phaser.Scene {
       this.taskCardTexts.push({ ingredientText, nameText, countText })
     }
 
+    // ========== 初始化任務資料 ==========
+    this.initOrders()
+
     // 更新任務卡顯示
     this.updateTaskCards()
 
     // ========== 初始化泡泡盤面 ==========
     this.initGrid()
-
-    // ========== 初始化任務資料 ==========
-    this.initOrders()
   }
 
   // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
