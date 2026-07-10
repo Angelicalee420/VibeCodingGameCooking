@@ -190,8 +190,53 @@ class GameScene extends Phaser.Scene {
 
   // ===== 觸發顧客成功獎勵 =====
   triggerReward(rewardType) {
-    // 這裡只建立獎勵分類與觸發關係，不實作任何實際效果
+    // 根據獎勵類型觸發相應效果
     console.log(`觸發獎勵：${CUSTOMER_REWARD_TYPES[rewardType]} (${rewardType})`)
+    
+    if (rewardType === 'clearFrozenBubbles') {
+      this.clearFrozenBubblesReward()
+    }
+  }
+
+  // ===== 清除冷凍泡泡獎勵 =====
+  clearFrozenBubblesReward() {
+    // 收集盤面上所有的冷凍泡泡
+    const frozenBubbles = []
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const bubble = this.grid[row][col]
+        if (bubble && bubble.frozen) {
+          frozenBubbles.push({ bubble, col, row })
+        }
+      }
+    }
+
+    // 若盤面沒有冷凍泡泡，則不發生任何效果
+    if (frozenBubbles.length === 0) {
+      console.log('盤面上沒有冷凍泡泡，獎勵無效')
+      return
+    }
+
+    // 隨機打亂冷凍泡泡陣列
+    Phaser.Utils.Array.Shuffle(frozenBubbles)
+
+    // 取出最多 5 顆冷凍泡泡進行清除
+    const bubblesToClear = frozenBubbles.slice(0, Math.min(5, frozenBubbles.length))
+
+    console.log(`清除 ${bubblesToClear.length} 顆冷凍泡泡`)
+
+    // 逐一清除這些冷凍泡泡
+    for (const item of bubblesToClear) {
+      this.removeGridBubble(item.col, item.row)
+    }
+
+    // 清除冷凍泡泡後，檢查浮空泡泡
+    const floatingRemoved = this.removeFloatingBubbles()
+    if (floatingRemoved > 0) {
+      this.addScore(floatingRemoved * 20)
+      console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+    }
   }
 
 
@@ -574,6 +619,11 @@ class GameScene extends Phaser.Scene {
     this.customerCount++
     this.customerCountText.setText(`顧客 ${this.customerCount}`)
     this.setEmotion('happy')
+
+    // 觸發顧客成功獎勵
+    if (this.currentCustomer) {
+      this.triggerReward(this.currentCustomer.rewardType)
+    }
 
     this.time.delayedCall(2000, () => {
       this.resetCustomerAndOrders()
