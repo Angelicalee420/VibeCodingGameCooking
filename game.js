@@ -16,6 +16,15 @@ const LAUNCHER_Y = 565
 const BUBBLE_SPEED = 700
 
 // 六角格水平間距 = 直徑；垂直間距 = 半徑 * √3
+// ===== 顧客資料 =====
+const CUSTOMERS = [
+  { id: 'customer_01', name: '上班族', image: '🧑‍💼' },
+  { id: 'customer_02', name: '女學生', image: '👩‍🎓' },
+  { id: 'customer_03', name: '老爺爺', image: '👴' },
+  { id: 'customer_04', name: '運動員', image: '⛹️' },
+  { id: 'customer_05', name: '小朋友', image: '🧒' }
+]
+
 const HEX_COL_W = BUBBLE_RADIUS * 2
 const HEX_ROW_H = BUBBLE_RADIUS * Math.sqrt(3)
 
@@ -149,6 +158,9 @@ class GameScene extends Phaser.Scene {
     this.currentOrders = []
     this.completedDishes = []
     this.completedDishNames = [] // 新增，用於儲存已完成料理的名稱
+
+    // 顧客資料
+    this.currentCustomer = null
   }
 
   // 預載入資源
@@ -291,7 +303,10 @@ class GameScene extends Phaser.Scene {
     graphics.fillRoundedRect(625, 75, 150, 140, 8)
     graphics.lineStyle(2, 0xe74c3c, 0.5)
     graphics.strokeRoundedRect(625, 75, 150, 140, 8)
-    this.add.text(700, 140, '🧑‍🍳', { fontSize: '56px' }).setOrigin(0.5)
+    this.customerImageText = this.add.text(700, 140, '', { fontSize: '56px' }).setOrigin(0.5)
+    this.customerNameText = this.add.text(700, 215, '', {
+      fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+    }).setOrigin(0.5)
 
     this.add.text(700, 240, '30 秒', {
       fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
@@ -384,6 +399,9 @@ class GameScene extends Phaser.Scene {
     // 更新任務卡顯示
     this.updateTaskCards()
 
+    // ========== 初始化顧客 ==========
+    this.initCustomer()
+
     // ========== 初始化泡泡盤面 ==========
     this.initGrid()
   }
@@ -446,6 +464,14 @@ class GameScene extends Phaser.Scene {
     this.completedDishes = []
     this.completedDishNames = [] // 清空已完成料理名稱
   }
+
+  // ===== 初始化顧客資料 =====
+  initCustomer() {
+    this.currentCustomer = Phaser.Utils.Array.GetRandom(CUSTOMERS)
+    this.customerImageText.setText(this.currentCustomer.image)
+    this.customerNameText.setText(this.currentCustomer.name)
+  }
+
 
   // ===== 更新任務卡顯示 =====
   updateTaskCards() {
@@ -1030,6 +1056,8 @@ class GameScene extends Phaser.Scene {
     // 點擊重新開始
     this.input.once('pointerdown', () => {
       this.scene.restart()
+      // 重新選擇顧客
+      this.initCustomer()
     })
   }
 
