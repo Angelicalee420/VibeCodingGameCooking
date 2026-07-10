@@ -570,9 +570,65 @@ class GameScene extends Phaser.Scene {
     this.setEmotion(emotion)
 
     this.time.delayedCall(2000, () => {
+      // 隨機選取最多 5 顆普通食材泡泡並冷凍
+      const normalBubbles = []
+      for (let r = 0; r < this.grid.length; r++) {
+        if (!this.grid[r]) continue
+        for (let c = 0; c < this.grid[r].length; c++) {
+          const bubble = this.grid[r][c]
+          if (bubble && !bubble.frozen) { // 確保只選擇普通且未冷凍的泡泡
+            normalBubbles.push(bubble)
+          }
+        }
+      }
+
+      // 隨機打亂並選取最多 5 顆
+      Phaser.Utils.Array.Shuffle(normalBubbles)
+      const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+      for (const bubble of bubblesToFreeze) {
+        bubble.frozen = true
+        // 更新冷凍泡泡外觀
+        this.updateFrozenBubbleAppearance(bubble)
+      }
+
       this.resetCustomerAndOrders()
       this.isCustomerTransitioning = false
     }, [], this)
+  }
+
+  // ===== 更新冷凍泡泡外觀 =====
+  updateFrozenBubbleAppearance(bubble) {
+    if (!bubble || !bubble.graphics) return
+
+    // 清除舊的繪圖
+    bubble.graphics.clear()
+
+    const pos = hexToWorld(bubble.col, bubble.row)
+    const color = BUBBLE_COLORS[bubble.type]
+
+    // 重新繪製泡泡本體
+    bubble.graphics.fillStyle(color, 1)
+    bubble.graphics.fillCircle(pos.x, pos.y, BUBBLE_RADIUS)
+
+    // 如果是冷凍狀態，增加藍色描邊
+    if (bubble.frozen) {
+      bubble.graphics.lineStyle(3, 0x87ceeb, 1) // 淺藍色描邊
+      bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS - 1)
+      // 可以在這裡添加雪花符號或其他視覺效果
+      // 例如：
+      // if (!bubble.snowflakeText) {
+      //   bubble.snowflakeText = this.add.text(pos.x, pos.y - BUBBLE_RADIUS / 2, '❄️', { fontSize: '16px' }).setOrigin(0.5).setDepth(7);
+      // } else {
+      //   bubble.snowflakeText.setPosition(pos.x, pos.y - BUBBLE_RADIUS / 2).setVisible(true);
+      // }
+    } else {
+      bubble.graphics.lineStyle(2, 0xffffff, 0.4)
+      bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS)
+      // if (bubble.snowflakeText) {
+      //   bubble.snowflakeText.setVisible(false);
+      // }
+    }
   }
 
   // ===== 重設顧客與訂單 =====
@@ -637,7 +693,9 @@ class GameScene extends Phaser.Scene {
       fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(6)
 
-    return { type, graphics: gfx, labelText: label, col, row }
+    const bubble = { type, graphics: gfx, labelText: label, col, row, frozen: false }
+    this.updateFrozenBubbleAppearance(bubble)
+    return bubble
   }
 
   // 移除盤面格子的泡泡
