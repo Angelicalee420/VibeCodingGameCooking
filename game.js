@@ -710,8 +710,21 @@ class GameScene extends Phaser.Scene {
 
   // ===== 初始化任務資料 =====
   initOrders() {
-    // 隨機產生 1 到 2 道料理
-    const numOrders = Phaser.Math.Between(1, 2);
+    let numOrders = 0;
+    const customerNumber = this.customerCount + 1; // 從 1 開始計算顧客數
+
+    if (customerNumber >= 1 && customerNumber <= 5) {
+      numOrders = 1;
+    } else if (customerNumber >= 6 && customerNumber <= 10) {
+      numOrders = Phaser.Math.Between(1, 2); // 隨機 1 到 2 道料理
+    } else if (customerNumber >= 11 && customerNumber <= 20) {
+      numOrders = 2;
+    } else if (customerNumber >= 21 && customerNumber <= 30) {
+      numOrders = 3;
+    } else if (customerNumber >= 31) {
+      numOrders = 5;
+    }
+
     // 從所有料理中隨機選出 numOrders 道不同料理
     const shuffled = RECIPES.slice().sort(() => Math.random() - 0.5);
     this.currentOrders = shuffled.slice(0, numOrders).map(recipe => ({
