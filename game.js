@@ -740,114 +740,80 @@ class GameScene extends Phaser.Scene {
      let maxTotalRequired = 0;
 
     if (customerNumber >= 1 && customerNumber <= 10) {
-      // 第 1～10 位顧客：每道料理固定需求 1 份。
-      this.currentOrders.forEach(order => {
-        order.required = 1;
-      });
       maxTotalRequired = this.currentOrders.length; // 總份數就是任務數量
     } else if (customerNumber >= 11 && customerNumber <= 15) {
-      // 第 11～15 位顧客：每道料理隨機需求 1～2 份。所有任務合計最多 3 份。
       maxTotalRequired = 3;
-      let currentTotalRequired = 0;
-      this.currentOrders.forEach(order => {
-        if (currentTotalRequired < maxTotalRequired) {
-          order.required = Phaser.Math.Between(1, 2);
-          if (currentTotalRequired + order.required > maxTotalRequired) {
-            order.required = maxTotalRequired - currentTotalRequired;
-          }
-          currentTotalRequired += order.required;
-        } else {
-          order.required = 0; // 如果已達上限，則後續料理需求為 0
-        }
-      });
     } else if (customerNumber >= 16 && customerNumber <= 20) {
-      // 第 16～20 位顧客：每道料理隨機需求 1～2 份。所有任務合計最多 4 份。
       maxTotalRequired = 4;
-      let currentTotalRequired = 0;
-      this.currentOrders.forEach(order => {
-        if (currentTotalRequired < maxTotalRequired) {
-          order.required = Phaser.Math.Between(1, 2);
-          if (currentTotalRequired + order.required > maxTotalRequired) {
-            order.required = maxTotalRequired - currentTotalRequired;
-          }
-          currentTotalRequired += order.required;
-        } else {
-          order.required = 0;
-        }
-      });
     } else if (customerNumber >= 21 && customerNumber <= 30) {
-      // 第 21～30 位顧客：每道料理隨機需求 1～3 份。所有任務合計最多 6 份。最多只能有一張任務要求 3 份。
       maxTotalRequired = 6;
-      let currentTotalRequired = 0;
-      let threeRequiredDishesCount = 0;
-      this.currentOrders.forEach(order => {
-        if (currentTotalRequired < maxTotalRequired) {
-          let required = Phaser.Math.Between(1, 3);
-          if (required === 3 && threeRequiredDishesCount >= 1) {
-            required = Phaser.Math.Between(1, 2); // 限制只能有一張要求 3 份
-          }
-          if (required === 3) {
-            threeRequiredDishesCount++;
-          }
-          
-          if (currentTotalRequired + required > maxTotalRequired) {
-            required = maxTotalRequired - currentTotalRequired;
-          }
-          currentTotalRequired += required;
-          order.required = required;
-        } else {
-          order.required = 0;
-        }
-      });
     } else if (customerNumber >= 31) {
-      // 第 31 位以後：每道料理隨機需求 1～3 份。所有任務合計最多 8 份。最多只能有一張任務要求 3 份。其餘任務最多要求 2 份。
       maxTotalRequired = 8;
-      let currentTotalRequired = 0;
-      let threeRequiredDishesCount = 0;
-      this.currentOrders.forEach(order => {
-        if (currentTotalRequired < maxTotalRequired) {
-          let required = Phaser.Math.Between(1, 3);
-          if (required === 3 && threeRequiredDishesCount >= 1) {
-            required = Phaser.Math.Between(1, 2); // 限制只能有一張要求 3 份
-          }
-          if (required === 3) {
-            threeRequiredDishesCount++;
-          } else if (required === 2 && currentTotalRequired + required > maxTotalRequired && threeRequiredDishesCount < 1) {
-            // 如果任務合計已接近上限，並且沒有 3 份的任務，則將 2 份降為 1 份
-            required = 1;
-          }
-          
-          if (currentTotalRequired + required > maxTotalRequired) {
-            required = maxTotalRequired - currentTotalRequired;
-          }
-          currentTotalRequired += required;
-          order.required = required;
-        } else {
-          order.required = 0;
-        }
-      });
     }
-    
-    // 如果因為上述限制導致總需求份數不足，需要重新調整。
-    // 這裡不做複雜的重分配，僅確保不會超過 maxTotalRequired
-    let actualTotalRequired = this.currentOrders.reduce((sum, order) => sum + order.required, 0);
-    if (actualTotalRequired > maxTotalRequired) {
-      // 如果超出了，則從後面的訂單開始減少，直到符合上限
-      for (let i = this.currentOrders.length - 1; i >= 0; i--) {
-        if (actualTotalRequired <= maxTotalRequired) break;
-        const order = this.currentOrders[i];
-        const diff = actualTotalRequired - maxTotalRequired;
-        if (order.required > 0) {
-          order.required = Math.max(0, order.required - diff);
-          actualTotalRequired -= diff;
+
+    // 1. 先確保每張任務卡 required 最少是 1
+    this.currentOrders.forEach(order => {
+      order.required = 1;
+    });
+
+    let currentTotalRequired = this.currentOrders.length; // 已分配的份數
+    let remainingRequired = maxTotalRequired - currentTotalRequired; // 剩餘可分配份數
+
+    // 2. 隨機分配額外份數
+    if (remainingRequired > 0) {
+      // 為隨機分配準備一個索引陣列
+      const orderIndexes = Array.from({ length: this.currentOrders.length }, (_, i) => i);
+      Phaser.Utils.Array.Shuffle(orderIndexes);
+
+      if (customerNumber >= 11 && customerNumber <= 20) {
+        // 第 11～20 位顧客：每道料理最多 2 份
+        for (const index of orderIndexes) {
+          if (remainingRequired <= 0) break;
+          const order = this.currentOrders[index];
+          if (order.required < 2) { // 確保不超過 2 份
+            order.required++;
+            remainingRequired--;
+          }
+        }
+      } else if (customerNumber >= 21) {
+        // 第 21 位以後：最多只能有一張任務要求 3 份，其他任務最多 2 份。
+        let threeRequiredAssigned = false;
+
+        // 嘗試分配 3 份的任務
+        for (const index of orderIndexes) {
+          if (remainingRequired <= 0) break;
+          const order = this.currentOrders[index];
+          if (!threeRequiredAssigned && order.required < 3 && remainingRequired >= 2) { // 需要額外 2 份才能達到 3 份
+            order.required += 2;
+            remainingRequired -= 2;
+            threeRequiredAssigned = true;
+            // 從 orderIndexes 移除此任務，防止再次被隨機到
+            orderIndexes.splice(orderIndexes.indexOf(index), 1);
+            break; // 找到一張 3 份的任務後就跳出
+          }
+        }
+        
+        // 重新洗牌，分配剩餘的 1 份
+        Phaser.Utils.Array.Shuffle(orderIndexes);
+
+        // 分配其他任務，最多 2 份
+        for (const index of orderIndexes) {
+          if (remainingRequired <= 0) break;
+          const order = this.currentOrders[index];
+          if (order.required < 2) { // 確保不超過 2 份
+            order.required++;
+            remainingRequired--;
+          }
         }
       }
     }
-    
-    // 確保最終至少有一道料理有需求
-    if (this.currentOrders.every(order => order.required === 0) && this.currentOrders.length > 0) {
-      this.currentOrders[0].required = 1;
-    }
+
+    // 最終檢查：確保所有 required 都至少為 1 (應該不會發生，但以防萬一)
+    this.currentOrders.forEach(order => {
+      if (order.required < 1) {
+        order.required = 1;
+      }
+    });
      
      this.completedDishes = []
      this.completedDishNames = [] // 清空已完成料理名稱
