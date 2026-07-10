@@ -158,6 +158,7 @@ class GameScene extends Phaser.Scene {
     // 新增分數和連擊相關屬性
     this.comboCount = 0 // 連擊數
     this.customerSuccessCount = 0 // 成功服務的顧客數，用於計算連擊
+    this.lastScoredDish = null // 新增，用於追蹤最後一個已加分的料理，防止重複加分
 
     // 任務資料
     this.currentOrders = []
