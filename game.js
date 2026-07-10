@@ -18,7 +18,7 @@ const BUBBLE_SPEED = 700
 // 六角格水平間距 = 直徑；垂直間距 = 半徑 * √3
 // ===== 顧客資料 =====
 const CUSTOMERS = [
-  { id: 'customer_01', name: '上班族', image: '🧑‍💼', rewardType: 'clearFrozenBubbles' },
+  { id: 'customer_01', name: '上班族', image: '🧑‍💼', rewardType: 'unfreezeBubbles' },
   { id: 'customer_02', name: '女學生', image: '👩‍🎓', rewardType: 'clearBottomBubbles' },
   { id: 'customer_03', name: '老爺爺', image: '👴', rewardType: 'smallExplosion' },
   { id: 'customer_04', name: '運動員', image: '⛹️', rewardType: 'prioritizeFrozenBurned' },
@@ -27,7 +27,7 @@ const CUSTOMERS = [
 
 // 顧客獎勵類型定義
 const CUSTOMER_REWARD_TYPES = {
-  clearFrozenBubbles: '清除冷凍泡泡',
+  unfreezeBubbles: '解凍冷凍泡泡',
   clearBottomBubbles: '清除最底部泡泡',
   smallExplosion: '小範圍爆炸',
   prioritizeFrozenBurned: '優先清除冷凍或燒焦泡泡',
@@ -193,15 +193,15 @@ class GameScene extends Phaser.Scene {
     // 根據獎勵類型觸發相應效果
     console.log(`觸發獎勵：${CUSTOMER_REWARD_TYPES[rewardType]} (${rewardType})`)
     
-    if (rewardType === 'clearFrozenBubbles') {
-      this.clearFrozenBubblesReward()
+    if (rewardType === 'unfreezeBubbles') {
+      this.unfreezeBubblesReward()
     } else if (rewardType === 'clearBottomBubbles') {
       this.clearBottomBubblesReward()
     }
   }
 
-  // ===== 清除冷凍泡泡獎勵 =====
-  clearFrozenBubblesReward() {
+  // ===== 解凍冷凍泡泡獎勵 (上班族) =====
+  unfreezeBubblesReward() {
     // 收集盤面上所有的冷凍泡泡
     const frozenBubbles = []
     for (let row = 0; row < this.grid.length; row++) {
@@ -209,7 +209,7 @@ class GameScene extends Phaser.Scene {
       for (let col = 0; col < this.grid[row].length; col++) {
         const bubble = this.grid[row][col]
         if (bubble && bubble.frozen) {
-          frozenBubbles.push({ bubble, col, row })
+          frozenBubbles.push(bubble)
         }
       }
     }
@@ -223,22 +223,19 @@ class GameScene extends Phaser.Scene {
     // 隨機打亂冷凍泡泡陣列
     Phaser.Utils.Array.Shuffle(frozenBubbles)
 
-    // 取出最多 5 顆冷凍泡泡進行清除
-    const bubblesToClear = frozenBubbles.slice(0, Math.min(5, frozenBubbles.length))
+    // 選取最多 5 顆冷凍泡泡進行解凍
+    const bubblesToUnfreeze = frozenBubbles.slice(0, Math.min(5, frozenBubbles.length))
 
-    console.log(`清除 ${bubblesToClear.length} 顆冷凍泡泡`)
+    console.log(`解凍 ${bubblesToUnfreeze.length} 顆冷凍泡泡`)
 
-    // 逐一清除這些冷凍泡泡
-    for (const item of bubblesToClear) {
-      this.removeGridBubble(item.col, item.row)
+    // 逐一解凍這些冷凍泡泡
+    for (const bubble of bubblesToUnfreeze) {
+      bubble.frozen = false // 解除一層冷凍狀態
+      this.updateBubbleAppearance(bubble) // 更新泡泡外觀
     }
 
-    // 清除冷凍泡泡後，檢查浮空泡泡
-    const floatingRemoved = this.removeFloatingBubbles()
-    if (floatingRemoved > 0) {
-      this.addScore(floatingRemoved * 20)
-      console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
-    }
+    // 此獎勵不執行浮空判定
+    // 此獎勵不增加任何分數
   }
 
 
