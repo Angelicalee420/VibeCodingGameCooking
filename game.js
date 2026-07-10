@@ -394,31 +394,34 @@ class GameScene extends Phaser.Scene {
     }).setOrigin(0.5)
 
     this.taskCardTexts = []
+    this.taskCardGraphics = []
     const cardHeight = 40
     const cardGap = 4
     const cardStartY = 350
 
     for (let i = 0; i < 5; i++) {
       const cardY = cardStartY + i * (cardHeight + cardGap)
-      graphics.fillStyle(0x1a252f, 0.8)
-      graphics.fillRect(623, cardY, 154, cardHeight)
-      graphics.lineStyle(1, 0xf39c12, 0.5)
-      graphics.strokeRect(623, cardY, 154, cardHeight)
+      const cardBg = this.add.graphics()
+      cardBg.fillStyle(0x1a252f, 0.8)
+      cardBg.fillRect(623, cardY, 154, cardHeight)
+      cardBg.lineStyle(1, 0xf39c12, 0.5)
+      cardBg.strokeRect(623, cardY, 154, cardHeight)
+      this.taskCardGraphics.push(cardBg)
       
       // 食材行（會由 updateTaskCards 更新）
       const ingredientText = this.add.text(631, cardY + 8, '', {
         fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
-      })
+      }).setVisible(false)
       
       // 料理名稱（會由 updateTaskCards 更新）
       const nameText = this.add.text(631, cardY + 22, '', {
         fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
-      })
+      }).setVisible(false)
       
       // 進度計數（會由 updateTaskCards 更新）
       const countText = this.add.text(771, cardY + 12, '', {
         fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
-      }).setOrigin(1, 0)
+      }).setOrigin(1, 0).setVisible(false)
       
       this.taskCardTexts.push({ ingredientText, nameText, countText })
     }
@@ -481,16 +484,18 @@ class GameScene extends Phaser.Scene {
 
   // ===== 初始化任務資料 =====
   initOrders() {
-    // 從 10 道料理中隨機選出 5 道不同料理
-    const shuffled = RECIPES.slice().sort(() => Math.random() - 0.5)
-    this.currentOrders = shuffled.slice(0, 5).map(recipe => ({
+    // 隨機產生 1 到 2 道料理
+    const numOrders = Phaser.Math.Between(1, 2);
+    // 從所有料理中隨機選出 numOrders 道不同料理
+    const shuffled = RECIPES.slice().sort(() => Math.random() - 0.5);
+    this.currentOrders = shuffled.slice(0, numOrders).map(recipe => ({
       id: recipe.id,
       name: recipe.name,
       ingredients: recipe.ingredients,
       image: recipe.image,
-      required: 1,
+      required: 1, // 每道料理需求數量固定為 1
       progress: 0
-    }))
+    }));
     this.completedDishes = []
     this.completedDishNames = [] // 清空已完成料理名稱
   }
@@ -685,17 +690,29 @@ class GameScene extends Phaser.Scene {
   // ===== 更新任務卡顯示 =====
   updateTaskCards() {
     for (let i = 0; i < 5; i++) {
+      // 隱藏所有任務卡及其文字
+      if (this.taskCardGraphics[i]) {
+        this.taskCardGraphics[i].setVisible(false);
+      }
+      if (this.taskCardTexts[i]) {
+        this.taskCardTexts[i].ingredientText.setVisible(false);
+        this.taskCardTexts[i].nameText.setVisible(false);
+        this.taskCardTexts[i].countText.setVisible(false);
+      }
+
       if (i < this.currentOrders.length) {
-        const order = this.currentOrders[i]
-        const ingredientEmojis = order.ingredients.map(ing => INGREDIENT_EMOJIS[ing]).join(' + ')
+        const order = this.currentOrders[i];
+        const ingredientEmojis = order.ingredients.map(ing => INGREDIENT_EMOJIS[ing]).join(' + ');
         
-        this.taskCardTexts[i].ingredientText.setText(ingredientEmojis)
-        this.taskCardTexts[i].nameText.setText(order.name)
-        this.taskCardTexts[i].countText.setText(`${order.progress}/${order.required}`)
-      } else {
-        this.taskCardTexts[i].ingredientText.setText('')
-        this.taskCardTexts[i].nameText.setText('')
-        this.taskCardTexts[i].countText.setText('')
+        // 顯示任務卡背景
+        if (this.taskCardGraphics[i]) {
+          this.taskCardGraphics[i].setVisible(true);
+        }
+
+        // 顯示並設定文字
+        this.taskCardTexts[i].ingredientText.setText(ingredientEmojis).setVisible(true);
+        this.taskCardTexts[i].nameText.setText(order.name).setVisible(true);
+        this.taskCardTexts[i].countText.setText(`${order.progress}/${order.required}`).setVisible(true);
       }
     }
   }
