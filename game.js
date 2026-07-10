@@ -18,12 +18,21 @@ const BUBBLE_SPEED = 700
 // 六角格水平間距 = 直徑；垂直間距 = 半徑 * √3
 // ===== 顧客資料 =====
 const CUSTOMERS = [
-  { id: 'customer_01', name: '上班族', image: '🧑‍💼' },
-  { id: 'customer_02', name: '女學生', image: '👩‍🎓' },
-  { id: 'customer_03', name: '老爺爺', image: '👴' },
-  { id: 'customer_04', name: '運動員', image: '⛹️' },
-  { id: 'customer_05', name: '小朋友', image: '🧒' }
+  { id: 'customer_01', name: '上班族', image: '🧑‍💼', rewardType: 'clearFrozenBubbles' },
+  { id: 'customer_02', name: '女學生', image: '👩‍🎓', rewardType: 'clearBottomBubbles' },
+  { id: 'customer_03', name: '老爺爺', image: '👴', rewardType: 'smallExplosion' },
+  { id: 'customer_04', name: '運動員', image: '⛹️', rewardType: 'prioritizeFrozenBurned' },
+  { id: 'customer_05', name: '小朋友', image: '🧒', rewardType: 'reserve' } // 保留，暫不設定效果
 ]
+
+// 顧客獎勵類型定義
+const CUSTOMER_REWARD_TYPES = {
+  clearFrozenBubbles: '清除冷凍泡泡',
+  clearBottomBubbles: '清除最底部泡泡',
+  smallExplosion: '小範圍爆炸',
+  prioritizeFrozenBurned: '優先清除冷凍或燒焦泡泡',
+  reserve: '保留，暫不設定效果'
+}
 
 const HEX_COL_W = BUBBLE_RADIUS * 2
 const HEX_ROW_H = BUBBLE_RADIUS * Math.sqrt(3)
@@ -178,6 +187,14 @@ class GameScene extends Phaser.Scene {
     // 確保流程安全，避免重複觸發
     this.isCustomerTransitioning = false
   }
+
+  // ===== 觸發顧客成功獎勵 =====
+  triggerReward(rewardType) {
+    // 這裡只建立獎勵分類與觸發關係，不實作任何實際效果
+    console.log(`觸發獎勵：${CUSTOMER_REWARD_TYPES[rewardType]} (${rewardType})`)
+  }
+
+
 
   // 預載入資源
   preload() {
@@ -504,6 +521,7 @@ class GameScene extends Phaser.Scene {
   // ===== 初始化顧客資料 =====
   initCustomer() {
     this.currentCustomer = Phaser.Utils.Array.GetRandom(CUSTOMERS)
+    this.currentCustomer.rewardTriggered = false // 初始化獎勵觸發狀態
     this.customerImageText.setText(this.currentCustomer.image)
     this.customerNameText.setText(this.currentCustomer.name)
   }
@@ -1192,10 +1210,11 @@ class GameScene extends Phaser.Scene {
 
           // 檢查所有任務是否都已完成
           const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
-          if (allTasksCompleted && !this.isCustomerTransitioning) { // 確保只在所有任務完成且未處於轉換中時觸發
+          if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) { // 確保只在所有任務完成且未處於轉換中時觸發，並且獎勵尚未觸發
             console.log('所有訂單完成，觸發顧客成功流程！')
             this.customerTimerEvent.remove(false)
             this.customerPass()
+            this.currentCustomer.rewardTriggered = true // 標記獎勵已觸發
           }
 
           // 設定顧客情緒: 只有當所有任務都完成時才設置，已移到下方 allTasksCompleted 判斷式中。
