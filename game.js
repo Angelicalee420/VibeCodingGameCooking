@@ -155,6 +155,10 @@ class GameScene extends Phaser.Scene {
     this.scoreText = null
     this.customerCount = 0
 
+    // 新增分數和連擊相關屬性
+    this.comboCount = 0 // 連擊數
+    this.customerSuccessCount = 0 // 成功服務的顧客數，用於計算連擊
+
     // 任務資料
     this.currentOrders = []
     this.completedDishes = []
@@ -496,6 +500,12 @@ class GameScene extends Phaser.Scene {
     this.currentCustomer = Phaser.Utils.Array.GetRandom(CUSTOMERS)
     this.customerImageText.setText(this.currentCustomer.image)
     this.customerNameText.setText(this.currentCustomer.name)
+  }
+
+  // ===== 新增分數 =====
+  addScore(points) {
+    this.score += points
+    if (this.scoreText) this.scoreText.setText('分數 ' + this.score)
   }
 
   // ===== 初始化顧客倒數計時器 =====
@@ -959,7 +969,11 @@ class GameScene extends Phaser.Scene {
       // 如果有料理完成，則不需要進行一般三消，直接進入浮空消除
       // 並且在浮空消除後會恢復發射，所以這裡直接返回
       // 浮空消除會再次檢查 Game Over
-      this.removeFloatingBubbles()
+      // 2. 浮空消除
+      const floatingRemoved = this.removeFloatingBubbles()
+      if (floatingRemoved > 0) {
+        this.addScore(floatingRemoved * 20)
+      }
 
       // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
       if (this.checkGameOver()) return
@@ -979,8 +993,7 @@ class GameScene extends Phaser.Scene {
       for (const m of matched) {
         this.removeGridBubble(m.col, m.row)
       }
-      this.score += matched.length * 10
-      if (this.scoreText) this.scoreText.setText('分數 ' + this.score)
+      this.addScore(matched.length * 10)
     }
 
     // 2. 浮空消除
@@ -1096,6 +1109,7 @@ class GameScene extends Phaser.Scene {
 
   // ===== 找浮空泡泡（未連接最頂行）並移除 =====
   removeFloatingBubbles() {
+    let removedCount = 0
     // BFS 從第 0 行所有泡泡出發，標記所有連通格
     const connected = new Set()
     const queue = []
@@ -1129,9 +1143,11 @@ class GameScene extends Phaser.Scene {
         const key = `${col},${row}`
         if (this.grid[row][col] && !connected.has(key)) {
           this.removeGridBubble(col, row)
+          removedCount++
         }
       }
     }
+    return removedCount
   }
 
   // ===== Game Over 檢查 =====
