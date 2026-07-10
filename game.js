@@ -736,9 +736,8 @@ class GameScene extends Phaser.Scene {
       progress: 0
     }));
 
-    // 根據顧客階段設定料理需求份數與總份數上限
-    customerNumber = this.customerCount + 1; // 從 1 開始計算顧客數
-    let maxTotalRequired = 0;
+     // 根據顧客階段設定料理需求份數與總份數上限
+     let maxTotalRequired = 0;
 
     if (customerNumber >= 1 && customerNumber <= 10) {
       // 第 1～10 位顧客：每道料理固定需求 1 份。
