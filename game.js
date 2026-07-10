@@ -34,6 +34,29 @@ const BUBBLE_LABELS = {
   rice: '飯', meat: '肉', fish: '魚', vegetable: '菜', egg: '蛋'
 }
 
+// 料理食材 Emoji
+const INGREDIENT_EMOJIS = {
+  rice: '🍚',
+  meat: '🥩',
+  fish: '🐟',
+  vegetable: '🥬',
+  egg: '🥚'
+}
+
+// 料理資料
+const RECIPES = [
+  { id: 'dish_rice_egg', name: '蛋炒飯', ingredients: ['rice', 'egg'], image: 'dish_rice_egg.png' },
+  { id: 'dish_rice_vegetable', name: '上海菜飯', ingredients: ['rice', 'vegetable'], image: 'dish_rice_vegetable.png' },
+  { id: 'dish_rice_fish', name: '鮮魚粥', ingredients: ['rice', 'fish'], image: 'dish_rice_fish.png' },
+  { id: 'dish_rice_meat', name: '滷肉飯', ingredients: ['rice', 'meat'], image: 'dish_rice_meat.png' },
+  { id: 'dish_egg_vegetable', name: '茶碗蒸', ingredients: ['egg', 'vegetable'], image: 'dish_egg_vegetable.png' },
+  { id: 'dish_egg_fish', name: '玉子燒', ingredients: ['egg', 'fish'], image: 'dish_egg_fish.png' },
+  { id: 'dish_egg_meat', name: '滑蛋牛肉', ingredients: ['egg', 'meat'], image: 'dish_egg_meat.png' },
+  { id: 'dish_vegetable_fish', name: '酸菜魚', ingredients: ['vegetable', 'fish'], image: 'dish_vegetable_fish.png' },
+  { id: 'dish_vegetable_meat', name: '青椒炒肉', ingredients: ['vegetable', 'meat'], image: 'dish_vegetable_meat.png' },
+  { id: 'dish_fish_meat', name: '培根魚捲', ingredients: ['fish', 'meat'], image: 'dish_fish_meat.png' }
+]
+
 // ===== 輔助函式 =====
 function randomType() {
   return BUBBLE_TYPES[Math.floor(Math.random() * BUBBLE_TYPES.length)]
@@ -121,6 +144,10 @@ class GameScene extends Phaser.Scene {
     // 分數
     this.score = 0
     this.scoreText = null
+
+    // 任務資料
+    this.currentOrders = []
+    this.completedDishes = []
   }
 
   // 預載入資源
@@ -320,35 +347,44 @@ class GameScene extends Phaser.Scene {
       fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
-    const dishCards = [
-      { name: '滷肉飯', recipe: '🍚＋🥩→滷肉飯', count: 0, required: 3 },
-      { name: '魚排飯', recipe: '🍚＋🐟→魚排飯', count: 0, required: 2 },
-      { name: '蛋花湯', recipe: '🥚＋💧→蛋花湯', count: 0, required: 1 },
-      { name: '炒青菜', recipe: '🥬＋🫒→炒青菜', count: 0, required: 2 },
-      { name: '滷蛋',   recipe: '🥚＋🧂→滷蛋',   count: 0, required: 1 }
-    ]
-
+    this.taskCardTexts = []
     const cardHeight = 40
     const cardGap = 4
     const cardStartY = 350
 
     for (let i = 0; i < 5; i++) {
-      const card = dishCards[i]
       const cardY = cardStartY + i * (cardHeight + cardGap)
       graphics.fillStyle(0x1a252f, 0.8)
       graphics.fillRect(623, cardY, 154, cardHeight)
       graphics.lineStyle(1, 0xf39c12, 0.5)
       graphics.strokeRect(623, cardY, 154, cardHeight)
-      this.add.text(631, cardY + 12, card.recipe, {
+      
+      // 食材行（會由 updateTaskCards 更新）
+      const ingredientText = this.add.text(631, cardY + 8, '', {
         fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
       })
-      this.add.text(771, cardY + 12, `${card.count}/${card.required}`, {
+      
+      // 料理名稱（會由 updateTaskCards 更新）
+      const nameText = this.add.text(631, cardY + 22, '', {
+        fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
+      })
+      
+      // 進度計數（會由 updateTaskCards 更新）
+      const countText = this.add.text(771, cardY + 12, '', {
         fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
       }).setOrigin(1, 0)
+      
+      this.taskCardTexts.push({ ingredientText, nameText, countText })
     }
+
+    // 更新任務卡顯示
+    this.updateTaskCards()
 
     // ========== 初始化泡泡盤面 ==========
     this.initGrid()
+
+    // ========== 初始化任務資料 ==========
+    this.initOrders()
   }
 
   // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
@@ -390,6 +426,39 @@ class GameScene extends Phaser.Scene {
         const type = randomType()
         const bubble = this.createGridBubble(col, row, type)
         this.grid[row][col] = bubble
+      }
+    }
+  }
+
+  // ===== 初始化任務資料 =====
+  initOrders() {
+    // 從 10 道料理中隨機選出 5 道不同料理
+    const shuffled = RECIPES.slice().sort(() => Math.random() - 0.5)
+    this.currentOrders = shuffled.slice(0, 5).map(recipe => ({
+      id: recipe.id,
+      name: recipe.name,
+      ingredients: recipe.ingredients,
+      image: recipe.image,
+      required: 1,
+      progress: 0
+    }))
+    this.completedDishes = []
+  }
+
+  // ===== 更新任務卡顯示 =====
+  updateTaskCards() {
+    for (let i = 0; i < 5; i++) {
+      if (i < this.currentOrders.length) {
+        const order = this.currentOrders[i]
+        const ingredientEmojis = order.ingredients.map(ing => INGREDIENT_EMOJIS[ing]).join(' + ')
+        
+        this.taskCardTexts[i].ingredientText.setText(ingredientEmojis)
+        this.taskCardTexts[i].nameText.setText(order.name)
+        this.taskCardTexts[i].countText.setText(`${order.progress}/${order.required}`)
+      } else {
+        this.taskCardTexts[i].ingredientText.setText('')
+        this.taskCardTexts[i].nameText.setText('')
+        this.taskCardTexts[i].countText.setText('')
       }
     }
   }
