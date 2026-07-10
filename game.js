@@ -1049,10 +1049,20 @@ class GameScene extends Phaser.Scene {
     // 1. 三消
     const matched = this.findMatches(col, row)
     if (matched.length >= 3) {
+      let normalBubblesRemoved = 0
       for (const m of matched) {
-        this.removeGridBubble(m.col, m.row)
+        const bubble = this.getBubbleAt(m.col, m.row)
+        if (bubble && bubble.frozen) {
+          // 冷凍泡泡只解除冰層
+          bubble.frozen = false
+          this.updateFrozenBubbleAppearance(bubble)
+        } else if (bubble) {
+          // 普通泡泡正常消除
+          this.removeGridBubble(m.col, m.row)
+          normalBubblesRemoved++
+        }
       }
-      this.addScore(matched.length * 10)
+      this.addScore(normalBubblesRemoved * 10)
     }
 
     // 2. 浮空消除
@@ -1081,30 +1091,35 @@ class GameScene extends Phaser.Scene {
       const neighborBubble = this.getBubbleAt(n.col, n.row)
       if (!neighborBubble) continue
 
-      const ingredients = [centerBubble.type, neighborBubble.type]
-      // 確保食材順序不影響判定
-      ingredients.sort()
+          const ingredients = [centerBubble.type, neighborBubble.type]
+          // 確保食材順序不影響判定
+          ingredients.sort()
 
-      for (let i = 0; i < this.currentOrders.length; i++) {
-        const order = this.currentOrders[i]
-        // 只處理尚未完成的訂單
-        if (order.progress >= order.required) continue
+          for (let i = 0; i < this.currentOrders.length; i++) {
+            const order = this.currentOrders[i]
+            // 只處理尚未完成的訂單
+            if (order.progress >= order.required) continue
 
-        const orderIngredients = [...order.ingredients].sort()
+            const orderIngredients = [...order.ingredients].sort()
 
-        if (ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
-          // 料理成功！
+            // 新增：如果配方中的任一顆泡泡為冷凍狀態，則不得完成料理
+            if (centerBubble.frozen || neighborBubble.frozen) {
+              continue // 跳過當前訂單，不完成料理
+            }
 
-          // 1. 消除新發射的泡泡
-          this.removeGridBubble(centerCol, centerRow)
-          // 2. 消除與它配對成功的相鄰泡泡
-          this.removeGridBubble(n.col, n.row)
+            if (ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
+              // 料理成功！
 
-          // 3. 該料理的任務進度由 0/1 更新為 1/1
-          if (order.progress === 0) { // 確保只加分一次
-            order.progress = 1
-            this.addScore(100) // 完成一份料理加 100 分
-          }
+              // 1. 消除新發射的泡泡
+              this.removeGridBubble(centerCol, centerRow)
+              // 2. 消除與它配對成功的相鄰泡泡
+              this.removeGridBubble(n.col, n.row)
+
+              // 3. 該料理的任務進度由 0/1 更新為 1/1
+              if (order.progress === 0) { // 確保只加分一次
+                order.progress = 1
+                this.addScore(100) // 完成一份料理加 100 分
+              }
 
           // 4. 更新右側對應任務卡
           this.updateTaskCards()
