@@ -1057,7 +1057,7 @@ class GameScene extends Phaser.Scene {
     this.input.once('pointerdown', () => {
       this.scene.restart()
       // 重新選擇顧客
-      this.initCustomer()
+
     })
   }
 
