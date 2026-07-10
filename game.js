@@ -1050,7 +1050,7 @@ class GameScene extends Phaser.Scene {
           }
 
           // 設定顧客情緒
-          this.setEmotion('happy')
+
 
           // 一次發射最多完成一份料理
           return true
