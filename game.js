@@ -1109,6 +1109,9 @@ class GameScene extends Phaser.Scene {
           // 冷凍泡泡只解除冰層
           bubble.frozen = false
           this.updateFrozenBubbleAppearance(bubble)
+        } else if (bubble.burned) {
+          // 燒焦泡泡不消除，不計分，不解除燒焦狀態
+          // 保持原狀並留在盤面
         } else if (bubble) {
           // 普通泡泡正常消除
           this.removeGridBubble(m.col, m.row)
