@@ -22,7 +22,7 @@ const CUSTOMERS = [
   { id: 'customer_02', name: '女學生', image: '👩‍🎓', rewardType: 'clearBottomBubbles' },
   { id: 'customer_03', name: '老爺爺', image: '👴', rewardType: 'smallExplosion' },
   { id: 'customer_04', name: '運動員', image: '⛹️', rewardType: 'prioritizeFrozenBurned' },
-  { id: 'customer_05', name: '小朋友', image: '🧒', rewardType: 'reserve' } // 保留，暫不設定效果
+  { id: 'customer_05', name: '小朋友', image: '🧒', rewardType: 'clearRandomBurnedBubbles' } // 保留，暫不設定效果
 ]
 
 // 顧客獎勵類型定義
@@ -31,7 +31,7 @@ const CUSTOMER_REWARD_TYPES = {
   clearBottomBubbles: '清除最底部泡泡',
   smallExplosion: '小範圍爆炸',
   prioritizeFrozenBurned: '優先清除冷凍或燒焦泡泡',
-  reserve: '保留，暫不設定效果'
+  clearRandomBurnedBubbles: '隨機清除最多 5 個燒焦泡泡，不足不補'
 }
 
 const HEX_COL_W = BUBBLE_RADIUS * 2
