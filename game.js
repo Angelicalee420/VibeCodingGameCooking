@@ -632,23 +632,35 @@ class GameScene extends Phaser.Scene {
     const pos = hexToWorld(bubble.col, bubble.row)
     const color = BUBBLE_COLORS[bubble.type]
 
-    // 重新繪製泡泡本體
-    bubble.graphics.fillStyle(color, 1)
-    bubble.graphics.fillCircle(pos.x, pos.y, BUBBLE_RADIUS)
-
-    // 如果是冷凍狀態，增加藍色描邊
-    if (bubble.frozen) {
-      bubble.graphics.lineStyle(3, 0x87ceeb, 1) // 淺藍色描邊
-      bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS - 1)
-    } else if (bubble.burned) {
-      bubble.graphics.lineStyle(3, 0x5a2d0c, 1) // 深棕色描邊 (燒焦)
-      bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS - 1)
-      // 可以在這裡添加火或其他視覺效果
-      // bubble.labelText.setText('🔥'); // 暫時用 emoji 表示燒焦
-    } else {
-      // 正常狀態
-      bubble.graphics.lineStyle(2, 0xffffff, 0.4)
+    // 根據狀態重新繪製泡泡本體與邊框
+    if (bubble.burned) {
+      // 燒焦狀態：深灰色或焦黑色泡泡，顯示"焦"字
+      bubble.graphics.fillStyle(0x222222, 1) // 深灰黑色
+      bubble.graphics.fillCircle(pos.x, pos.y, BUBBLE_RADIUS)
+      bubble.graphics.lineStyle(3, 0x000000, 1) // 黑色邊框
       bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS)
+      if (bubble.labelText) {
+        bubble.labelText.setText('焦').setVisible(true).setColor('#ffffff')
+      }
+    } else {
+      // 正常或冷凍狀態
+      bubble.graphics.fillStyle(color, 1)
+      bubble.graphics.fillCircle(pos.x, pos.y, BUBBLE_RADIUS)
+      
+      if (bubble.frozen) {
+        bubble.graphics.lineStyle(3, 0x87ceeb, 1) // 淺藍色描邊
+        bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS - 1)
+        if (bubble.labelText) {
+          bubble.labelText.setText(BUBBLE_LABELS[bubble.type]).setVisible(true).setColor('#ffffff')
+        }
+      } else {
+        // 正常狀態
+        bubble.graphics.lineStyle(2, 0xffffff, 0.4)
+        bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS)
+        if (bubble.labelText) {
+          bubble.labelText.setText(BUBBLE_LABELS[bubble.type]).setVisible(true).setColor('#ffffff')
+        }
+      }
     }
 
     // 更新文字層級確保在描邊之上
@@ -657,13 +669,7 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-  // ===== 更新冷凍泡泡外觀 =====
-  // 這個函數已棄用，因為現在統一使用 updateBubbleAppearance
-  // 但為了避免潛在的錯誤，先保留一個空函數或日誌警告
-  updateFrozenBubbleAppearance(bubble) {
-    console.warn("updateFrozenBubbleAppearance is deprecated. Use updateBubbleAppearance instead.")
-    this.updateBubbleAppearance(bubble)
-  }
+
 
   // ===== 重設顧客與訂單 =====
   resetCustomerAndOrders() {
@@ -716,19 +722,14 @@ class GameScene extends Phaser.Scene {
   // 在盤面座標建立一顆泡泡（繪製並儲存）
   createGridBubble(col, row, type) {
     const pos = hexToWorld(col, row)
-    const color = BUBBLE_COLORS[type]
     const gfx = this.add.graphics().setDepth(5)
-    gfx.fillStyle(color, 1)
-    gfx.fillCircle(pos.x, pos.y, BUBBLE_RADIUS)
-    gfx.lineStyle(2, 0xffffff, 0.4)
-    gfx.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS)
-
-    const label = this.add.text(pos.x, pos.y, BUBBLE_LABELS[type], {
+    
+    const label = this.add.text(pos.x, pos.y, '', { // 初始不設定文字，由 updateBubbleAppearance 處理
       fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(6)
 
     const bubble = { type, graphics: gfx, labelText: label, col, row, frozen: false, burned: false }
-    this.updateFrozenBubbleAppearance(bubble)
+    this.updateBubbleAppearance(bubble) // 使用統一的更新函式
     return bubble
   }
 
@@ -750,26 +751,48 @@ class GameScene extends Phaser.Scene {
   updateCurrentBubble() {
     this.currentBubbleColor = BUBBLE_COLORS[this.currentBubbleType]
     this.currentBubbleGraphics.clear()
-    this.currentBubbleGraphics.fillStyle(this.currentBubbleColor, 1)
-    this.currentBubbleGraphics.fillCircle(this.currentBubbleX, this.currentBubbleY, BUBBLE_RADIUS)
-    this.currentBubbleGraphics.lineStyle(2, 0xffffff, 0.6)
-    this.currentBubbleGraphics.strokeCircle(this.currentBubbleX, this.currentBubbleY, BUBBLE_RADIUS)
-    if (this.currentBubbleLabel) {
-      this.currentBubbleLabel.setText(BUBBLE_LABELS[this.currentBubbleType])
+    // 建立一個臨時的泡泡物件給 updateBubbleAppearance 使用
+    const tempBubble = {
+      type: this.currentBubbleType,
+      graphics: this.currentBubbleGraphics,
+      labelText: this.currentBubbleLabel,
+      col: -1, // 不在網格中，給個無效值
+      row: -1, // 不在網格中，給個無效值
+      frozen: false,
+      burned: false
     }
+    // 將其繪製到正確位置
+    tempBubble.graphics.x = this.currentBubbleX
+    tempBubble.graphics.y = this.currentBubbleY
+    if (tempBubble.labelText) {
+      tempBubble.labelText.x = this.currentBubbleX
+      tempBubble.labelText.y = this.currentBubbleY
+    }
+    this.updateBubbleAppearance(tempBubble)
   }
 
   // ===== 更新下一顆泡泡顯示 =====
   updateNextBubble() {
     this.nextBubbleColor = BUBBLE_COLORS[this.nextBubbleType]
     this.nextBubbleGraphics.clear()
-    this.nextBubbleGraphics.fillStyle(this.nextBubbleColor, 1)
-    this.nextBubbleGraphics.fillCircle(this.nextBubbleX, this.nextBubbleY, 14.16)
-    this.nextBubbleGraphics.lineStyle(2, 0xffffff, 0.5)
-    this.nextBubbleGraphics.strokeCircle(this.nextBubbleX, this.nextBubbleY, 14.16)
-    if (this.nextBubbleLabel) {
-      this.nextBubbleLabel.setText(BUBBLE_LABELS[this.nextBubbleType])
+    // 建立一個臨時的泡泡物件給 updateBubbleAppearance 使用
+    const tempBubble = {
+      type: this.nextBubbleType,
+      graphics: this.nextBubbleGraphics,
+      labelText: this.nextBubbleLabel,
+      col: -1, // 不在網格中，給個無效值
+      row: -1, // 不在網格中，給個無效值
+      frozen: false,
+      burned: false
     }
+    // 將其繪製到正確位置
+    tempBubble.graphics.x = this.nextBubbleX
+    tempBubble.graphics.y = this.nextBubbleY
+    if (tempBubble.labelText) {
+      tempBubble.labelText.x = this.nextBubbleX
+      tempBubble.labelText.y = this.nextBubbleY
+    }
+    this.updateBubbleAppearance(tempBubble)
   }
 
   // ===== 切換顧客情緒圖示 =====
@@ -1089,7 +1112,7 @@ class GameScene extends Phaser.Scene {
         if (bubble && bubble.frozen) {
           // 冷凍泡泡只解除冰層
           bubble.frozen = false
-          this.updateFrozenBubbleAppearance(bubble)
+          this.updateBubbleAppearance(bubble) // 使用統一的更新函式
         } else if (bubble) {
           // 普通泡泡正常消除
           this.removeGridBubble(m.col, m.row)
