@@ -195,6 +195,8 @@ class GameScene extends Phaser.Scene {
     
     if (rewardType === 'clearFrozenBubbles') {
       this.clearFrozenBubblesReward()
+    } else if (rewardType === 'clearBottomBubbles') {
+      this.clearBottomBubblesReward()
     }
   }
 
@@ -241,7 +243,44 @@ class GameScene extends Phaser.Scene {
 
 
 
-  // 預載入資源
+  // ===== 清除最底部泡泡獎勵 (女學生) =====
+  clearBottomBubblesReward() {
+    // 找到實際有泡泡的最底部兩列
+    const occupiedRows = []
+    for (let r = this.grid.length - 1; r >= 0; r--) {
+      if (this.grid[r] && this.grid[r].some(bubble => bubble !== null)) {
+        occupiedRows.push(r)
+        if (occupiedRows.length === 2) break
+      }
+    }
+
+    if (occupiedRows.length === 0) {
+      console.log('盤面沒有泡泡可清除，獎勵無效')
+      return
+    }
+
+    console.log(`清除最底部 ${occupiedRows.length} 列泡泡，列號: ${occupiedRows.join(', ')}`)
+
+    // 逐一清除找到的列
+    for (const rowToClear of occupiedRows) {
+      if (this.grid[rowToClear]) {
+        for (let col = 0; col < this.grid[rowToClear].length; col++) {
+          if (this.grid[rowToClear][col]) {
+            this.removeGridBubble(col, rowToClear)
+          }
+        }
+        // 清除整列後，將該列設為空 (如果 grid 是稀疏陣列，則設為 null)
+        this.grid[rowToClear] = []
+      }
+    }
+
+    // 清除泡泡後執行浮空判定
+    const floatingRemoved = this.removeFloatingBubbles()
+    if (floatingRemoved > 0) {
+      this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+      console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+    }
+  }
   preload() {
     this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
     this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
