@@ -1043,7 +1043,10 @@ class GameScene extends Phaser.Scene {
           this.removeGridBubble(n.col, n.row)
 
           // 3. 該料理的任務進度由 0/1 更新為 1/1
-          order.progress = 1
+          if (order.progress === 0) { // 確保只加分一次
+            order.progress = 1
+            this.addScore(100) // 完成一份料理加 100 分
+          }
 
           // 4. 更新右側對應任務卡
           this.updateTaskCards()
