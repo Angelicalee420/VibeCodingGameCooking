@@ -199,6 +199,8 @@ class GameScene extends Phaser.Scene {
       this.clearBottomBubblesReward()
     } else if (rewardType === 'smallExplosion') {
       this.smallExplosionReward()
+    } else if (rewardType === 'prioritizeFrozenBurned') {
+      this.prioritizeFrozenBurnedReward()
     }
   }
 
@@ -324,6 +326,66 @@ class GameScene extends Phaser.Scene {
     if (floatingRemoved > 0) {
       this.addScore(floatingRemoved * 20) // 浮空泡泡得分
       console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+    }
+  }
+
+  // ===== 優先處理冷凍或燒焦泡泡獎勵 (運動員) =====
+  prioritizeFrozenBurnedReward() {
+    const processedBubbles = [] // 追蹤已處理的泡泡，最多 5 顆
+    const bubbles = []
+
+    // 收集所有泡泡
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const bubble = this.grid[row][col]
+        if (bubble) {
+          bubbles.push(bubble)
+        }
+      }
+    }
+
+    if (bubbles.length === 0) {
+      console.log('盤面沒有泡泡，運動員獎勵無效')
+      return
+    }
+
+    // 1. 優先處理冷凍泡泡 (只解凍，不消除)
+    const frozenBubbles = bubbles.filter(b => b.frozen)
+    Phaser.Utils.Array.Shuffle(frozenBubbles)
+
+    for (const bubble of frozenBubbles) {
+      if (processedBubbles.length >= 5) break
+      bubble.frozen = false // 解凍
+      this.updateBubbleAppearance(bubble)
+      processedBubbles.push(bubble)
+    }
+
+    // 2. 若冷凍泡泡不足 5 顆，再處理燒焦泡泡 (直接清除)
+    if (processedBubbles.length < 5) {
+      const burnedBubbles = bubbles.filter(b => b.burned && !processedBubbles.includes(b)) // 排除已處理的冷凍泡泡
+      Phaser.Utils.Array.Shuffle(burnedBubbles)
+
+      for (const bubble of burnedBubbles) {
+        if (processedBubbles.length >= 5) break
+        this.removeGridBubble(bubble.col, bubble.row) // 清除燒焦泡泡
+        processedBubbles.push(bubble)
+      }
+    }
+
+    if (processedBubbles.length > 0) {
+      console.log(`運動員獎勵處理了 ${processedBubbles.length} 顆泡泡`)
+      // 如果有清除燒焦泡泡，需要執行浮空判定
+      const hasBurnedRemoved = processedBubbles.some(b => !b.frozen) // 檢查是否有燒焦泡泡被移除
+      if (hasBurnedRemoved) {
+        const floatingRemoved = this.removeFloatingBubbles()
+        if (floatingRemoved > 0) {
+          this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+          console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+        }
+      }
+    } else {
+      console.log('沒有冷凍或燒焦泡泡可處理，運動員獎勵無效')
     }
   }
 
