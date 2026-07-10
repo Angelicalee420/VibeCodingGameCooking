@@ -275,7 +275,7 @@ class GameScene extends Phaser.Scene {
 
     // 綁定 Space 發射
     this.input.keyboard.on('keydown-SPACE', () => {
-        if (!this.isGameOver && !this.isCustomerTransitioning) this.shootBubble()
+      if (!this.isGameOver) this.shootBubble()
     })
 
     // 綁定滑鼠左鍵發射
@@ -287,7 +287,7 @@ class GameScene extends Phaser.Scene {
 
     // 綁定 X 鍵交換
     this.input.keyboard.on('keydown-X', () => {
-      if (this.canSwap && !this.isGameOver && !this.isCustomerTransitioning) {
+      if (this.canSwap && !this.isGameOver) {
         const tempType = this.currentBubbleType
         this.currentBubbleType = this.nextBubbleType
         this.nextBubbleType = tempType
@@ -515,7 +515,7 @@ class GameScene extends Phaser.Scene {
 
   // ===== 顧客倒數計時 =====
   customerCountdown() {
-    if (this.isGameOver) return
+    if (this.isGameOver || this.isCustomerTransitioning) return
     this.customerTimer--
     this.customerTimerText.setText(`${this.customerTimer} 秒`)
     if (this.customerTimer <= 0) {
