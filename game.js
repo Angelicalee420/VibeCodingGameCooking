@@ -148,6 +148,7 @@ class GameScene extends Phaser.Scene {
     // 任務資料
     this.currentOrders = []
     this.completedDishes = []
+    this.completedDishNames = [] // 新增，用於儲存已完成料理的名稱
   }
 
   // 預載入資源
@@ -443,6 +444,7 @@ class GameScene extends Phaser.Scene {
       progress: 0
     }))
     this.completedDishes = []
+    this.completedDishNames = [] // 清空已完成料理名稱
   }
 
   // ===== 更新任務卡顯示 =====
@@ -459,6 +461,19 @@ class GameScene extends Phaser.Scene {
         this.taskCardTexts[i].ingredientText.setText('')
         this.taskCardTexts[i].nameText.setText('')
         this.taskCardTexts[i].countText.setText('')
+      }
+    }
+  }
+
+  // ===== 更新已完成料理顯示 =====
+  updateCompletedDishes() {
+    for (let i = 0; i < 5; i++) {
+      if (i < this.completedDishNames.length) {
+        this.completedDishIcons[i].setText(this.completedDishNames[i].substring(0, 1))
+        this.completedDishIcons[i].setStyle({ color: '#2ecc71' })
+      } else {
+        this.completedDishIcons[i].setText('')
+        this.completedDishIcons[i].setStyle({ color: '#7f8c8d' })
       }
     }
   }
@@ -487,6 +502,11 @@ class GameScene extends Phaser.Scene {
     cell.graphics.destroy()
     cell.labelText.destroy()
     this.grid[row][col] = null
+  }
+
+  // 取得盤面格子的泡泡 (輔助料理判定)
+  getBubbleAt(col, row) {
+    return this.grid[row] && this.grid[row][col]
   }
 
   // ===== 更新目前泡泡顯示 =====
@@ -792,6 +812,26 @@ class GameScene extends Phaser.Scene {
 
   // ===== 結算：三消 → 浮空消除 → 允許發射 =====
   settleBubble(col, row) {
+    // 0. 料理判定
+    const recipeCompleted = this.checkAndCompleteRecipe(col, row)
+    if (recipeCompleted) {
+      // 如果有料理完成，則不需要進行一般三消，直接進入浮空消除
+      // 並且在浮空消除後會恢復發射，所以這裡直接返回
+      // 浮空消除會再次檢查 Game Over
+      this.removeFloatingBubbles()
+
+      // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
+      if (this.checkGameOver()) return
+
+      // 恢復發射與交換 (料理完成後的特殊處理)
+      this.currentBubbleGraphics.setVisible(true)
+      this.currentBubbleLabel.setVisible(true)
+      this.updateCurrentBubble()
+      this.canShoot = true
+      this.canSwap = true
+      return
+    }
+
     // 1. 三消
     const matched = this.findMatches(col, row)
     if (matched.length >= 3) {
@@ -814,6 +854,64 @@ class GameScene extends Phaser.Scene {
     this.updateCurrentBubble()
     this.canShoot = true
     this.canSwap = true
+  }
+
+  // ===== 料理配方判定與完成 =====
+  checkAndCompleteRecipe(centerCol, centerRow) {
+    const centerBubble = this.getBubbleAt(centerCol, centerRow)
+    if (!centerBubble) return false
+
+    // 取得新泡泡的相鄰格
+    const neighbors = hexNeighbors(centerCol, centerRow)
+
+    for (const n of neighbors) {
+      const neighborBubble = this.getBubbleAt(n.col, n.row)
+      if (!neighborBubble) continue
+
+      const ingredients = [centerBubble.type, neighborBubble.type]
+      // 確保食材順序不影響判定
+      ingredients.sort()
+
+      for (let i = 0; i < this.currentOrders.length; i++) {
+        const order = this.currentOrders[i]
+        // 只處理尚未完成的訂單
+        if (order.progress >= order.required) continue
+
+        const orderIngredients = [...order.ingredients].sort()
+
+        if (ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
+          // 料理成功！
+
+          // 1. 消除新發射的泡泡
+          this.removeGridBubble(centerCol, centerRow)
+          // 2. 消除與它配對成功的相鄰泡泡
+          this.removeGridBubble(n.col, n.row)
+
+          // 3. 該料理的任務進度由 0/1 更新為 1/1
+          order.progress = 1
+
+          // 4. 更新右側對應任務卡
+          this.updateTaskCards()
+
+          // 5. 在上方「已完成料理區」的第一個空位置顯示該料理
+          // 確保不重複添加已完成的料理名稱
+          if (!this.completedDishNames.includes(order.name)) {
+            this.completedDishNames.push(order.name)
+            this.updateCompletedDishes()
+          }
+
+          // 播放成功音效 (若有)
+          // this.sound.play('dish_complete_sound')
+
+          // 設定顧客情緒
+          this.setEmotion('happy')
+
+          // 一次發射最多完成一份料理
+          return true
+        }
+      }
+    }
+    return false
   }
 
   // ===== BFS 找同色連通泡泡 =====
