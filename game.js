@@ -1532,57 +1532,8 @@ class GameScene extends Phaser.Scene {
     // 取得新泡泡的相鄰格
     const neighbors = hexNeighbors(centerCol, centerRow)
 
-      // 雙食材判定 (保留原流程)
-      for (const n of neighbors) {
-        const neighborBubble = this.getBubbleAt(n.col, n.row)
-        if (!neighborBubble) continue
-
-        const ingredients = [centerBubble.type, neighborBubble.type]
-        ingredients.sort()
-
-        // 如果配方中的任一顆泡泡為冷凍或燒焦狀態，則不得完成料理
-        if (centerBubble.frozen || neighborBubble.frozen || centerBubble.burned || neighborBubble.burned) {
-          continue
-        }
-
-        for (let i = 0; i < this.currentOrders.length; i++) {
-          const order = this.currentOrders[i]
-          if (order.progress >= order.required) continue
-
-          const orderIngredients = [...order.ingredients].sort()
-
-          // 判斷是否為雙食材配方
-          if (orderIngredients.length === 2 && ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
-            // 料理成功！
-            this.removeGridBubble(centerCol, centerRow)
-            this.removeGridBubble(n.col, n.row)
-
-            if (order.progress < order.required) {
-              order.progress += 1
-              this.addScore(100)
-            } else {
-              return true
-            }
-
-            this.updateTaskCards()
-            if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
-              this.completedDishNames.push(order.name)
-              this.updateCompletedDishes()
-            }
-
-            const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
-            if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
-              console.log('所有訂單完成，觸發顧客成功流程！')
-              this.customerTimerEvent.remove(false)
-              this.customerPass()
-              this.currentCustomer.rewardTriggered = true
-            }
-            return true
-          }
-        }
-      }
-
-      // 三食材判定 (新增)
+      // 優先進行三食材判定
+      let threeIngredientRecipeCompleted = false
       // 取得中心泡泡的六個鄰居
       for (let j = 0; j < neighbors.length; j++) {
         for (let k = j + 1; k < neighbors.length; k++) { // 確保選擇兩個不同的鄰居
@@ -1620,6 +1571,60 @@ class GameScene extends Phaser.Scene {
               this.removeGridBubble(centerCol, centerRow)
               this.removeGridBubble(neighbor1.col, neighbor1.row)
               this.removeGridBubble(neighbor2.col, neighbor2.row)
+
+              if (order.progress < order.required) {
+                order.progress += 1
+                this.addScore(100)
+              } else {
+                return true
+              }
+
+              this.updateTaskCards()
+              if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
+                this.completedDishNames.push(order.name)
+                this.updateCompletedDishes()
+              }
+
+              const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+              if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
+                console.log('所有訂單完成，觸發顧客成功流程！')
+                this.customerTimerEvent.remove(false)
+                this.customerPass()
+                this.currentCustomer.rewardTriggered = true
+              }
+              threeIngredientRecipeCompleted = true
+              return true // 一次發射最多完成一份料理
+            }
+          }
+        }
+      }
+
+      // 如果沒有三食材料理完成，才進行雙食材判定
+      if (!threeIngredientRecipeCompleted) {
+        // 雙食材判定 (保留原流程)
+        for (const n of neighbors) {
+          const neighborBubble = this.getBubbleAt(n.col, n.row)
+          if (!neighborBubble) continue
+
+          const ingredients = [centerBubble.type, neighborBubble.type]
+          ingredients.sort()
+
+          // 如果配方中的任一顆泡泡為冷凍或燒焦狀態，則不得完成料理
+          if (centerBubble.frozen || neighborBubble.frozen || centerBubble.burned || neighborBubble.burned) {
+            continue
+          }
+
+          for (let i = 0; i < this.currentOrders.length; i++) {
+            const order = this.currentOrders[i]
+            if (order.progress >= order.required) continue
+
+            const orderIngredients = [...order.ingredients].sort()
+
+            // 判斷是否為雙食材配方
+            if (orderIngredients.length === 2 && ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
+              // 料理成功！
+              this.removeGridBubble(centerCol, centerRow)
+              this.removeGridBubble(n.col, n.row)
 
               if (order.progress < order.required) {
                 order.progress += 1
