@@ -62,7 +62,7 @@ const INGREDIENT_EMOJIS = {
 }
 
 // 料理資料
-const RECIPES = [
+const RECIPES_BASIC = [
   { id: 'dish_rice_egg', name: '蛋炒飯', ingredients: ['rice', 'egg'], image: 'dish_rice_egg.png' },
   { id: 'dish_rice_vegetable', name: '上海菜飯', ingredients: ['rice', 'vegetable'], image: 'dish_rice_vegetable.png' },
   { id: 'dish_rice_fish', name: '鮮魚粥', ingredients: ['rice', 'fish'], image: 'dish_rice_fish.png' },
@@ -73,6 +73,19 @@ const RECIPES = [
   { id: 'dish_vegetable_fish', name: '酸菜魚', ingredients: ['vegetable', 'fish'], image: 'dish_vegetable_fish.png' },
   { id: 'dish_vegetable_meat', name: '青椒炒肉', ingredients: ['vegetable', 'meat'], image: 'dish_vegetable_meat.png' },
   { id: 'dish_fish_meat', name: '培根魚捲', ingredients: ['fish', 'meat'], image: 'dish_fish_meat.png' }
+]
+
+const RECIPES_ADVANCED = [
+  { id: 'dish_rice_egg_vegetable', name: '石鍋拌飯', ingredients: ['rice', 'egg', 'vegetable'], image: 'dish_rice_egg_vegetable.png' },
+  { id: 'dish_rice_egg_fish', name: '蛋包魚飯', ingredients: ['rice', 'egg', 'fish'], image: 'dish_rice_egg_fish.png' },
+  { id: 'dish_rice_egg_meat', name: '豬排丼', ingredients: ['rice', 'egg', 'meat'], image: 'dish_rice_egg_meat.png' },
+  { id: 'dish_rice_vegetable_fish', name: '米漢堡', ingredients: ['rice', 'vegetable', 'fish'], image: 'dish_rice_vegetable_fish.png' },
+  { id: 'dish_rice_vegetable_meat', name: '生菜包肉', ingredients: ['rice', 'vegetable', 'meat'], image: 'dish_rice_vegetable_meat.png' },
+  { id: 'dish_rice_fish_meat', name: '海陸燉飯', ingredients: ['rice', 'fish', 'meat'], image: 'dish_rice_fish_meat.png' },
+  { id: 'dish_egg_vegetable_fish', name: '魚肉鹹派', ingredients: ['egg', 'vegetable', 'fish'], image: 'dish_egg_vegetable_fish.png' },
+  { id: 'dish_egg_vegetable_meat', name: '漢堡排', ingredients: ['egg', 'vegetable', 'meat'], image: 'dish_egg_vegetable_meat.png' },
+  { id: 'dish_egg_fish_meat', name: '大阪燒', ingredients: ['egg', 'fish', 'meat'], image: 'dish_egg_fish_meat.png' },
+  { id: 'dish_vegetable_fish_meat', name: '海陸涼拌', ingredients: ['vegetable', 'fish', 'meat'], image: 'dish_vegetable_fish_meat.png' }
 ]
 
 // ===== 輔助函式 =====
@@ -726,7 +739,7 @@ class GameScene extends Phaser.Scene {
     }
 
      // 從所有料理中隨機選出 numOrders 道不同料理
-     const shuffled = RECIPES.slice().sort(() => Math.random() - 0.5);
+     const shuffled = RECIPES_BASIC.slice().sort(() => Math.random() - 0.5);
      this.currentOrders = shuffled.slice(0, numOrders).map(recipe => ({
        id: recipe.id,
        name: recipe.name,
