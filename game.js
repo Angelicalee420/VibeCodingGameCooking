@@ -473,6 +473,8 @@ class GameScene extends Phaser.Scene {
     this.load.image('dish_egg_vegetable_meat', 'assets/images/dish_egg_vegetable_meat.png');
     this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png');
     this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png');
+    // M11-3B: 載入點餐任務標題圖片
+    this.load.image('ui_order_title', 'assets/images/ui_order_title.png');
   }
 
   // ===== 重設所有遊戲狀態 =====
@@ -925,9 +927,11 @@ class GameScene extends Phaser.Scene {
 
 
 
-    this.add.text(700, 335, '點餐任務', {
-      fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
-    }).setOrigin(0.5)
+    // this.add.text(700, 335, '點餐任務', {
+    //   fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
+    // }).setOrigin(0.5)
+    // M11-3B: 顯示點餐任務標題圖片
+    this.add.image(692, 237, 'ui_order_title').setDisplaySize(140, 37).setDepth(6);
 
     this.taskCardTexts = []
     this.taskCardGraphics = []
