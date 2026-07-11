@@ -1915,7 +1915,7 @@ class GameScene extends Phaser.Scene {
               }
 
               this.updateTaskCards()
-              if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
+              if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
                 this.completedDishNames.push(order.id)
                 this.updateCompletedDishes()
               }
@@ -1970,7 +1970,7 @@ class GameScene extends Phaser.Scene {
               }
 
               this.updateTaskCards()
-              if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
+              if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
                 this.completedDishNames.push(order.id)
                 this.updateCompletedDishes()
               }
