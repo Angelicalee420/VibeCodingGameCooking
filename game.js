@@ -403,6 +403,11 @@ class GameScene extends Phaser.Scene {
     this.customerTimerText = null
     this.customerTimerEvent = null // 計時器事件
 
+    this.customerImage = null // 用於顯示顧客圖片
+
+    // 顧客圖片容器，用於縮放
+    this.customerImageContainer = null
+
     // 下壓機制
     this.shootCount = 0 // 有效發射計數（每完成 8 次下壓一次）
     this.SHOOTS_PER_PRESS = 8 // 每 8 次有效發射下壓一次
@@ -429,6 +434,12 @@ class GameScene extends Phaser.Scene {
     this.load.image('emotion_angry', 'assets/images/emotion_angry.png');
     this.load.image('emotion_sad', 'assets/images/emotion_sad.png');
     this.load.image('bg_main', 'assets/images/bg_main.png'); // M11-1A: 載入正式背景圖片
+    // M11-2: 載入顧客圖片
+    this.load.image('customer_01', 'assets/images/customer_01.png');
+    this.load.image('customer_02', 'assets/images/customer_02.png');
+    this.load.image('customer_03', 'assets/images/customer_03.png');
+    this.load.image('customer_04', 'assets/images/customer_04.png');
+    this.load.image('customer_05', 'assets/images/customer_05.png');
 
     // 載入料理圖片
     RECIPES_BASIC.forEach(recipe => {
@@ -817,7 +828,8 @@ class GameScene extends Phaser.Scene {
 
 
 
-    this.customerImageText = this.add.text(700, 140, '', { fontSize: '56px' }).setOrigin(0.5)
+    this.customerImageContainer = this.add.container(700, 140)
+
     this.customerNameText = this.add.text(700, 215, '', {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5)
@@ -1130,7 +1142,7 @@ class GameScene extends Phaser.Scene {
    initCustomer() {
     this.currentCustomer = Phaser.Utils.Array.GetRandom(CUSTOMERS)
     this.currentCustomer.rewardTriggered = false // 初始化獎勵觸發狀態
-    this.customerImageText.setText(this.currentCustomer.image)
+    this.updateCustomerImage(this.currentCustomer.id)
     this.customerNameText.setText(this.currentCustomer.name)
   }
 
@@ -1182,6 +1194,7 @@ class GameScene extends Phaser.Scene {
     this.customerCount++
     this.customerCountText.setText(`顧客 ${this.customerCount}`)
     this.setEmotion('happy')
+    this.updateCustomerImage(this.currentCustomer.id)
 
     // 觸發顧客成功獎勵
     if (this.currentCustomer) {
@@ -1283,6 +1296,7 @@ class GameScene extends Phaser.Scene {
     this.setEmotion(null)
     // 重新初始化顧客
     this.initCustomer()
+    this.updateCustomerImage(this.currentCustomer.id)
     // 重新初始化訂單
     this.initOrders()
     this.updateTaskCards()
@@ -1427,6 +1441,37 @@ class GameScene extends Phaser.Scene {
       } else {
         this.emotionText.setText(emotionAnchors[emotion] || '')
       }
+    }
+  }
+
+  // ===== 更新顧客圖片顯示 =====
+  updateCustomerImage(customerId) {
+    // 移除舊的顧客圖片
+    if (this.customerImage) {
+      this.customerImage.destroy();
+      this.customerImage = null;
+    }
+
+    // 建立新的顧客圖片
+    if (customerId && this.textures.exists(customerId)) {
+      this.customerImage = this.add.image(0, 0, customerId); // 圖片原點為 container 中心
+      this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
+
+      // 計算縮放比例
+      const targetWidth = 57;
+      const targetHeight = 68;
+      const originalWidth = this.customerImage.width;
+      const originalHeight = this.customerImage.height;
+
+      let scale = 1;
+      if (originalWidth > targetWidth || originalHeight > targetHeight) {
+        const scaleX = targetWidth / originalWidth;
+        const scaleY = targetHeight / originalHeight;
+        scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
+      }
+      this.customerImage.setScale(scale);
+      this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
+      this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
     }
   }
 
