@@ -428,6 +428,7 @@ class GameScene extends Phaser.Scene {
     this.load.image('emotion_happy', 'assets/images/emotion_happy.png');
     this.load.image('emotion_angry', 'assets/images/emotion_angry.png');
     this.load.image('emotion_sad', 'assets/images/emotion_sad.png');
+    this.load.image('bg_main', 'assets/images/bg_main.png'); // M11-1A: 載入正式背景圖片
 
     // 載入料理圖片
     RECIPES_BASIC.forEach(recipe => {
@@ -706,15 +707,13 @@ class GameScene extends Phaser.Scene {
     // 重設所有遊戲狀態
     this.resetGameState()
 
-    this.cameras.main.setBackgroundColor('#1a1a2e')
+    // M11-1A: 設定正式背景圖片
+    const bgMain = this.add.sprite(400, 300, 'bg_main');
+    bgMain.setDepth(-1); // 確保在所有其他元素之下
 
     const graphics = this.add.graphics()
 
-    // ========== 上方 HUD 區 (800x60) ==========
-    graphics.fillStyle(0x16213e, 1)
-    graphics.fillRect(0, 0, 800, 60)
-    graphics.lineStyle(1, 0x4a90d9, 1)
-    graphics.strokeRect(0, 0, 800, 60)
+
 
     const statusStyle = { fontSize: '14px', color: '#e0e0e0', fontFamily: 'Arial' }
 
@@ -723,11 +722,7 @@ class GameScene extends Phaser.Scene {
     this.customerCountText = this.add.text(400, 22, `顧客 ${this.customerCount}`, statusStyle)
     this.add.text(580, 22, '階段 Lv1', statusStyle)
 
-    // ========== 左側泡泡遊戲區 (600x460, y=60~520) ==========
-    graphics.fillStyle(0x0f3460, 0.4)
-    graphics.fillRect(0, 60, 600, 460)
-    graphics.lineStyle(2, 0x4a90d9, 1)
-    graphics.strokeRect(0, 60, 600, 460)
+
 
     this.add.text(10, 68, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' })
 
@@ -738,11 +733,7 @@ class GameScene extends Phaser.Scene {
       failGraphics.lineBetween(x, FAIL_LINE_Y, Math.min(x + 6, GAME_AREA_RIGHT), FAIL_LINE_Y)
     }
 
-    // ========== 下方發射區 (600x80, y=520~600) ==========
-    graphics.fillStyle(0x16213e, 0.9)
-    graphics.fillRect(0, 520, 600, 80)
-    graphics.lineStyle(2, 0xe74c3c, 1)
-    graphics.strokeRect(0, 520, 600, 80)
+
 
     this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' })
 
@@ -823,22 +814,9 @@ class GameScene extends Phaser.Scene {
       }
     })
 
-    // ========== 右側顧客任務區 (200x540, x=600, y=60) ==========
-    graphics.fillStyle(0x16213e, 0.8)
-    graphics.fillRect(600, 60, 200, 540)
-    graphics.lineStyle(2, 0x9b59b6, 1)
-    graphics.strokeRect(600, 60, 200, 540)
 
-    // ----- 顧客區 -----
-    graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(615, 70, 170, 185)
-    graphics.lineStyle(1, 0xe74c3c, 0.8)
-    graphics.strokeRect(615, 70, 170, 185)
 
-    graphics.fillStyle(0x34495e, 0.6)
-    graphics.fillRoundedRect(625, 75, 150, 140, 8)
-    graphics.lineStyle(2, 0xe74c3c, 0.5)
-    graphics.strokeRoundedRect(625, 75, 150, 140, 8)
+
     this.customerImageText = this.add.text(700, 140, '', { fontSize: '56px' }).setOrigin(0.5)
     this.customerNameText = this.add.text(700, 215, '', {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
@@ -887,11 +865,7 @@ class GameScene extends Phaser.Scene {
       })
     }
 
-    // ----- 已完成料理區 -----
-    graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(615, 260, 170, 60)
-    graphics.lineStyle(1, 0x2ecc71, 0.8)
-    graphics.strokeRect(615, 260, 170, 60)
+
 
     this.completedDishIcons = []
     for (let i = 0; i < 5; i++) {
@@ -903,11 +877,7 @@ class GameScene extends Phaser.Scene {
       this.completedDishIcons.push(placeholder)
     }
 
-    // ----- 點餐任務區 -----
-    graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(615, 325, 170, 265)
-    graphics.lineStyle(1, 0xf39c12, 0.8)
-    graphics.strokeRect(615, 325, 170, 265)
+
 
     this.add.text(700, 335, '點餐任務', {
       fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
@@ -922,10 +892,6 @@ class GameScene extends Phaser.Scene {
     for (let i = 0; i < 5; i++) {
       const cardY = cardStartY + i * (cardHeight + cardGap)
       const cardBg = this.add.graphics()
-      cardBg.fillStyle(0x1a252f, 0.8)
-      cardBg.fillRect(623, cardY, 154, cardHeight)
-      cardBg.lineStyle(1, 0xf39c12, 0.5)
-      cardBg.strokeRect(623, cardY, 154, cardHeight)
       this.taskCardGraphics.push(cardBg)
       
       // 食材行（會由 updateTaskCards 更新）
