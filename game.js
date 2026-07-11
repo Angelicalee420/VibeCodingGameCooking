@@ -258,8 +258,8 @@ class StartScene extends Phaser.Scene {
   // 啟用主介面按鈕
   enableMainButtons() {
     this.mainButtons.forEach(button => {
-      button.graphics.setInteractive();
-      button.text.setInteractive();
+      button.graphics.setInteractive(button.hitZone, Phaser.Geom.Rectangle.Contains);
+      button.text.setInteractive(button.hitZone, Phaser.Geom.Rectangle.Contains);
     });
   }
 
@@ -321,8 +321,8 @@ class StartScene extends Phaser.Scene {
     this.popupElements = [overlay, dialog, titleText, messageText, buttonBg, buttonText]
 
     // 關閉按鈕互動設定
-    buttonBg.setInteractive(new Phaser.Geom.Rectangle(0, 0, 150, 40), Phaser.Geom.Rectangle.Contains)
-    buttonText.setInteractive(new Phaser.Geom.Rectangle(0, 0, buttonText.width, buttonText.height), Phaser.Geom.Rectangle.Contains)
+    buttonBg.setInteractive(new Phaser.Geom.Rectangle(325, 350, 150, 40), Phaser.Geom.Rectangle.Contains)
+    buttonText.disableInteractive()
 
     buttonBg.on('pointerdown', () => this.closeAlert())
     buttonText.on('pointerdown', () => this.closeAlert())
