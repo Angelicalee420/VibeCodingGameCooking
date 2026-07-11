@@ -95,33 +95,37 @@ function randomType() {
 
 // 六角格中心座標（row=0 為最頂列）
 // globalGridOffsetX 會在 initGrid 中根據遊戲區域寬度動態計算
-function hexToWorld(col, row) {
-  const offsetX = (row % 2 === 1) ? HEX_COL_W / 2 : 0
+function hexToWorld(col, row, offsetDirection = 0) {
+  const adjustedRow = row + offsetDirection;
+  const offsetX = (adjustedRow % 2 === 1) ? HEX_COL_W / 2 : 0
   const x = globalGridOffsetX + BUBBLE_RADIUS + col * HEX_COL_W + offsetX
   const y = GAME_AREA_TOP + BUBBLE_RADIUS + row * HEX_ROW_H
   return { x, y }
 }
 
 // 世界座標 → 最近六角格（col, row）
-function worldToHex(wx, wy) {
-  const row = Math.round((wy - GAME_AREA_TOP - BUBBLE_RADIUS) / HEX_ROW_H)
-  const offsetX = (row % 2 === 1) ? HEX_COL_W / 2 : 0
+function worldToHex(wx, wy, offsetDirection = 0) {
+  const row = Math.round((wy - GAME_AREA_TOP - BUBBLE_RADIUS) / HEX_ROW_H);
+  const adjustedRow = row + offsetDirection;
+  const offsetX = (adjustedRow % 2 === 1) ? HEX_COL_W / 2 : 0
   // 注意這裡也要用 globalGridOffsetX
   const col = Math.round((wx - globalGridOffsetX - BUBBLE_RADIUS - offsetX) / HEX_COL_W)
   return { col, row }
 }
 
 // 某列最大欄數
-function maxColsForRow(row) {
-  const offsetX = (row % 2 === 1) ? HEX_COL_W / 2 : 0
+function maxColsForRow(row, offsetDirection = 0) {
+  const adjustedRow = row + offsetDirection;
+  const offsetX = (adjustedRow % 2 === 1) ? HEX_COL_W / 2 : 0
   // 計算在沒有置中的情況下，可以放多少泡泡
   // 這裡假設 GAME_AREA_LEFT 依然是 0，因為我們需要最大寬度來計算置中
   return Math.floor((GAME_AREA_RIGHT - BUBBLE_RADIUS - 0 - BUBBLE_RADIUS - offsetX) / HEX_COL_W) + 1
 }
 
 // 六角鄰居（6 方向）
-function hexNeighbors(col, row) {
-  const isOdd = row % 2 === 1
+function hexNeighbors(col, row, offsetDirection = 0) {
+  const adjustedRow = row + offsetDirection;
+  const isOdd = adjustedRow % 2 === 1
 
   return [
     { col: col - 1, row },
@@ -200,6 +204,11 @@ class GameScene extends Phaser.Scene {
 
     // 顧客轉換狀態
     this.isCustomerTransitioning = false
+
+    // 盤面頂列交錯方向 (0 或 1)，用於計算六角格座標
+    // 0: 偶數列寬 (15 顆), 奇數列窄 (14 顆)
+    // 1: 偶數列窄 (14 顆), 奇數列寬 (15 顆)
+    this.currentTopRowOffsetDirection = 0
   }
 
   preload() {
@@ -246,6 +255,7 @@ class GameScene extends Phaser.Scene {
     this.customerTimerEvent = null
     this.shootCount = 0
     this.isCustomerTransitioning = false
+    this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
   }
 
 
@@ -371,7 +381,7 @@ class GameScene extends Phaser.Scene {
 
     // 爆炸範圍包括中心泡泡及其相鄰 6 個方向
     const bubblesToClear = [{ col: center.col, row: center.row }]
-    const neighbors = hexNeighbors(center.col, center.row)
+    const neighbors = hexNeighbors(center.col, center.row, this.currentTopRowOffsetDirection)
     for (const n of neighbors) {
       // 檢查相鄰位置是否有泡泡
       if (this.getBubbleAt(n.col, n.row)) {
@@ -761,14 +771,14 @@ class GameScene extends Phaser.Scene {
 
       for (let col = 0; col < numCols; col++) {
         // 確保在遊戲區上下邊界內
-        const worldY = hexToWorld(col, row).y
+        const worldY = hexToWorld(col, row, this.currentTopRowOffsetDirection).y
         if (worldY + BUBBLE_RADIUS > GAME_AREA_BOTTOM) {
           this.grid[row][col] = null
           continue
         }
 
         const type = randomType()
-        const bubble = this.createGridBubble(col, row, type)
+        const bubble = this.createGridBubble(col, row, type, this.currentTopRowOffsetDirection)
         this.grid[row][col] = bubble
       }
     }
@@ -1149,8 +1159,8 @@ class GameScene extends Phaser.Scene {
   }
 
   // 在盤面座標建立一顆泡泡（繪製並儲存）
-  createGridBubble(col, row, type) {
-    const pos = hexToWorld(col, row)
+  createGridBubble(col, row, type, offsetDirection = 0) {
+    const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
     // 使用圖片而非圖形繪製
     const sprite = this.add.sprite(pos.x, pos.y, `bubble_${type}`).setOrigin(0.5).setDepth(5)
     sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2) // 調整圖片大小
@@ -1283,7 +1293,7 @@ class GameScene extends Phaser.Scene {
       for (let col = 0; col < this.grid[row].length; col++) {
         const cell = this.grid[row][col]
         if (!cell) continue
-        const pos = hexToWorld(col, row)
+        const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
         const dist = Math.hypot(x - pos.x, y - pos.y)
         if (dist < BUBBLE_RADIUS * 2 - 2) return true
       }
@@ -1374,7 +1384,7 @@ class GameScene extends Phaser.Scene {
       for (let col = 0; col < this.grid[row].length; col++) {
         const cell = this.grid[row][col]
         if (!cell) continue
-        const pos = hexToWorld(col, row)
+        const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
         const dist = Math.hypot(x - pos.x, y - pos.y)
         if (dist < BUBBLE_RADIUS * 2 - 1) return true
       }
@@ -1416,9 +1426,9 @@ class GameScene extends Phaser.Scene {
     // 搜尋現有行 + 可能的新行
     const maxRow = Math.max(this.grid.length + 1, 20)
     for (let row = 0; row < maxRow; row++) {
-      const cols = maxColsForRow(row)
+      const cols = maxColsForRow(row, this.currentTopRowOffsetDirection)
       for (let col = 0; col < cols; col++) {
-        const pos = hexToWorld(col, row)
+        const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
         // 只考慮遊戲區內
         if (pos.x - BUBBLE_RADIUS < globalGridOffsetX || pos.x + BUBBLE_RADIUS > GAME_AREA_RIGHT) continue
         if (pos.y < GAME_AREA_TOP || pos.y > GAME_AREA_BOTTOM) continue
@@ -1437,7 +1447,7 @@ class GameScene extends Phaser.Scene {
 
     if (!best) {
       // 備用：直接轉換座標
-      best = worldToHex(wx, wy)
+      best = worldToHex(wx, wy, this.currentTopRowOffsetDirection)
       best.row = Math.max(0, best.row)
       best.col = Math.max(0, best.col)
     }
@@ -1446,7 +1456,7 @@ class GameScene extends Phaser.Scene {
 
   // 某格是否有鄰居（盤面中有泡泡）
   hasNeighbor(col, row) {
-    const neighbors = hexNeighbors(col, row)
+    const neighbors = hexNeighbors(col, row, this.currentTopRowOffsetDirection)
     for (const n of neighbors) {
       if (this.grid[n.row] && this.grid[n.row][n.col]) return true
     }
@@ -1537,7 +1547,7 @@ class GameScene extends Phaser.Scene {
     if (!centerBubble) return false
 
     // 取得新泡泡的相鄰格
-    const neighbors = hexNeighbors(centerCol, centerRow)
+    const neighbors = hexNeighbors(centerCol, centerRow, this.currentTopRowOffsetDirection)
 
       // 優先進行三食材判定
       let threeIngredientRecipeCompleted = false
@@ -1684,7 +1694,7 @@ class GameScene extends Phaser.Scene {
 
       result.push({ col: curr.col, row: curr.row })
 
-      const neighbors = hexNeighbors(curr.col, curr.row)
+       const neighbors = hexNeighbors(curr.col, curr.row, this.currentTopRowOffsetDirection)
       for (const n of neighbors) {
         const nKey = `${n.col},${n.row}`
         // 檢查鄰居是否存在且不是燒焦泡泡，才加入佇列
@@ -1715,7 +1725,7 @@ class GameScene extends Phaser.Scene {
 
      while (queue.length > 0) {
        const curr = queue.shift()
-       const neighbors = hexNeighbors(curr.col, curr.row)
+      const neighbors = hexNeighbors(curr.col, curr.row, this.currentTopRowOffsetDirection)
        for (const n of neighbors) {
          const key = `${n.col},${n.row}`
          if (connected.has(key)) continue
@@ -1742,6 +1752,7 @@ class GameScene extends Phaser.Scene {
 
     // ===== 下壓盤面：所有泡泡向下移動一列，頂部新增隨機食材 =====
     pressDownBubbles() {
+      this.currentTopRowOffsetDirection = 1 - this.currentTopRowOffsetDirection; // 切換頂列交錯方向
       const newGrid = [];
 
       // 1. 所有現有泡泡 row+1，col 保持不變
@@ -1766,8 +1777,9 @@ class GameScene extends Phaser.Scene {
             // 不需要銷毀舊的 sprite，直接更新其位置
             oldBubble.row = newRow;
             oldBubble.col = newCol;
-            const newPos = hexToWorld(newCol, newRow);
-            oldBubble.sprite.setPosition(newPos.x, newPos.y);
+                        const newPos = hexToWorld(newCol, newRow, this.currentTopRowOffsetDirection);
+            const oldScreenX = oldBubble.sprite.x;
+            oldBubble.sprite.setPosition(oldScreenX, newPos.y);
 
             // 將泡泡添加到新網格
             newGrid[newRow][newCol] = oldBubble;
@@ -1784,10 +1796,10 @@ class GameScene extends Phaser.Scene {
         newGrid[newTopRowIndex] = [];
       }
 
-      const numColsForNewRow = 15; // 最頂層固定 15 顆
+      const numColsForNewRow = maxColsForRow(newTopRowIndex, this.currentTopRowOffsetDirection); // 最頂層固定 15 顆
       for (let col = 0; col < numColsForNewRow; col++) {
         const type = randomType();
-        const bubble = this.createGridBubble(col, newTopRowIndex, type);
+        const bubble = this.createGridBubble(col, newTopRowIndex, type, this.currentTopRowOffsetDirection);
         newGrid[newTopRowIndex][col] = bubble;
       }
 
@@ -1800,7 +1812,7 @@ class GameScene extends Phaser.Scene {
         for (let col = 0; col < this.grid[row].length; col++) {
           const bubble = this.grid[row][col];
           if (bubble && bubble.sprite.y + BUBBLE_RADIUS > FAIL_LINE_Y) {
-            this.gameOver();
+            this.triggerGameOver();
             return;
           }
         }
@@ -1814,7 +1826,7 @@ class GameScene extends Phaser.Scene {
       for (let col = 0; col < this.grid[row].length; col++) {
         const cell = this.grid[row][col]
         if (!cell) continue
-        const pos = hexToWorld(col, row)
+        const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
         if (pos.y >= FAIL_LINE_Y) {
           this.triggerGameOver()
           return true
