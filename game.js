@@ -157,11 +157,11 @@ class GameScene extends Phaser.Scene {
     this.emotionText = null
     this.currentEmotion = 'happy'
 
-    // 泡泡盤面：grid[row][col] = { type, graphics, labelText } | null
+    // 泡泡盤面：grid[row][col] = { type, sprite, col, row, frozen, burned } | null
     this.grid = []
 
     // 飛行中的泡泡
-    this.flyingBubble = null  // { graphics, labelText, x, y, vx, vy, type }
+    this.flyingBubble = null  // { sprite, x, y, vx, vy, type }
 
     // 瞄準線圖形
     this.aimGraphics = null
@@ -1139,19 +1139,17 @@ class GameScene extends Phaser.Scene {
     return this.grid[row] && this.grid[row][col]
   }
 
-  // ===== 更新目前泡泡顯示 =====
-  updateCurrentBubble() {
-    this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
-    this.currentBubbleSprite.setVisible(true)
-    this.currentBubbleLabel.setVisible(false)
-  }
+   // ===== 更新目前泡泡顯示 =====
+   updateCurrentBubble() {
+     this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
+     this.currentBubbleSprite.setVisible(true)
+   }
 
-  // ===== 更新下一顆泡泡顯示 =====
-  updateNextBubble() {
-    this.nextBubbleSprite.setTexture(`bubble_${this.nextBubbleType}`)
-    this.nextBubbleSprite.setVisible(true)
-    this.nextBubbleLabel.setVisible(false)
-  }
+   // ===== 更新下一顆泡泡顯示 =====
+   updateNextBubble() {
+     this.nextBubbleSprite.setTexture(`bubble_${this.nextBubbleType}`)
+     this.nextBubbleSprite.setVisible(true)
+   }
 
   // ===== 切換顧客情緒圖示 =====
   setEmotion(emotion) {
@@ -1439,8 +1437,7 @@ class GameScene extends Phaser.Scene {
       if (this.checkGameOver()) return
 
       // 恢復發射與交換 (料理完成後的特殊處理)
-      this.currentBubbleGraphics.setVisible(true)
-      this.currentBubbleLabel.setVisible(true)
+      this.currentBubbleSprite.setVisible(true)
       this.updateCurrentBubble()
       this.canShoot = true
       this.canSwap = true
@@ -1456,7 +1453,7 @@ class GameScene extends Phaser.Scene {
         if (bubble && bubble.frozen) {
           // 冷凍泡泡只解除冰層
           bubble.frozen = false
-          this.updateFrozenBubbleAppearance(bubble)
+          this.updateBubbleAppearance(bubble)
         } else if (bubble.burned) {
           // 燒焦泡泡不消除，不計分，不解除燒焦狀態
           // 保持原狀並留在盤面
@@ -1476,8 +1473,7 @@ class GameScene extends Phaser.Scene {
     if (this.checkGameOver()) return
 
     // 4. 允許再次發射
-    this.currentBubbleGraphics.setVisible(true)
-    this.currentBubbleLabel.setVisible(true)
+    this.currentBubbleSprite.setVisible(true)
     this.updateCurrentBubble()
     this.canShoot = true
     this.canSwap = true
