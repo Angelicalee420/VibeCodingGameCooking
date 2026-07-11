@@ -574,36 +574,37 @@ class GameScene extends Phaser.Scene {
 
   // ===== 清除最底部泡泡獎勵 (女學生) =====
   clearBottomBubblesReward() {
-    // 找到實際有泡泡的最底部兩列
-    const occupiedRows = []
+    // 1. 從盤面最底部開始往上尋找
+    let rowToClear = -1
     for (let r = this.grid.length - 1; r >= 0; r--) {
+      // 2. 找到第一個仍有泡泡的列
       if (this.grid[r] && this.grid[r].some(bubble => bubble !== null)) {
-        occupiedRows.push(r)
-        if (occupiedRows.length === 2) break
+        rowToClear = r
+        break
       }
     }
 
-    if (occupiedRows.length === 0) {
+    // 4. 如果盤面沒有任何泡泡，則不發生效果。
+    if (rowToClear === -1) {
       console.log('盤面沒有泡泡可清除，獎勵無效')
       return
     }
 
-    console.log(`清除最底部 ${occupiedRows.length} 列泡泡，列號: ${occupiedRows.join(', ')}`)
+    // 3. 只清除該列。
+    console.log(`清除盤面最底部實際有泡泡的列: ${rowToClear}`)
 
-    // 逐一清除找到的列
-    for (const rowToClear of occupiedRows) {
-      if (this.grid[rowToClear]) {
-        for (let col = 0; col < this.grid[rowToClear].length; col++) {
-          if (this.grid[rowToClear][col]) {
-            this.removeGridBubble(col, rowToClear)
-          }
+    if (this.grid[rowToClear]) {
+      for (let col = 0; col < this.grid[rowToClear].length; col++) {
+        if (this.grid[rowToClear][col]) {
+          this.removeGridBubble(col, rowToClear)
         }
-        // 清除整列後，將該列設為空 (如果 grid 是稀疏陣列，則設為 null)
-        this.grid[rowToClear] = []
       }
+      // 清除整列後，將該列設為空 (如果 grid 是稀疏陣列，則設為 null)
+      this.grid[rowToClear] = []
     }
 
-    // 清除泡泡後執行浮空判定
+    // 5. 清除最底部一排後，仍維持原本的浮空泡泡判定。
+    // 6. 浮空泡泡仍依原本規則計分。
     const floatingRemoved = this.removeFloatingBubbles()
     if (floatingRemoved > 0) {
       this.addScore(floatingRemoved * 20) // 浮空泡泡得分
