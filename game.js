@@ -1496,75 +1496,120 @@ class GameScene extends Phaser.Scene {
     // 取得新泡泡的相鄰格
     const neighbors = hexNeighbors(centerCol, centerRow)
 
-    for (const n of neighbors) {
-      const neighborBubble = this.getBubbleAt(n.col, n.row)
-      if (!neighborBubble) continue
+      // 雙食材判定 (保留原流程)
+      for (const n of neighbors) {
+        const neighborBubble = this.getBubbleAt(n.col, n.row)
+        if (!neighborBubble) continue
 
-          const ingredients = [centerBubble.type, neighborBubble.type]
-          // 確保食材順序不影響判定
+        const ingredients = [centerBubble.type, neighborBubble.type]
+        ingredients.sort()
+
+        // 如果配方中的任一顆泡泡為冷凍或燒焦狀態，則不得完成料理
+        if (centerBubble.frozen || neighborBubble.frozen || centerBubble.burned || neighborBubble.burned) {
+          continue
+        }
+
+        for (let i = 0; i < this.currentOrders.length; i++) {
+          const order = this.currentOrders[i]
+          if (order.progress >= order.required) continue
+
+          const orderIngredients = [...order.ingredients].sort()
+
+          // 判斷是否為雙食材配方
+          if (orderIngredients.length === 2 && ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
+            // 料理成功！
+            this.removeGridBubble(centerCol, centerRow)
+            this.removeGridBubble(n.col, n.row)
+
+            if (order.progress < order.required) {
+              order.progress += 1
+              this.addScore(100)
+            } else {
+              return true
+            }
+
+            this.updateTaskCards()
+            if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
+              this.completedDishNames.push(order.name)
+              this.updateCompletedDishes()
+            }
+
+            const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+            if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
+              console.log('所有訂單完成，觸發顧客成功流程！')
+              this.customerTimerEvent.remove(false)
+              this.customerPass()
+              this.currentCustomer.rewardTriggered = true
+            }
+            return true
+          }
+        }
+      }
+
+      // 三食材判定 (新增)
+      // 取得中心泡泡的六個鄰居
+      for (let j = 0; j < neighbors.length; j++) {
+        for (let k = j + 1; k < neighbors.length; k++) { // 確保選擇兩個不同的鄰居
+          const neighbor1 = neighbors[j]
+          const neighbor2 = neighbors[k]
+
+          const bubble1 = this.getBubbleAt(neighbor1.col, neighbor1.row)
+          const bubble2 = this.getBubbleAt(neighbor2.col, neighbor2.row)
+
+          if (!bubble1 || !bubble2) continue
+
+          // 檢查泡泡是否為冷凍或燒焦
+          if (centerBubble.frozen || centerBubble.burned ||
+              bubble1.frozen || bubble1.burned ||
+              bubble2.frozen || bubble2.burned) {
+            continue
+          }
+
+          const ingredients = [centerBubble.type, bubble1.type, bubble2.type]
           ingredients.sort()
 
           for (let i = 0; i < this.currentOrders.length; i++) {
             const order = this.currentOrders[i]
-            // 只處理尚未完成的訂單
             if (order.progress >= order.required) continue
 
             const orderIngredients = [...order.ingredients].sort()
 
-            // 新增：如果配方中的任一顆泡泡為冷凍或燒焦狀態，則不得完成料理
-            if (centerBubble.frozen || neighborBubble.frozen || centerBubble.burned || neighborBubble.burned) {
-              continue // 跳過當前訂單，不完成料理
-            }
+            // 判斷是否為三食材配方
+            if (orderIngredients.length === 3 &&
+                ingredients[0] === orderIngredients[0] &&
+                ingredients[1] === orderIngredients[1] &&
+                ingredients[2] === orderIngredients[2]) {
 
-            if (ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
               // 料理成功！
-
-              // 1. 消除新發射的泡泡
               this.removeGridBubble(centerCol, centerRow)
-              // 2. 消除與它配對成功的相鄰泡泡
-              this.removeGridBubble(n.col, n.row)
+              this.removeGridBubble(neighbor1.col, neighbor1.row)
+              this.removeGridBubble(neighbor2.col, neighbor2.row)
 
-              // 3. 該料理的任務進度增加 1
-              // 檢查該任務是否已完全滿足需求份數。若尚未滿足，則增加進度並加分
               if (order.progress < order.required) {
                 order.progress += 1
-                this.addScore(100) // 每完成一份料理加 100 分
+                this.addScore(100)
               } else {
-                // 如果已經達到需求份數，則不增加進度也不重複加分
-                return true; // 仍然視為一次有效的消除，避免泡泡停留在盤面
+                return true
               }
 
+              this.updateTaskCards()
+              if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
+                this.completedDishNames.push(order.name)
+                this.updateCompletedDishes()
+              }
 
-          // 4. 更新右側對應任務卡
-          this.updateTaskCards()
-
-          // 5. 在上方「已完成料理區」顯示已完成的料理
-          // 只有當該料理的需求份數全部完成時才標記為完成
-          if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
-            this.completedDishNames.push(order.name)
-            this.updateCompletedDishes()
+              const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+              if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
+                console.log('所有訂單完成，觸發顧客成功流程！')
+                this.customerTimerEvent.remove(false)
+                this.customerPass()
+                this.currentCustomer.rewardTriggered = true
+              }
+              return true
+            }
           }
-
-          // 播放成功音效 (若有)
-          // this.sound.play('dish_complete_sound')
-
-          // 檢查所有任務是否都已完成
-          const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
-          if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) { // 確保只在所有任務完成且未處於轉換中時觸發，並且獎勵尚未觸發
-            console.log('所有訂單完成，觸發顧客成功流程！')
-            this.customerTimerEvent.remove(false)
-            this.customerPass()
-            this.currentCustomer.rewardTriggered = true // 標記獎勵已觸發
-          }
-
-          // 設定顧客情緒: 只有當所有任務都完成時才設置，已移到下方 allTasksCompleted 判斷式中。
-
-
-          // 一次發射最多完成一份料理
-          return true
         }
       }
-    }
     return false
   }
 
