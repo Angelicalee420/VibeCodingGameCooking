@@ -786,16 +786,8 @@ class GameScene extends Phaser.Scene {
     while (currentTotalRequired > maxTotalRequired) {
       const potentialReduceIndexes = [];
       for (let i = 0; i < tempRequiredCounts.length; i++) {
-        // 只有份數大於 1 且沒有特殊 3 份限制的任務可以被減少
+          // 只有份數大於 1 的任務可以被減少
         if (tempRequiredCounts[i] > 1) {
-          if (customerNumber >= 21) {
-            // 對於 21 位以後的顧客，如果某任務是 3 份，需要判斷是否為唯一的一個 3 份任務
-            // 如果是唯一一個 3 份任務，則不能再減少
-            const countOfThrees = tempRequiredCounts.filter(count => count === 3).length;
-            if (tempRequiredCounts[i] === 3 && countOfThrees === 1) {
-              continue; // 這是唯一的一個 3 份任務，不能減少
-            }
-          }
           potentialReduceIndexes.push(i);
         }
       }
@@ -834,38 +826,39 @@ class GameScene extends Phaser.Scene {
 
     // 4. 處理 31 位以後顧客的特殊規則：除了一張 3 份任務外，其餘最多 2 份
     if (customerNumber >= 31) {
-      let hasThree = false;
-      let threeIndex = -1;
+      let threeCount = 0;
+      let threeIndex = -1; // 記錄第一個遇到的 3 份任務的索引
 
       // 檢查是否已經存在一個 3 份的任務
       for (let i = 0; i < tempRequiredCounts.length; i++) {
         if (tempRequiredCounts[i] === 3) {
-          hasThree = true;
-          threeIndex = i;
-          break;
-        }
-      }
-
-      // 如果沒有 3 份任務，且有任務可以變成 3 份，則隨機選一個
-      if (!hasThree && tempRequiredCounts.length > 0) {
-        const eligibleForThree = [];
-        for (let i = 0; i < tempRequiredCounts.length; i++) {
-          // 必須是 1 或 2 份的任務才能提升到 3 份
-          if (tempRequiredCounts[i] < 3) {
-            eligibleForThree.push(i);
+          threeCount++;
+          if (threeIndex === -1) { // 記錄第一個 3 份任務的索引
+            threeIndex = i;
           }
         }
-        if (eligibleForThree.length > 0) {
-          const randomIndex = Phaser.Utils.Array.GetRandom(eligibleForThree);
-          tempRequiredCounts[randomIndex] = 3;
-          threeIndex = randomIndex;
-          hasThree = true;
-        }
       }
 
-      // 將除了指定 3 份任務以外的所有任務的份數調整為最多 2 份
+      // 如果有超過一個 3 份的任務，將多餘的轉為 2 份
+      while (threeCount > 1) {
+        // 找到一個 3 份的任務（不是第一個）並將其改為 2 份
+        let changed = false;
+        for (let i = 0; i < tempRequiredCounts.length; i++) {
+          if (tempRequiredCounts[i] === 3 && i !== threeIndex) { // 確保不是第一個 3 份任務
+            tempRequiredCounts[i] = 2;
+            threeCount--;
+            changed = true;
+            break;
+          }
+        }
+        if (!changed) break; // 如果沒有找到可以改變的，則停止
+      }
+
+
+
+      // 將除了唯一一個（或沒有）3 份任務以外的所有任務的份數調整為最多 2 份
       for (let i = 0; i < tempRequiredCounts.length; i++) {
-        if (i !== threeIndex && tempRequiredCounts[i] > 2) {
+        if (tempRequiredCounts[i] > 2 && (threeIndex === -1 || i !== threeIndex)) {
           tempRequiredCounts[i] = 2;
         }
       }
