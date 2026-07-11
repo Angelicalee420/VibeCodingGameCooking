@@ -940,7 +940,7 @@ class GameScene extends Phaser.Scene {
     const cardHeight = 56
     const cardGap = 10 // 修改為 10px 的間隔
     const cardStartX = 690 // 第一張任務卡中心點 X
-    const cardStartY = 284 // 第一張任務卡中心點 Y
+    const cardStartY = 294 // 第一張任務卡中心點 Y
 
     for (let i = 0; i < 5; i++) {
       const cardY = cardStartY + i * (cardHeight + cardGap) // 調整 Y 座標計算方式
@@ -956,16 +956,18 @@ class GameScene extends Phaser.Scene {
         .setDepth(7)
         .setVisible(false)
       
-      // 食材圖片群組 (最大兩個食材+一個加號)
-      const ingredientGroup = this.add.container(0, -10) // 相對於 contentContainer 的偏移
-      
+      const textStartX = -cardWidth / 2 + 10; // 料理名稱與食材圖片的左側起始點
+
+      // 食材圖片群組
+      const ingredientGroup = this.add.container(textStartX, 0) // 相對於 contentContainer 的偏移
+
       // 料理名稱
-      const nameText = this.add.text(0, 15, '', { // 相對於 contentContainer 的偏移
-        fontSize: '16px', color: '#46260a', fontFamily: 'Arial', align: 'center'
-      }).setOrigin(0.5)
+      const nameText = this.add.text(textStartX, 13, '', { // 相對於 contentContainer 的偏移
+        fontSize: '16px', color: '#46260a', fontFamily: 'Arial', align: 'left'
+      }).setOrigin(0, 0.5)
 
       // 進度計數
-      const countText = this.add.text(cardWidth / 2 - 15, 0, '', { // 相對於 contentContainer 的偏移，靠右對齊
+      const countText = this.add.text(cardWidth / 2 - 15, 13, '', { // 相對於 contentContainer 的偏移，靠右對齊
         fontSize: '16px', color: '#46260a', fontFamily: 'Arial'
       }).setOrigin(1, 0.5) // 右中對齊
 
