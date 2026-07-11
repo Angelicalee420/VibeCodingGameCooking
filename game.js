@@ -135,6 +135,170 @@ function hexNeighbors(col, row, offsetDirection = 0) {
   ]
 }
 
+// ===== 啟動場景 =====
+class StartScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'StartScene' })
+  }
+
+  preload() {
+    // 載入背景圖片和 Logo
+    this.load.image('bg_start', 'assets/images/bg_start.png')
+    this.load.image('logo_game', 'assets/images/logo_game.png')
+  }
+
+  create() {
+    // 設定背景色
+    this.cameras.main.setBackgroundColor('#1a1a2e')
+
+    // 添加背景圖片
+    const bg = this.add.sprite(400, 300, 'bg_start')
+    bg.setDisplaySize(800, 600)
+    bg.setDepth(0)
+
+    // 添加 Logo（置中顯示於畫面上半部）
+    const logo = this.add.sprite(400, 150, 'logo_game')
+    logo.setDisplaySize(200, 100)
+    logo.setDepth(1)
+
+    // 按鈕設定
+    const buttonWidth = 140
+    const buttonHeight = 45
+    const buttonSpacing = 60
+    const startY = 320
+    const startX = 400
+
+    // 按鈕文字樣式
+    const buttonTextStyle = {
+      fontSize: '16px',
+      color: '#ffffff',
+      fontFamily: 'Arial',
+      fontStyle: 'bold'
+    }
+
+    // 「開始遊戲」按鈕
+    const startGameButton = this.add.graphics()
+    startGameButton.fillStyle(0x2ecc71, 1)
+    startGameButton.fillRoundedRect(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    startGameButton.lineStyle(2, 0xffffff, 1)
+    startGameButton.strokeRoundedRect(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    startGameButton.setDepth(2)
+
+    const startGameText = this.add.text(startX, startY, '開始遊戲', buttonTextStyle)
+    startGameText.setOrigin(0.5)
+    startGameText.setDepth(3)
+
+    // 「排行榜」按鈕
+    const leaderboardButton = this.add.graphics()
+    leaderboardButton.fillStyle(0x3498db, 1)
+    leaderboardButton.fillRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    leaderboardButton.lineStyle(2, 0xffffff, 1)
+    leaderboardButton.strokeRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    leaderboardButton.setDepth(2)
+
+    const leaderboardText = this.add.text(startX, startY + buttonSpacing, '排行榜', buttonTextStyle)
+    leaderboardText.setOrigin(0.5)
+    leaderboardText.setDepth(3)
+
+    // 「操作說明」按鈕
+    const instructionsButton = this.add.graphics()
+    instructionsButton.fillStyle(0xe74c3c, 1)
+    instructionsButton.fillRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    instructionsButton.lineStyle(2, 0xffffff, 1)
+    instructionsButton.strokeRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    instructionsButton.setDepth(2)
+
+    const instructionsText = this.add.text(startX, startY + buttonSpacing * 2, '操作說明', buttonTextStyle)
+    instructionsText.setOrigin(0.5)
+    instructionsText.setDepth(3)
+
+    // 按鈕互動區域設定
+    const hitZoneStart = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight)
+    const hitZoneLeaderboard = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight)
+    const hitZoneInstructions = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight)
+
+    // 滑鼠點擊事件處理
+    this.input.on('pointerdown', (pointer) => {
+      if (hitZoneStart.contains(pointer.x, pointer.y)) {
+        // 開始遊戲：切換到 GameScene
+        this.scene.start('GameScene')
+      } else if (hitZoneLeaderboard.contains(pointer.x, pointer.y)) {
+        // 排行榜：顯示施工中提示
+        this.showAlert('排行榜', '施工中')
+      } else if (hitZoneInstructions.contains(pointer.x, pointer.y)) {
+        // 操作說明：顯示施工中提示
+        this.showAlert('操作說明', '施工中')
+      }
+    })
+  }
+
+  // 顯示提示訊息
+  showAlert(title, message) {
+    // 建立半透明遮罩
+    const overlay = this.add.graphics()
+    overlay.fillStyle(0x000000, 0.5)
+    overlay.fillRect(0, 0, 800, 600)
+    overlay.setDepth(10)
+
+    // 建立彈窗背景
+    const dialog = this.add.graphics()
+    dialog.fillStyle(0x2c3e50, 1)
+    dialog.fillRoundedRect(200, 200, 400, 200, 16)
+    dialog.lineStyle(2, 0x3498db, 1)
+    dialog.strokeRoundedRect(200, 200, 400, 200, 16)
+    dialog.setDepth(11)
+
+    // 標題
+    const titleText = this.add.text(400, 240, title, {
+      fontSize: '24px',
+      color: '#ffffff',
+      fontFamily: 'Arial',
+      fontStyle: 'bold'
+    })
+    titleText.setOrigin(0.5)
+    titleText.setDepth(12)
+
+    // 訊息
+    const messageText = this.add.text(400, 300, message, {
+      fontSize: '18px',
+      color: '#e0e0e0',
+      fontFamily: 'Arial'
+    })
+    messageText.setOrigin(0.5)
+    messageText.setDepth(12)
+
+    // 關閉按鈕
+    const buttonBg = this.add.graphics()
+    buttonBg.fillStyle(0x3498db, 1)
+    buttonBg.fillRoundedRect(325, 350, 150, 40, 8)
+    buttonBg.lineStyle(2, 0xffffff, 1)
+    buttonBg.strokeRoundedRect(325, 350, 150, 40, 8)
+    buttonBg.setDepth(11)
+
+    const buttonText = this.add.text(400, 370, '關閉', {
+      fontSize: '16px',
+      color: '#ffffff',
+      fontFamily: 'Arial',
+      fontStyle: 'bold'
+    })
+    buttonText.setOrigin(0.5)
+    buttonText.setDepth(12)
+
+    // 按鈕點擊事件
+    const hitZoneButton = new Phaser.Geom.Rectangle(325, 350, 150, 40)
+    this.input.once('pointerdown', (pointer) => {
+      if (hitZoneButton.contains(pointer.x, pointer.y)) {
+        overlay.destroy()
+        dialog.destroy()
+        buttonBg.destroy()
+        titleText.destroy()
+        messageText.destroy()
+        buttonText.destroy()
+      }
+    })
+  }
+}
+
 // 遊戲場景類別
 class GameScene extends Phaser.Scene {
   constructor() {
@@ -1929,7 +2093,7 @@ const config = {
       debug: false
     }
   },
-  scene: [GameScene]
+  scene: [StartScene, GameScene]
 }
 
 // 建立遊戲實例
