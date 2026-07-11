@@ -462,6 +462,18 @@ class GameScene extends Phaser.Scene {
     this.shootCount = 0
     this.isCustomerTransitioning = false
     this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
+
+    // 本局遊玩時間相關
+    this.sessionSeconds = 0 // 重設為 0
+    if (this.playTimerEvent) {
+      this.playTimerEvent.remove(false)
+      this.playTimerEvent = null
+    }
+
+    // 本局遊玩時間相關
+    this.sessionSeconds = 0 // 本局累計秒數
+    this.hudTimeText = null // HUD 時間文字引用
+    this.playTimerEvent = null // 遊玩時間計時器引用
   }
 
 
@@ -707,7 +719,7 @@ class GameScene extends Phaser.Scene {
     const statusStyle = { fontSize: '14px', color: '#e0e0e0', fontFamily: 'Arial' }
 
     this.scoreText = this.add.text(20, 22, '分數 0', statusStyle)
-    this.add.text(200, 22, '時間 00:00', statusStyle)
+    this.hudTimeText = this.add.text(200, 22, '時間 00:00', statusStyle)
     this.customerCountText = this.add.text(400, 22, `顧客 ${this.customerCount}`, statusStyle)
     this.add.text(580, 22, '階段 Lv1', statusStyle)
 
@@ -945,6 +957,9 @@ class GameScene extends Phaser.Scene {
 
     // ========== 初始化泡泡盤面 ==========
     this.initGrid()
+
+    // 初始化本局時間計時器
+    this.initPlayTimer()
   }
 
   // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
@@ -1340,6 +1355,41 @@ class GameScene extends Phaser.Scene {
         this.taskCardTexts[i].nameText.setText(order.name).setVisible(true);
         this.taskCardTexts[i].countText.setText(`${order.progress}/${order.required}`).setVisible(true);
       }
+    }
+  }
+
+  // ===== 初始化本局時間計時器 =====
+  initPlayTimer() {
+    if (this.playTimerEvent) {
+      this.playTimerEvent.remove(false);
+    }
+    this.sessionSeconds = 0;
+    this.updateHudTimeText(); // 先更新一次 HUD，顯示 "時間 00:00"
+    this.playTimerEvent = this.time.addEvent({
+      delay: 1000,
+      callback: this.updatePlayTime,
+      callbackScope: this,
+      loop: true
+    });
+  }
+
+  // ===== 每秒更新本局時間 =====
+  updatePlayTime() {
+    if (this.isGameOver) {
+      this.playTimerEvent.remove(false); // Game Over 停止計時
+      return;
+    }
+    this.sessionSeconds++;
+    this.updateHudTimeText();
+  }
+
+  // ===== 更新 HUD 時間文字 =====
+  updateHudTimeText() {
+    const minutes = Math.floor(this.sessionSeconds / 60);
+    const seconds = this.sessionSeconds % 60;
+    const formattedTime = `時間 ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    if (this.hudTimeText) {
+      this.hudTimeText.setText(formattedTime);
     }
   }
 
@@ -2035,6 +2085,11 @@ class GameScene extends Phaser.Scene {
       this.customerTimerEvent.remove(false)
     }
 
+    if (this.playTimerEvent) {
+      this.playTimerEvent.remove(false)
+      this.playTimerEvent = null
+    }
+
     // 黑色半透明遮罩
     const overlay = this.add.graphics().setDepth(20)
     overlay.fillStyle(0x000000, 0.7)
@@ -2179,6 +2234,14 @@ class GameScene extends Phaser.Scene {
     // 若沒有燒焦泡泡，不發生任何效果 (已在前面判斷)
     // 無論盤面是否存在燒焦泡泡，獎勵處理完成後，都必須正常繼續原本的顧客成功流程
     // 這部分由 customerPass 函式處理延遲呼叫 resetCustomerAndOrders() 來確保。
+  }
+
+  // 離開 GameScene 時清除遊玩時間計時器
+  shutdown() {
+    if (this.playTimerEvent) {
+      this.playTimerEvent.remove(false);
+      this.playTimerEvent = null;
+    }
   }
 }
 
