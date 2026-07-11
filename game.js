@@ -725,164 +725,114 @@ class GameScene extends Phaser.Scene {
       numOrders = 5;
     }
 
-    // 從所有料理中隨機選出 numOrders 道不同料理
-    const shuffled = RECIPES.slice().sort(() => Math.random() - 0.5);
-    this.currentOrders = shuffled.slice(0, numOrders).map(recipe => ({
-      id: recipe.id,
-      name: recipe.name,
-      ingredients: recipe.ingredients,
-      image: recipe.image,
-      required: 1, // 初始設定為 1，稍後依顧客階段設定實際需求份數
-      progress: 0
-    }));
+     // 從所有料理中隨機選出 numOrders 道不同料理
+     const shuffled = RECIPES.slice().sort(() => Math.random() - 0.5);
+     this.currentOrders = shuffled.slice(0, numOrders).map(recipe => ({
+       id: recipe.id,
+       name: recipe.name,
+       ingredients: recipe.ingredients,
+       image: recipe.image,
+       required: 0, // 初始設定為 0，稍後依顧客階段設定實際需求份數
+       progress: 0
+     }));
 
-     // 根據顧客階段設定料理需求份數與總份數上限
-     let maxTotalRequired = 0;
+      // 根據顧客階段設定料理需求份數與總份數上限
+      let totalRequiredAmount = 0; // 本次顧客的「總需求份數」
 
-    if (customerNumber >= 1 && customerNumber <= 10) {
-      // 第 1～10 位顧客：每道固定 1 份，總份數為任務數量
-      maxTotalRequired = this.currentOrders.length; 
-    } else if (customerNumber >= 11 && customerNumber <= 15) {
-      // 第 11～15 位顧客：每道隨機 1～2 份，總計最多 3 份。
-      maxTotalRequired = 3;
-    } else if (customerNumber >= 16 && customerNumber <= 20) {
-      // 第 16～20 位顧客：每道隨機 1～2 份，總計最多 4 份。
-      maxTotalRequired = 4;
-    } else if (customerNumber >= 21 && customerNumber <= 30) {
-      // 第 21～30 位顧客：每道隨機 1～3 份，總計最多 6 份，最多一張為 3 份。
-      maxTotalRequired = 6;
-    } else if (customerNumber >= 31) {
-      // 第 31 位以後顧客：每道隨機 1～3 份，總計最多 8 份，最多一張為 3 份，其餘最多 2 份。
-      maxTotalRequired = 8;
-    }
-
-    // 確保每張任務至少需求 1 份，並根據階段隨機產生份數，但不要為了填滿上限而額外增加需求
-    // 只有在隨機結果超過總份數上限時，才調低部分任務份數。
-
-    // 1. 確保每張任務至少需求 1 份，並根據階段隨機產生份數
-    let currentTotalRequired = 0;
-    const tempRequiredCounts = [];
-
-    for (let i = 0; i < this.currentOrders.length; i++) {
-      const order = this.currentOrders[i];
-      let randomCount = 0;
-      if (customerNumber >= 1 && customerNumber <= 10) {
-        randomCount = 1; // 固定 1 份
-      } else if (customerNumber >= 11 && customerNumber <= 15) {
-        randomCount = Phaser.Math.Between(1, 2); // 隨機 1～2 份
-      } else if (customerNumber >= 16 && customerNumber <= 20) {
-        randomCount = Phaser.Math.Between(1, 2); // 隨機 1～2 份
-      } else if (customerNumber >= 21) {
-        randomCount = Phaser.Math.Between(1, 3); // 隨機 1～3 份
-      }
-      // 確保至少為 1
-      randomCount = Math.max(1, randomCount);
-      tempRequiredCounts.push(randomCount);
-      currentTotalRequired += randomCount;
-    }
-
-    // 2. 如果總份數超過上限，則隨機減少部分任務的份數，直到符合上限
-    // 同時要保證每張任務至少 1 份，且對於 21 之後的顧客，需要處理 3 份任務的限制
-    while (currentTotalRequired > maxTotalRequired) {
-      const potentialReduceIndexes = [];
-      for (let i = 0; i < tempRequiredCounts.length; i++) {
-          // 只有份數大於 1 的任務可以被減少
-        if (tempRequiredCounts[i] > 1) {
-          potentialReduceIndexes.push(i);
-        }
-      }
-
-      if (potentialReduceIndexes.length === 0) break; // 沒有可減少的任務了
-
-      const indexToReduce = Phaser.Utils.Array.GetRandom(potentialReduceIndexes);
-      tempRequiredCounts[indexToReduce]--;
-      currentTotalRequired--;
-    }
-
-    // 3. 處理 21 位以後顧客的特殊規則：最多一張任務要求 3 份
-    // 這個調整應該在總份數調整後進行，確保最終結果符合。
-    if (customerNumber >= 21) {
-      let threeCount = 0;
-      const threeIndexes = [];
-      for (let i = 0; i < tempRequiredCounts.length; i++) {
-        if (tempRequiredCounts[i] === 3) {
-          threeCount++;
-          threeIndexes.push(i);
-        }
-      }
-
-      while (threeCount > 1) {
-        // 隨機選擇一張 3 份的任務，將其改為 2 份
-        const indexToChange = Phaser.Utils.Array.GetRandom(threeIndexes);
-        tempRequiredCounts[indexToChange] = 2; // 改為 2 份
-        threeCount--;
-        // 從 threeIndexes 移除這個索引，避免重複選取
-        const idxInThreeIndexes = threeIndexes.indexOf(indexToChange);
-        if (idxInThreeIndexes > -1) {
-            threeIndexes.splice(idxInThreeIndexes, 1);
-        }
-      }
-    }
-
-    // 4. 處理 31 位以後顧客的特殊規則：除了一張 3 份任務外，其餘最多 2 份
-    if (customerNumber >= 31) {
-      let threeCount = 0;
-      let threeIndex = -1; // 記錄第一個遇到的 3 份任務的索引
-
-      // 檢查是否已經存在一個 3 份的任務
-      for (let i = 0; i < tempRequiredCounts.length; i++) {
-        if (tempRequiredCounts[i] === 3) {
-          threeCount++;
-          if (threeIndex === -1) { // 記錄第一個 3 份任務的索引
-            threeIndex = i;
-          }
-        }
-      }
-
-      // 如果有超過一個 3 份的任務，將多餘的轉為 2 份
-      while (threeCount > 1) {
-        // 找到一個 3 份的任務（不是第一個）並將其改為 2 份
-        let changed = false;
-        for (let i = 0; i < tempRequiredCounts.length; i++) {
-          if (tempRequiredCounts[i] === 3 && i !== threeIndex) { // 確保不是第一個 3 份任務
-            tempRequiredCounts[i] = 2;
-            threeCount--;
-            changed = true;
-            break;
-          }
-        }
-        if (!changed) break; // 如果沒有找到可以改變的，則停止
-      }
-
-
-
-      // 將除了唯一一個（或沒有）3 份任務以外的所有任務的份數調整為最多 2 份
-      for (let i = 0; i < tempRequiredCounts.length; i++) {
-        if (tempRequiredCounts[i] > 2 && (threeIndex === -1 || i !== threeIndex)) {
-          tempRequiredCounts[i] = 2;
-        }
-      }
-    }
-
-    // 最終將計算出的份數應用到 currentOrders
-    for (let i = 0; i < this.currentOrders.length; i++) {
-      this.currentOrders[i].required = tempRequiredCounts[i];
-      // 再次確保 required >= 1，防止因為一些邊界情況導致為 0
-      if (this.currentOrders[i].required < 1) {
-        this.currentOrders[i].required = 1;
-      }
-    }
-
-    // 最終檢查：確保所有 required 都至少為 1 (應該不會發生，但以防萬一)
-    this.currentOrders.forEach(order => {
-      if (order.required < 1) {
-        order.required = 1;
-      }
-    });
+     if (customerNumber >= 1 && customerNumber <= 10) {
+       totalRequiredAmount = this.currentOrders.length; // 每張固定 1 份，總份數即為任務數量
+     } else if (customerNumber >= 11 && customerNumber <= 15) {
+       // 2 張任務，本次總需求隨機為 2～3 份
+       totalRequiredAmount = Phaser.Math.Between(2, 3);
+     } else if (customerNumber >= 16 && customerNumber <= 20) {
+       // 2 張任務，本次總需求隨機為 2～4 份
+       totalRequiredAmount = Phaser.Math.Between(2, 4);
+     } else if (customerNumber >= 21 && customerNumber <= 30) {
+       // 3 張任務，本次總需求隨機為 3～6 份
+       totalRequiredAmount = Phaser.Math.Between(3, 6);
+     } else if (customerNumber >= 31) {
+       // 5 張任務，本次總需求隨機為 5～8 份
+       totalRequiredAmount = Phaser.Math.Between(5, 8);
+     }
      
-     this.completedDishes = []
-     this.completedDishNames = [] // 清空已完成料理名稱
-   }
+     // 分配規則
+     // 1. 每張任務先分配 1 份
+     let assignedCounts = new Array(this.currentOrders.length).fill(1);
+     let currentTotalAssigned = this.currentOrders.length;
+
+     // 2. 將剩餘份數隨機分配到不同任務
+     let remainingAmount = totalRequiredAmount - currentTotalAssigned;
+
+     while (remainingAmount > 0) {
+       // 找到所有可以增加份數的任務 (尚未達到 3 份上限)
+       const potentialIncreaseIndexes = [];
+       for (let i = 0; i < assignedCounts.length; i++) {
+         if (assignedCounts[i] < 3) { // 每張任務最多 3 份
+           potentialIncreaseIndexes.push(i);
+         }
+       }
+
+       if (potentialIncreaseIndexes.length === 0) {
+         // 如果沒有任務可以再增加份數，但還有剩餘份數，則停止分配 (應避免發生，除非總需求設置過高)
+         break;
+       }
+
+       const indexToIncrease = Phaser.Utils.Array.GetRandom(potentialIncreaseIndexes);
+       assignedCounts[indexToIncrease]++;
+       remainingAmount--;
+       currentTotalAssigned++;
+     }
+
+     // 處理特殊規則: 第 21 位以後最多只有一張任務可以是 3 份，其他最多 2 份
+     if (customerNumber >= 21) {
+       let threeCount = 0;
+       let threeIndex = -1; // 用來記錄第一張 3 份任務的索引
+
+       // 遍歷所有任務，找出 3 份的任務
+       for (let i = 0; i < assignedCounts.length; i++) {
+         if (assignedCounts[i] === 3) {
+           threeCount++;
+           if (threeIndex === -1) { // 記錄第一個 3 份任務的索引
+             threeIndex = i;
+           }
+         }
+       }
+
+       // 如果有超過一張任務是 3 份，將多餘的 3 份任務改為 2 份
+       while (threeCount > 1) {
+         // 找到一個不是 firstThreeIndex 的 3 份任務，將其改為 2 份
+         for (let i = 0; i < assignedCounts.length; i++) {
+           if (assignedCounts[i] === 3 && i !== threeIndex) {
+             assignedCounts[i] = 2;
+             threeCount--;
+             break;
+           }
+         }
+       }
+
+       // 對於 customerNumber >= 31 的情況，除了唯一的 3 份任務外，其餘任務最多 2 份。
+       // 上面的邏輯已經確保了最多一個 3 份任務，現在只需要確保其他任務不超過 2 份。
+       if (customerNumber >= 31) {
+         for (let i = 0; i < assignedCounts.length; i++) {
+           if (assignedCounts[i] > 2 && i !== threeIndex) { // 如果份數大於 2 且不是唯一的 3 份任務
+             assignedCounts[i] = 2;
+           }
+         }
+       }
+     }
+     
+     // 將計算出的份數應用到 currentOrders
+     for (let i = 0; i < this.currentOrders.length; i++) {
+       this.currentOrders[i].required = assignedCounts[i];
+       // 確保 required >= 1
+       if (this.currentOrders[i].required < 1) {
+         this.currentOrders[i].required = 1;
+       }
+     }
+      
+      this.completedDishes = []
+      this.completedDishNames = [] // 清空已完成料理名稱
+    }
 
   // ===== 初始化顧客資料 =====
   // ===== 初始化顧客資料 =====
