@@ -1406,8 +1406,8 @@ class GameScene extends Phaser.Scene {
 
   // ===== 更新已完成料理顯示 =====
   updateCompletedDishes() {
-    const targetWidth = 36;
-    const targetHeight = 30;
+    const targetWidth = 33;
+    const targetHeight = 27;
 
     // 獲取所有食譜，以便根據 id 查找圖片
     const allRecipes = [...RECIPES_BASIC, ...RECIPES_ADVANCED];
