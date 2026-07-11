@@ -143,16 +143,13 @@ class GameScene extends Phaser.Scene {
     this.nextBubbleType = 'meat'
 
     // 舊版顏色（保留相容性）
-    this.currentBubbleColor = BUBBLE_COLORS['rice']
-    this.nextBubbleColor = BUBBLE_COLORS['meat']
-
     // 是否允許發射/交換
     this.canShoot = true
     this.canSwap = true
 
     // 泡泡圖形物件引用
-    this.currentBubbleGraphics = null
-    this.nextBubbleGraphics = null
+    this.currentBubbleSprite = null
+    this.nextBubbleSprite = null
     this.swapHintText = null
 
     // 情緒圖示相關
@@ -196,10 +193,30 @@ class GameScene extends Phaser.Scene {
     this.customerTimer = 30 // 初始 30 秒
     this.customerTimerText = null
     this.customerTimerEvent = null // 計時器事件
-
-    // 確保流程安全，避免重複觸發
-    this.isCustomerTransitioning = false
   }
+
+  preload() {
+    // 載入泡泡圖片
+    this.load.image('bubble_rice', 'assets/images/bubble_rice.png');
+    this.load.image('bubble_meat', 'assets/images/bubble_meat.png');
+    this.load.image('bubble_fish', 'assets/images/bubble_fish.png');
+    this.load.image('bubble_vegetable', 'assets/images/bubble_vegetable.png');
+    this.load.image('bubble_egg', 'assets/images/bubble_egg.png');
+
+    // 載入顧客情緒圖片
+    this.load.image('emotion_happy', 'assets/images/emotion_happy.png');
+    this.load.image('emotion_angry', 'assets/images/emotion_angry.png');
+    this.load.image('emotion_sad', 'assets/images/emotion_sad.png');
+
+    // 載入料理圖片
+    RECIPES_BASIC.forEach(recipe => {
+      this.load.image(recipe.id, `assets/images/${recipe.image}`);
+    });
+    RECIPES_ADVANCED.forEach(recipe => {
+      this.load.image(recipe.id, `assets/images/${recipe.image}`);
+    });
+  }
+
 
   // ===== 觸發顧客成功獎勵 =====
   triggerReward(rewardType) {
@@ -494,19 +511,21 @@ class GameScene extends Phaser.Scene {
     // 目前泡泡（鍋子正上方）
     this.currentBubbleX = LAUNCHER_X
     this.currentBubbleY = 525
-    this.currentBubbleGraphics = this.add.graphics()
+    this.currentBubbleSprite = this.add.sprite(this.currentBubbleX, this.currentBubbleY, `bubble_${this.currentBubbleType}`).setOrigin(0.5).setDepth(10)
+    this.currentBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
     this.currentBubbleLabel = this.add.text(this.currentBubbleX, this.currentBubbleY, '', {
       fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(10)
+    }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateCurrentBubble()
 
     // 下一顆泡泡（鍋子右側）
     this.nextBubbleX = 420
     this.nextBubbleY = 555
-    this.nextBubbleGraphics = this.add.graphics()
+    this.nextBubbleSprite = this.add.sprite(this.nextBubbleX, this.nextBubbleY, `bubble_${this.nextBubbleType}`).setOrigin(0.5).setDepth(10)
+    this.nextBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2 * 0.75, BUBBLE_RADIUS * 2 * 0.75) // 縮小 0.75
     this.nextBubbleLabel = this.add.text(this.nextBubbleX, this.nextBubbleY, '', {
       fontSize: '11px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(10)
+    }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateNextBubble()
 
     // 下一顆泡泡提示文字
@@ -1019,46 +1038,20 @@ class GameScene extends Phaser.Scene {
 
   // ===== 更新泡泡外觀（統一處理冷凍和燒焦）=====
   updateBubbleAppearance(bubble) {
-    if (!bubble || !bubble.graphics) return
+    if (!bubble || !bubble.sprite) return
 
-    // 清除舊的繪圖
-    bubble.graphics.clear()
+    // 重置 tint
+    bubble.sprite.setTint(0xffffff) // 白色，無染色
 
-    const pos = hexToWorld(bubble.col, bubble.row)
-    const color = BUBBLE_COLORS[bubble.type]
-
-    // 重新繪製泡泡本體
-    bubble.graphics.fillStyle(color, 1)
-    bubble.graphics.fillCircle(pos.x, pos.y, BUBBLE_RADIUS)
-
-    // 如果是冷凍狀態，增加藍色描邊
+    // 如果是冷凍狀態，增加藍色覆蓋
     if (bubble.frozen) {
-      bubble.graphics.lineStyle(3, 0x87ceeb, 1) // 淺藍色描邊
-      bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS - 1)
+      bubble.sprite.setTint(0x87ceeb) // 淺藍色
     } else if (bubble.burned) {
-      bubble.graphics.lineStyle(3, 0x5a2d0c, 1) // 深棕色描邊 (燒焦)
-      bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS - 1)
-      // 可以在這裡添加火或其他視覺效果
-      // bubble.labelText.setText('🔥'); // 暫時用 emoji 表示燒焦
-    } else {
-      // 正常狀態
-      bubble.graphics.lineStyle(2, 0xffffff, 0.4)
-      bubble.graphics.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS)
-    }
-
-    // 更新文字層級確保在描邊之上
-    if (bubble.labelText) {
-      bubble.labelText.setDepth(bubble.graphics.depth + 1);
+      bubble.sprite.setTint(0x5a2d0c) // 深棕色
     }
   }
 
-  // ===== 更新冷凍泡泡外觀 =====
-  // 這個函數已棄用，因為現在統一使用 updateBubbleAppearance
-  // 但為了避免潛在的錯誤，先保留一個空函數或日誌警告
-  updateFrozenBubbleAppearance(bubble) {
-    console.warn("updateFrozenBubbleAppearance is deprecated. Use updateBubbleAppearance instead.")
-    this.updateBubbleAppearance(bubble)
-  }
+
 
   // ===== 重設顧客與訂單 =====
   resetCustomerAndOrders() {
@@ -1124,19 +1117,12 @@ class GameScene extends Phaser.Scene {
   // 在盤面座標建立一顆泡泡（繪製並儲存）
   createGridBubble(col, row, type) {
     const pos = hexToWorld(col, row)
-    const color = BUBBLE_COLORS[type]
-    const gfx = this.add.graphics().setDepth(5)
-    gfx.fillStyle(color, 1)
-    gfx.fillCircle(pos.x, pos.y, BUBBLE_RADIUS)
-    gfx.lineStyle(2, 0xffffff, 0.4)
-    gfx.strokeCircle(pos.x, pos.y, BUBBLE_RADIUS)
+    // 使用圖片而非圖形繪製
+    const sprite = this.add.sprite(pos.x, pos.y, `bubble_${type}`).setOrigin(0.5).setDepth(5)
+    sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2) // 調整圖片大小
 
-    const label = this.add.text(pos.x, pos.y, BUBBLE_LABELS[type], {
-      fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(6)
-
-    const bubble = { type, graphics: gfx, labelText: label, col, row, frozen: false, burned: false }
-    this.updateFrozenBubbleAppearance(bubble)
+    const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false }
+    this.updateBubbleAppearance(bubble) // 更新外觀，包含冷凍燒焦狀態
     return bubble
   }
 
@@ -1144,8 +1130,7 @@ class GameScene extends Phaser.Scene {
   removeGridBubble(col, row) {
     const cell = this.grid[row] && this.grid[row][col]
     if (!cell) return
-    cell.graphics.destroy()
-    cell.labelText.destroy()
+    cell.sprite.destroy()
     this.grid[row][col] = null
   }
 
@@ -1156,28 +1141,16 @@ class GameScene extends Phaser.Scene {
 
   // ===== 更新目前泡泡顯示 =====
   updateCurrentBubble() {
-    this.currentBubbleColor = BUBBLE_COLORS[this.currentBubbleType]
-    this.currentBubbleGraphics.clear()
-    this.currentBubbleGraphics.fillStyle(this.currentBubbleColor, 1)
-    this.currentBubbleGraphics.fillCircle(this.currentBubbleX, this.currentBubbleY, BUBBLE_RADIUS)
-    this.currentBubbleGraphics.lineStyle(2, 0xffffff, 0.6)
-    this.currentBubbleGraphics.strokeCircle(this.currentBubbleX, this.currentBubbleY, BUBBLE_RADIUS)
-    if (this.currentBubbleLabel) {
-      this.currentBubbleLabel.setText(BUBBLE_LABELS[this.currentBubbleType])
-    }
+    this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
+    this.currentBubbleSprite.setVisible(true)
+    this.currentBubbleLabel.setVisible(false)
   }
 
   // ===== 更新下一顆泡泡顯示 =====
   updateNextBubble() {
-    this.nextBubbleColor = BUBBLE_COLORS[this.nextBubbleType]
-    this.nextBubbleGraphics.clear()
-    this.nextBubbleGraphics.fillStyle(this.nextBubbleColor, 1)
-    this.nextBubbleGraphics.fillCircle(this.nextBubbleX, this.nextBubbleY, 14.16)
-    this.nextBubbleGraphics.lineStyle(2, 0xffffff, 0.5)
-    this.nextBubbleGraphics.strokeCircle(this.nextBubbleX, this.nextBubbleY, 14.16)
-    if (this.nextBubbleLabel) {
-      this.nextBubbleLabel.setText(BUBBLE_LABELS[this.nextBubbleType])
-    }
+    this.nextBubbleSprite.setTexture(`bubble_${this.nextBubbleType}`)
+    this.nextBubbleSprite.setVisible(true)
+    this.nextBubbleLabel.setVisible(false)
   }
 
   // ===== 切換顧客情緒圖示 =====
@@ -1295,31 +1268,21 @@ class GameScene extends Phaser.Scene {
     const vy = Math.sin(angle) * BUBBLE_SPEED
 
     const type = this.currentBubbleType
-    const color = BUBBLE_COLORS[type]
 
-    // 建立飛行泡泡圖形
-    const gfx = this.add.graphics().setDepth(8)
-    gfx.fillStyle(color, 1)
-    gfx.fillCircle(0, 0, BUBBLE_RADIUS)
-    gfx.lineStyle(2, 0xffffff, 0.6)
-    gfx.strokeCircle(0, 0, BUBBLE_RADIUS)
-
-    const lbl = this.add.text(0, 0, BUBBLE_LABELS[type], {
-      fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(9)
+    // 建立飛行泡泡 Sprite
+    const sprite = this.add.sprite(LAUNCHER_X, this.currentBubbleY, `bubble_${type}`).setOrigin(0.5).setDepth(8)
+    sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
 
     this.flyingBubble = {
-      graphics: gfx,
-      labelText: lbl,
+      sprite: sprite,
       x: LAUNCHER_X,
       y: this.currentBubbleY,
       vx, vy,
       type
     }
 
-    // 隱藏目前泡泡（改由飛行泡泡代表）
-    this.currentBubbleGraphics.setVisible(false)
-    this.currentBubbleLabel.setVisible(false)
+    // 隱藏目前泡泡
+    this.currentBubbleSprite.setVisible(false)
 
     // 鎖定發射與交換
     this.canShoot = false
@@ -1328,8 +1291,6 @@ class GameScene extends Phaser.Scene {
     // 進入下一顆泡泡
     this.currentBubbleType = this.nextBubbleType
     this.nextBubbleType = randomType()
-    this.currentBubbleColor = BUBBLE_COLORS[this.currentBubbleType]
-    this.nextBubbleColor = BUBBLE_COLORS[this.nextBubbleType]
     // （目前泡泡顯示暫時隱藏，飛行完後再更新）
     this.updateNextBubble()
   }
@@ -1358,8 +1319,7 @@ class GameScene extends Phaser.Scene {
     fb.y = ny
 
     // 更新圖形位置
-    fb.graphics.setPosition(nx, ny)
-    fb.labelText.setPosition(nx, ny)
+    fb.sprite.setPosition(nx, ny)
 
     // 碰到上牆停止
     if (ny - BUBBLE_RADIUS <= GAME_AREA_TOP) {
@@ -1396,8 +1356,7 @@ class GameScene extends Phaser.Scene {
     if (!fb) return
 
     // 銷毀飛行泡泡圖形
-    fb.graphics.destroy()
-    fb.labelText.destroy()
+    fb.sprite.destroy()
     this.flyingBubble = null
 
     // 找最近的空六角格
