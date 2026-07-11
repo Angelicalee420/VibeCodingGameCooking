@@ -139,6 +139,8 @@ function hexNeighbors(col, row, offsetDirection = 0) {
 class StartScene extends Phaser.Scene {
   constructor() {
     super({ key: 'StartScene' })
+    this.isPopupOpen = false
+    this.mainButtons = [] // 用於儲存主介面按鈕的引用
   }
 
   preload() {
@@ -217,23 +219,54 @@ class StartScene extends Phaser.Scene {
     const hitZoneLeaderboard = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight)
     const hitZoneInstructions = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight)
 
-    // 滑鼠點擊事件處理
-    this.input.on('pointerdown', (pointer) => {
-      if (hitZoneStart.contains(pointer.x, pointer.y)) {
-        // 開始遊戲：切換到 GameScene
-        this.scene.start('GameScene')
-      } else if (hitZoneLeaderboard.contains(pointer.x, pointer.y)) {
-        // 排行榜：顯示施工中提示
-        this.showAlert('排行榜', '施工中')
-      } else if (hitZoneInstructions.contains(pointer.x, pointer.y)) {
-        // 操作說明：顯示施工中提示
-        this.showAlert('操作說明', '施工中')
-      }
-    })
+
+    this.startGameButton = { graphics: startGameButton, text: startGameText, hitZone: hitZoneStart };
+    this.leaderboardButton = { graphics: leaderboardButton, text: leaderboardText, hitZone: hitZoneLeaderboard };
+    this.instructionsButton = { graphics: instructionsButton, text: instructionsText, hitZone: hitZoneInstructions };
+
+    this.mainButtons.push(this.startGameButton, this.leaderboardButton, this.instructionsButton);
+
+    // 設定按鈕的互動區域
+    startGameButton.setInteractive(hitZoneStart, Phaser.Geom.Rectangle.Contains);
+    startGameText.setInteractive(hitZoneStart, Phaser.Geom.Rectangle.Contains);
+
+    leaderboardButton.setInteractive(hitZoneLeaderboard, Phaser.Geom.Rectangle.Contains);
+    leaderboardText.setInteractive(hitZoneLeaderboard, Phaser.Geom.Rectangle.Contains);
+
+    instructionsButton.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
+    instructionsText.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
+
+    // 綁定事件
+    startGameButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
+    startGameText.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
+
+    leaderboardButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
+    leaderboardText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
+
+    instructionsButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+    instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+  }
+
+  // 禁用主介面按鈕
+  disableMainButtons() {
+    this.mainButtons.forEach(button => {
+      button.graphics.disableInteractive();
+      button.text.disableInteractive();
+    });
+  }
+
+  // 啟用主介面按鈕
+  enableMainButtons() {
+    this.mainButtons.forEach(button => {
+      button.graphics.setInteractive();
+      button.text.setInteractive();
+    });
   }
 
   // 顯示提示訊息
   showAlert(title, message) {
+    if (this.isPopupOpen) return // 如果已有彈窗開啟，則不重複建立
+
     // 建立半透明遮罩
     const overlay = this.add.graphics()
     overlay.fillStyle(0x000000, 0.5)
@@ -284,19 +317,28 @@ class StartScene extends Phaser.Scene {
     buttonText.setOrigin(0.5)
     buttonText.setDepth(12)
 
-    // 按鈕點擊事件
-    const hitZoneButton = new Phaser.Geom.Rectangle(325, 350, 150, 40)
-    this.input.once('pointerdown', (pointer) => {
-      if (hitZoneButton.contains(pointer.x, pointer.y)) {
-        overlay.destroy()
-        dialog.destroy()
-        buttonBg.destroy()
-        titleText.destroy()
-        messageText.destroy()
-        buttonText.destroy()
-      }
-    })
+    // 將所有彈窗元素儲存起來，方便管理
+    this.popupElements = [overlay, dialog, titleText, messageText, buttonBg, buttonText]
+
+    // 關閉按鈕互動設定
+    buttonBg.setInteractive(new Phaser.Geom.Rectangle(0, 0, 150, 40), Phaser.Geom.Rectangle.Contains)
+    buttonText.setInteractive(new Phaser.Geom.Rectangle(0, 0, buttonText.width, buttonText.height), Phaser.Geom.Rectangle.Contains)
+
+    buttonBg.on('pointerdown', () => this.closeAlert())
+    buttonText.on('pointerdown', () => this.closeAlert())
+
+    this.isPopupOpen = true // 設定彈窗開啟狀態
+    this.disableMainButtons() // 禁用主介面按鈕
   }
+
+  // 關閉提示訊息
+  closeAlert() {
+     if (!this.isPopupOpen) return // 防止重複關閉
+
+     this.popupElements.forEach(element => element.destroy())
+     this.isPopupOpen = false
+     this.enableMainButtons() // 啟用主介面按鈕
+   }
 }
 
 // 遊戲場景類別
