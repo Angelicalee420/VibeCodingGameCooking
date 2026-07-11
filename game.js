@@ -1367,29 +1367,61 @@ class GameScene extends Phaser.Scene {
   // ===== 更新任務卡顯示 =====
   updateTaskCards() {
     for (let i = 0; i < 5; i++) {
-      // 隱藏所有任務卡及其文字
-      if (this.taskCardGraphics[i]) {
-        this.taskCardGraphics[i].setVisible(false);
-      }
-      if (this.taskCardTexts[i]) {
-        this.taskCardTexts[i].ingredientText.setVisible(false);
-        this.taskCardTexts[i].nameText.setVisible(false);
-        this.taskCardTexts[i].countText.setVisible(false);
-      }
+      const taskCard = this.taskCards[i];
+      // 一、移除任務卡更新流程對舊資料的使用
+      // 更新前先隱藏所有任務卡
+      taskCard.cardBg.setVisible(false);
+      taskCard.contentContainer.setVisible(false);
+      taskCard.ingredientGroup.removeAll(true); // 清空每張卡片內原有的食材圖片與加號
 
       if (i < this.currentOrders.length) {
         const order = this.currentOrders[i];
-        const ingredientEmojis = order.ingredients.map(ing => INGREDIENT_EMOJIS[ing]).join(' + ');
-        
-        // 顯示任務卡背景
-        if (this.taskCardGraphics[i]) {
-          this.taskCardGraphics[i].setVisible(true);
-        }
 
-        // 顯示並設定文字
-        this.taskCardTexts[i].ingredientText.setText(ingredientEmojis).setVisible(true);
-        this.taskCardTexts[i].nameText.setText(order.name).setVisible(true);
-        this.taskCardTexts[i].countText.setText(`${order.progress}/${order.required}`).setVisible(true);
+        // 顯示對應卡片背景與內容容器
+        taskCard.cardBg.setVisible(true);
+        taskCard.contentContainer.setVisible(true);
+
+        // 更新料理名稱
+        taskCard.nameText.setText(order.name);
+
+        // 更新完成份數
+        taskCard.countText.setText(`${order.progress}/${order.required}`);
+
+        // 四、食材改為泡泡圖片
+        const ingredients = order.ingredients;
+        const ingredientBubbleSize = 26;
+        const plusSignFontSize = 22;
+        const plusSignColor = '#46260a';
+
+        // 計算總寬度以水平置中
+        let totalIngredientWidth = 0;
+        // 每張泡泡圖片寬度
+        totalIngredientWidth += ingredients.length * ingredientBubbleSize;
+        // 每個加號的粗估寬度 (字體大小)
+        totalIngredientWidth += (ingredients.length - 1) * plusSignFontSize; // 估計值，實際可能略有差異
+
+        let currentX = -totalIngredientWidth / 2; // 從容器中心向左偏移
+
+        ingredients.forEach((ingredient, index) => {
+          // 添加泡泡圖片
+          const bubble = this.add.image(currentX + ingredientBubbleSize / 2, 0, `bubble_${ingredient}`)
+            .setDisplaySize(ingredientBubbleSize, ingredientBubbleSize)
+            .setOrigin(0.5);
+          taskCard.ingredientGroup.add(bubble);
+          currentX += ingredientBubbleSize;
+
+          // 添加加號 (如果不是最後一個食材)
+          if (index < ingredients.length - 1) {
+            const plus = this.add.text(currentX + plusSignFontSize / 2, 0, '+', {
+              fontSize: `${plusSignFontSize}px`,
+              color: plusSignColor,
+              fontFamily: 'Arial',
+              fontStyle: 'bold'
+            }).setOrigin(0.5);
+            taskCard.ingredientGroup.add(plus);
+            currentX += plusSignFontSize; // 增加加號的空間
+          }
+        });
       }
     }
   }
