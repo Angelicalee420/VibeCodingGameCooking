@@ -475,6 +475,8 @@ class GameScene extends Phaser.Scene {
     this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png');
     // M11-3B: 載入點餐任務標題圖片
     this.load.image('ui_order_title', 'assets/images/ui_order_title.png');
+    // M11-4: 載入點餐任務卡背景圖片
+    this.load.image('ui_order_card', 'assets/images/ui_order_card.png');
   }
 
   // ===== 重設所有遊戲狀態 =====
@@ -933,33 +935,49 @@ class GameScene extends Phaser.Scene {
     // M11-3B: 顯示點餐任務標題圖片
     this.add.image(692, 237, 'ui_order_title').setDisplaySize(140, 37).setDepth(6);
 
-    this.taskCardTexts = []
-    this.taskCardGraphics = []
-    const cardHeight = 40
-    const cardGap = 4
-    const cardStartY = 350
+    this.taskCards = [] // 儲存任務卡相關的物件
+    const cardWidth = 185
+    const cardHeight = 56
+    const cardGap = 10 // 修改為 10px 的間隔
+    const cardStartX = 690 // 第一張任務卡中心點 X
+    const cardStartY = 284 // 第一張任務卡中心點 Y
 
     for (let i = 0; i < 5; i++) {
-      const cardY = cardStartY + i * (cardHeight + cardGap)
-      const cardBg = this.add.graphics()
-      this.taskCardGraphics.push(cardBg)
+      const cardY = cardStartY + i * (cardHeight + cardGap) // 調整 Y 座標計算方式
       
-      // 食材行（會由 updateTaskCards 更新）
-      const ingredientText = this.add.text(631, cardY + 8, '', {
-        fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
-      }).setVisible(false)
+      // M11-4: 任務卡背景圖
+      const cardBg = this.add.image(cardStartX, cardY, 'ui_order_card')
+        .setDisplaySize(cardWidth, cardHeight)
+        .setDepth(6)
+        .setVisible(false)
+
+      // 容器，用於包裝食材圖片、加號、料理名稱、完成份數，方便整體置中
+      const contentContainer = this.add.container(cardStartX, cardY)
+        .setDepth(7)
+        .setVisible(false)
       
-      // 料理名稱（會由 updateTaskCards 更新）
-      const nameText = this.add.text(631, cardY + 22, '', {
-        fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
-      }).setVisible(false)
+      // 食材圖片群組 (最大兩個食材+一個加號)
+      const ingredientGroup = this.add.container(0, -10) // 相對於 contentContainer 的偏移
       
-      // 進度計數（會由 updateTaskCards 更新）
-      const countText = this.add.text(771, cardY + 12, '', {
-        fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
-      }).setOrigin(1, 0).setVisible(false)
+      // 料理名稱
+      const nameText = this.add.text(0, 15, '', { // 相對於 contentContainer 的偏移
+        fontSize: '16px', color: '#46260a', fontFamily: 'Arial', align: 'center'
+      }).setOrigin(0.5)
+
+      // 進度計數
+      const countText = this.add.text(cardWidth / 2 - 15, 0, '', { // 相對於 contentContainer 的偏移，靠右對齊
+        fontSize: '16px', color: '#46260a', fontFamily: 'Arial'
+      }).setOrigin(1, 0.5) // 右中對齊
+
+      contentContainer.add([ingredientGroup, nameText, countText])
       
-      this.taskCardTexts.push({ ingredientText, nameText, countText })
+      this.taskCards.push({
+        cardBg: cardBg,
+        contentContainer: contentContainer,
+        ingredientGroup: ingredientGroup,
+        nameText: nameText,
+        countText: countText
+      })
     }
 
     // ========== 初始化任務資料 ==========
