@@ -114,12 +114,10 @@ function worldToHex(wx, wy, offsetDirection = 0) {
 }
 
 // 某列最大欄數
+// 某列最大欄數 (根據交錯方向決定 14 或 15 顆)
 function maxColsForRow(row, offsetDirection = 0) {
   const adjustedRow = row + offsetDirection;
-  const offsetX = (adjustedRow % 2 === 1) ? HEX_COL_W / 2 : 0
-  // 計算在沒有置中的情況下，可以放多少泡泡
-  // 這裡假設 GAME_AREA_LEFT 依然是 0，因為我們需要最大寬度來計算置中
-  return Math.floor((GAME_AREA_RIGHT - BUBBLE_RADIUS - 0 - BUBBLE_RADIUS - offsetX) / HEX_COL_W) + 1
+  return (adjustedRow % 2 === 0) ? 15 : 14;
 }
 
 // 六角鄰居（6 方向）
@@ -756,18 +754,10 @@ class GameScene extends Phaser.Scene {
     // 根據需求生成初始盤面
     // 偶數列（0, 2, 4...）: 15 顆泡泡
     // 奇數列（1, 3, 5...）: 14 顆泡泡
-    const rowConfigs = [
-      { row: 0, cols: 15 },
-      { row: 1, cols: 14 },
-      { row: 2, cols: 15 },
-      { row: 3, cols: 14 },
-      { row: 4, cols: 15 }
-    ]
-
-    for (const config of rowConfigs) {
-      const row = config.row
-      const numCols = config.cols
-      this.grid[row] = []
+    for (let row = 0; row < 5; row++) { // 初始化前 5 行
+      this.grid[row] = [];
+      // 使用 maxColsForRow 決定每行的泡泡數量
+      const numCols = maxColsForRow(row, this.currentTopRowOffsetDirection);
 
       for (let col = 0; col < numCols; col++) {
         // 確保在遊戲區上下邊界內
