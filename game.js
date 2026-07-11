@@ -828,7 +828,7 @@ class GameScene extends Phaser.Scene {
 
 
 
-    this.customerImageContainer = this.add.container(680, 121)
+    this.customerImageContainer = this.add.container(706, 97)
 
     this.customerNameText = this.add.text(700, 215, '', {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
@@ -842,8 +842,8 @@ class GameScene extends Phaser.Scene {
     this.initCustomerTimer()
 
     // 情緒圖示
-    const emotionX = 748
-    const emotionY = 102
+    const emotionX = 759
+    const emotionY = 87
 
     if (this.textures.exists('emotion_happy')) {
       this.emotionImage = this.add.image(emotionX, emotionY, 'emotion_happy').setDisplaySize(37, 37).setVisible(false)
