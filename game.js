@@ -738,9 +738,78 @@ class GameScene extends Phaser.Scene {
       numOrders = Phaser.Math.Between(2, 5); // 隨機 2 到 5 張任務
     }
 
-     // 從所有料理中隨機選出 numOrders 道不同料理
-     const shuffled = RECIPES_BASIC.slice().sort(() => Math.random() - 0.5);
-     this.currentOrders = shuffled.slice(0, numOrders).map(recipe => ({
+     let availableRecipes = RECIPES_BASIC.slice();
+     let selectedRecipes = [];
+     let numAdvanced = 0;
+
+     if (customerNumber >= 16) {
+       // 第 16 位顧客開始，可同時從 RECIPES_BASIC 與 RECIPES_ADVANCED 抽取任務
+       availableRecipes = availableRecipes.concat(RECIPES_ADVANCED.slice());
+
+       // 計算允許的進階料理數量上限
+       let maxAllowedAdvanced = 0;
+       if (numOrders >= 2) {
+         maxAllowedAdvanced = Math.floor(numOrders / 2);
+       }
+       
+       // 實際進階料理數量在 1 到上限之間隨機決定，不必每次都抽滿。
+       // 如果 maxAllowedAdvanced 為 0，則 numAdvanced 也為 0。
+       if (maxAllowedAdvanced > 0) {
+         numAdvanced = Phaser.Math.Between(0, maxAllowedAdvanced);
+       }
+       
+       // 每位顧客至少保留 1 道 RECIPES_BASIC
+       // 如果 numOrders 等於 numAdvanced，確保至少保留一個 RECIPES_BASIC。
+       if (numOrders > 0 && numAdvanced === numOrders) {
+         numAdvanced = numOrders - 1;
+       }
+
+       // 同一位顧客不可抽到重複料理或重複 id。
+       // 為了實現去重和類型限制，我們需要更複雜的抽取邏輯。
+       let basicRecipesPool = RECIPES_BASIC.slice();
+       let advancedRecipesPool = RECIPES_ADVANCED.slice();
+       let tempSelectedRecipes = [];
+
+       // 確保至少保留 1 道 RECIPES_BASIC
+       // 先抽取一個基礎料理
+       if (numOrders > 0 && basicRecipesPool.length > 0) {
+         const basicRecipe = Phaser.Utils.Array.RemoveRandomElement(basicRecipesPool);
+         tempSelectedRecipes.push(basicRecipe);
+       }
+       
+       // 抽取進階料理
+       for (let i = 0; i < numAdvanced && advancedRecipesPool.length > 0; i++) {
+         const advancedRecipe = Phaser.Utils.Array.RemoveRandomElement(advancedRecipesPool);
+         // 確保不重複
+         if (!tempSelectedRecipes.some(r => r.id === advancedRecipe.id)) {
+           tempSelectedRecipes.push(advancedRecipe);
+         } else {
+           // 如果重複，則嘗試再抽一個，但不無限循環
+           i--;
+         }
+       }
+
+       // 補足剩餘的任務，從基礎料理池抽取
+       while (tempSelectedRecipes.length < numOrders && basicRecipesPool.length > 0) {
+         const basicRecipe = Phaser.Utils.Array.RemoveRandomElement(basicRecipesPool);
+         if (!tempSelectedRecipes.some(r => r.id === basicRecipe.id)) {
+           tempSelectedRecipes.push(basicRecipe);
+         }
+       }
+
+       selectedRecipes = tempSelectedRecipes;
+
+     } else {
+       // 第 1～15 位顧客：只能從 RECIPES_BASIC 抽取任務
+       // 從 RECIPES_BASIC 中隨機選出 numOrders 道不同料理
+       let basicRecipesPool = RECIPES_BASIC.slice();
+       while (selectedRecipes.length < numOrders && basicRecipesPool.length > 0) {
+         const recipe = Phaser.Utils.Array.RemoveRandomElement(basicRecipesPool);
+         selectedRecipes.push(recipe);
+       }
+     }
+
+     this.currentOrders = selectedRecipes.map(recipe => ({
        id: recipe.id,
        name: recipe.name,
        ingredients: recipe.ingredients,
@@ -749,107 +818,74 @@ class GameScene extends Phaser.Scene {
        progress: 0
      }));
 
-      // 根據顧客階段設定料理需求份數與總份數上限
-      let totalRequiredAmount = 0; // 本次顧客的「總需求份數」
 
-     if (customerNumber >= 1 && customerNumber <= 10) {
-       totalRequiredAmount = this.currentOrders.length; // 每張固定 1 份，總份數即為任務數量
-     } else if (customerNumber >= 11 && customerNumber <= 15) {
-       // 2 張任務，本次總需求隨機為 2～3 份
-       totalRequiredAmount = Phaser.Math.Between(2, 3);
-     } else if (customerNumber >= 16 && customerNumber <= 20) {
-       // 2 張任務，本次總需求隨機為 2～4 份
-       totalRequiredAmount = Phaser.Math.Between(2, 4);
-     } else if (customerNumber >= 21 && customerNumber <= 30) {
-       // 3 張任務，本次總需求隨機為 3～6 份
-       totalRequiredAmount = Phaser.Math.Between(3, 6);
-     } else if (customerNumber >= 31) {
-       // 5 張任務，本次總需求隨機為 5～8 份
-       totalRequiredAmount = Phaser.Math.Between(5, 8);
-     }
-     
-     // 分配規則
-     // 1. 每張任務先分配 1 份
-     let assignedCounts = new Array(this.currentOrders.length).fill(1);
-     let currentTotalAssigned = this.currentOrders.length;
-
-     // 2. 將剩餘份數隨機分配到不同任務
-     let remainingAmount = totalRequiredAmount - currentTotalAssigned;
-
-     while (remainingAmount > 0) {
-       // 找到所有可以增加份數的任務 (尚未達到 3 份上限)
-       const potentialIncreaseIndexes = [];
-       for (let i = 0; i < assignedCounts.length; i++) {
-         if (assignedCounts[i] < 3) { // 每張任務最多 3 份
-           potentialIncreaseIndexes.push(i);
-         }
+       let totalRequiredAmount = 0; // 本次顧客的「總需求份數」
+       
+       if (customerNumber >= 1 && customerNumber <= 10) {
+         totalRequiredAmount = this.currentOrders.length; // 每張固定 1 份，總份數即為任務數量
+       } else if (customerNumber >= 11 && customerNumber <= 15) {
+         totalRequiredAmount = Phaser.Math.Between(2, 3); // 總需求隨機 2～3 份
+       } else if (customerNumber >= 16 && customerNumber <= 20) {
+         totalRequiredAmount = Phaser.Math.Between(2, 4); // 總需求隨機 2～4 份
+       } else if (customerNumber >= 21) {
+         const minRequired = this.currentOrders.length; // 最低為任務張數
+         const maxPossible = this.currentOrders.length * 2 + 1; // 任務張數 × 2，最多再增加 1 份
+         totalRequiredAmount = Phaser.Math.Between(minRequired, maxPossible);
        }
-
-       if (potentialIncreaseIndexes.length === 0) {
-         // 如果沒有任務可以再增加份數，但還有剩餘份數，則停止分配 (應避免發生，除非總需求設置過高)
-         break;
-       }
-
-       const indexToIncrease = Phaser.Utils.Array.GetRandom(potentialIncreaseIndexes);
-       assignedCounts[indexToIncrease]++;
-       remainingAmount--;
-       currentTotalAssigned++;
-     }
-
-     // 處理特殊規則: 第 21 位以後最多只有一張任務可以是 3 份，其他最多 2 份
-     if (customerNumber >= 21) {
-       let threeCount = 0;
-       let threeIndex = -1; // 用來記錄第一張 3 份任務的索引
-
-       // 遍歷所有任務，找出 3 份的任務
-       for (let i = 0; i < assignedCounts.length; i++) {
-         if (assignedCounts[i] === 3) {
-           threeCount++;
-           if (threeIndex === -1) { // 記錄第一個 3 份任務的索引
-             threeIndex = i;
-           }
-         }
-       }
-
-       // 如果有超過一張任務是 3 份，將多餘的 3 份任務改為 2 份
-       while (threeCount > 1) {
-         // 找到一個不是 firstThreeIndex 的 3 份任務，將其改為 2 份
+       
+       // 分配規則
+       let assignedCounts = new Array(this.currentOrders.length).fill(1); // 每張任務至少 1 份
+       let currentTotalAssigned = this.currentOrders.length;
+       
+       // 將剩餘份數隨機分配到不同任務
+       let remainingAmount = totalRequiredAmount - currentTotalAssigned;
+       
+       // 處理第 21 位顧客之後的特殊規則：最多只有一張任務可以是 3 份，其餘最多 2 份
+       let allowThreePortions = (customerNumber >= 21); // 第 21 位開始允許一張 3 份
+       let threePortionAssigned = false;
+       
+       while (remainingAmount > 0) {
+         const potentialIncreaseIndexes = [];
          for (let i = 0; i < assignedCounts.length; i++) {
-           if (assignedCounts[i] === 3 && i !== threeIndex) {
-             assignedCounts[i] = 2;
-             threeCount--;
-             break;
+           // 如果允許 3 份且還沒分配過 3 份，則該任務可以到 3 份
+           if (allowThreePortions && !threePortionAssigned && assignedCounts[i] < 3) {
+             potentialIncreaseIndexes.push(i);
+           } else if (assignedCounts[i] < 2) { // 否則最多到 2 份
+             potentialIncreaseIndexes.push(i);
            }
          }
-       }
-
-       // 對於 customerNumber >= 31 的情況，除了唯一的 3 份任務外，其餘任務最多 2 份。
-       // 上面的邏輯已經確保了最多一個 3 份任務，現在只需要確保其他任務不超過 2 份。
-       if (customerNumber >= 31) {
-         for (let i = 0; i < assignedCounts.length; i++) {
-           if (assignedCounts[i] > 2 && i !== threeIndex) { // 如果份數大於 2 且不是唯一的 3 份任務
-             assignedCounts[i] = 2;
-           }
+         
+         if (potentialIncreaseIndexes.length === 0) {
+           break; // 如果沒有任務可以再增加份數，停止分配
          }
+         
+         const indexToIncrease = Phaser.Utils.Array.GetRandom(potentialIncreaseIndexes);
+         
+         if (allowThreePortions && !threePortionAssigned && assignedCounts[indexToIncrease] === 2) {
+           assignedCounts[indexToIncrease]++;
+           threePortionAssigned = true;
+         } else if (assignedCounts[indexToIncrease] < 2) {
+           assignedCounts[indexToIncrease]++;
+         } else {
+           // 如果已經達到上限（2份或已有一張3份），則不增加
+           // 這種情況不應該發生，因為我們已經在 potentialIncreaseIndexes 中過濾了
+           // 但作為防呆措施可以留著
+           break;
+         }
+         remainingAmount--;
        }
-     }
-     
-     // 將計算出的份數應用到 currentOrders
-     for (let i = 0; i < this.currentOrders.length; i++) {
-       this.currentOrders[i].required = assignedCounts[i];
-       // 確保 required >= 1
-       if (this.currentOrders[i].required < 1) {
-         this.currentOrders[i].required = 1;
+       
+       // 將計算出的份數應用到 currentOrders
+       for (let i = 0; i < this.currentOrders.length; i++) {
+         this.currentOrders[i].required = assignedCounts[i];
        }
-     }
-      
-      this.completedDishes = []
-      this.completedDishNames = [] // 清空已完成料理名稱
-    }
+       
+        this.completedDishes = []
+        this.completedDishNames = [] // 清空已完成料理名稱
+  }
 
-  // ===== 初始化顧客資料 =====
-  // ===== 初始化顧客資料 =====
-  initCustomer() {
+   // ===== 初始化顧客資料 =====
+   initCustomer() {
     this.currentCustomer = Phaser.Utils.Array.GetRandom(CUSTOMERS)
     this.currentCustomer.rewardTriggered = false // 初始化獎勵觸發狀態
     this.customerImageText.setText(this.currentCustomer.image)
