@@ -858,7 +858,7 @@ class GameScene extends Phaser.Scene {
 
 
 
-    this.customerImageContainer = this.add.container(706, 97)
+    this.customerImageContainer = this.add.container(695, 97)
 
     this.customerNameText = this.add.text(700, 215, '', {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
@@ -933,13 +933,13 @@ class GameScene extends Phaser.Scene {
     //   fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
     // }).setOrigin(0.5)
     // M11-3B: 顯示點餐任務標題圖片
-    this.add.image(692, 237, 'ui_order_title').setDisplaySize(140, 37).setDepth(6);
+    this.add.image(685, 240, 'ui_order_title').setDisplaySize(140, 37).setDepth(6);
 
     this.taskCards = [] // 儲存任務卡相關的物件
     const cardWidth = 185
     const cardHeight = 56
     const cardGap = 10 // 修改為 10px 的間隔
-    const cardStartX = 690 // 第一張任務卡中心點 X
+    const cardStartX = 687 // 第一張任務卡中心點 X
     const cardStartY = 294 // 第一張任務卡中心點 Y
 
     for (let i = 0; i < 5; i++) {
@@ -962,13 +962,13 @@ class GameScene extends Phaser.Scene {
       const ingredientGroup = this.add.container(textStartX, -10) // 相對於 contentContainer 的偏移，整體向上移動 10px
 
       // 料理名稱
-      const nameText = this.add.text(textStartX + 3, 13, '', { // 相對於 contentContainer 的偏移
-        fontSize: '16px', color: '#46260a', fontFamily: 'Arial', align: 'left'
+      const nameText = this.add.text(textStartX + 3, 15, '', { // 相對於 contentContainer 的偏移
+        fontSize: '14px', color: '#46260a', fontFamily: 'Arial', align: 'left'
       }).setOrigin(0, 0.5)
 
       // 進度計數
-      const countText = this.add.text(cardWidth / 2 - 15, 13, '', { // 相對於 contentContainer 的偏移，靠右對齊
-        fontSize: '16px', color: '#46260a', fontFamily: 'Arial'
+      const countText = this.add.text(cardWidth / 2 - 15, 15, '', { // 相對於 contentContainer 的偏移，靠右對齊
+        fontSize: '14px', color: '#46260a', fontFamily: 'Arial'
       }).setOrigin(1, 0.5) // 右中對齊
 
       contentContainer.add([ingredientGroup, nameText, countText])
