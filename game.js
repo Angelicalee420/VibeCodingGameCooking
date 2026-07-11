@@ -1657,7 +1657,8 @@ class GameScene extends Phaser.Scene {
   // ===== BFS 找同色連通泡泡 =====
   findMatches(col, row) {
     const cell = this.grid[row] && this.grid[row][col]
-    if (!cell) return []
+    // 燒焦泡泡不可作為三消起點，直接返回空陣列
+    if (!cell || cell.burned) return []
 
     const type = cell.type
     const visited = new Set()
@@ -1671,14 +1672,17 @@ class GameScene extends Phaser.Scene {
       visited.add(key)
 
       const c = this.grid[curr.row] && this.grid[curr.row][curr.col]
-      if (!c || c.type !== type) continue
+      // 燒焦泡泡不可加入同色連通群組，不可被計入 matched 數量
+      if (!c || c.type !== type || c.burned) continue
 
       result.push({ col: curr.col, row: curr.row })
 
       const neighbors = hexNeighbors(curr.col, curr.row)
       for (const n of neighbors) {
         const nKey = `${n.col},${n.row}`
-        if (!visited.has(nKey)) {
+        // 檢查鄰居是否存在且不是燒焦泡泡，才加入佇列
+        const neighborBubble = this.grid[n.row] && this.grid[n.row][n.col]
+        if (!visited.has(nKey) && neighborBubble && !neighborBubble.burned) {
           queue.push(n)
         }
       }
