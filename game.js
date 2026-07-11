@@ -448,6 +448,31 @@ class GameScene extends Phaser.Scene {
     RECIPES_ADVANCED.forEach(recipe => {
       this.load.image(recipe.id, `assets/images/${recipe.image}`);
     });
+
+    // M11-3: 載入所有料理圖片
+    // 雙食材料理
+    this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png');
+    this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png');
+    this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png');
+    this.load.image('dish_rice_meat', 'assets/images/dish_rice_meat.png');
+    this.load.image('dish_egg_vegetable', 'assets/images/dish_egg_vegetable.png');
+    this.load.image('dish_egg_fish', 'assets/images/dish_egg_fish.png');
+    this.load.image('dish_egg_meat', 'assets/images/dish_egg_meat.png');
+    this.load.image('dish_vegetable_fish', 'assets/images/dish_vegetable_fish.png');
+    this.load.image('dish_vegetable_meat', 'assets/images/dish_vegetable_meat.png');
+    this.load.image('dish_fish_meat', 'assets/images/dish_fish_meat.png');
+
+    // 三食材料理
+    this.load.image('dish_rice_egg_vegetable', 'assets/images/dish_rice_egg_vegetable.png');
+    this.load.image('dish_rice_egg_fish', 'assets/images/dish_rice_egg_fish.png');
+    this.load.image('dish_rice_egg_meat', 'assets/images/dish_rice_egg_meat.png');
+    this.load.image('dish_rice_vegetable_fish', 'assets/images/dish_rice_vegetable_fish.png');
+    this.load.image('dish_rice_vegetable_meat', 'assets/images/dish_rice_vegetable_meat.png');
+    this.load.image('dish_rice_fish_meat', 'assets/images/dish_rice_fish_meat.png');
+    this.load.image('dish_egg_vegetable_fish', 'assets/images/dish_egg_vegetable_fish.png');
+    this.load.image('dish_egg_vegetable_meat', 'assets/images/dish_egg_vegetable_meat.png');
+    this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png');
+    this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png');
   }
 
   // ===== 重設所有遊戲狀態 =====
@@ -883,10 +908,16 @@ class GameScene extends Phaser.Scene {
     for (let i = 0; i < 5; i++) {
       const dx = 644 + i * 28
       const dy = 290
+      // 繪製圓框
       graphics.lineStyle(2, 0x7f8c8d, 0.4)
-      graphics.strokeCircle(dx, dy, 13)
-      const placeholder = this.add.text(dx, dy, '', { fontSize: '18px' }).setOrigin(0.5)
-      this.completedDishIcons.push(placeholder)
+      graphics.strokeCircle(dx, dy, 13) // 保持原始圓框大小
+      
+      // 創建圖片佔位符，初始不可見
+      const dishImage = this.add.image(dx, dy, 'dish_rice_egg') // 初始圖片不重要，會被替換
+        .setOrigin(0.5)
+        .setDepth(6)
+        .setVisible(false)
+      this.completedDishIcons.push(dishImage)
     }
 
 
@@ -1375,13 +1406,40 @@ class GameScene extends Phaser.Scene {
 
   // ===== 更新已完成料理顯示 =====
   updateCompletedDishes() {
+    const targetWidth = 36;
+    const targetHeight = 30;
+
+    // 獲取所有食譜，以便根據 id 查找圖片
+    const allRecipes = [...RECIPES_BASIC, ...RECIPES_ADVANCED];
+
     for (let i = 0; i < 5; i++) {
+      const dishImage = this.completedDishIcons[i];
       if (i < this.completedDishNames.length) {
-        this.completedDishIcons[i].setText(this.completedDishNames[i].substring(0, 1))
-        this.completedDishIcons[i].setStyle({ color: '#2ecc71' })
+        const dishId = this.completedDishNames[i]; // 這裡儲存的是 dish id，例如 'dish_rice_egg'
+        const recipe = allRecipes.find(r => r.id === dishId); // 找到對應的食譜
+
+        if (recipe && this.textures.exists(recipe.id)) {
+          dishImage.setTexture(recipe.id);
+          dishImage.setVisible(true);
+
+          // 計算縮放比例，保持原始比例並置中
+          const originalWidth = dishImage.width; // 圖片原始寬度
+          const originalHeight = dishImage.height; // 圖片原始高度
+
+          const scaleX = targetWidth / originalWidth;
+          const scaleY = targetHeight / originalHeight;
+          const scale = Math.min(scaleX, scaleY); // 等比例縮放，取較小值以完整顯示圖片
+
+          dishImage.setScale(scale); // 套用縮放
+        } else {
+          // 如果找不到圖片或食譜，隱藏並清除
+          dishImage.setVisible(false);
+          dishImage.setTexture('__MISSING'); // 清除紋理
+        }
       } else {
-        this.completedDishIcons[i].setText('')
-        this.completedDishIcons[i].setStyle({ color: '#7f8c8d' })
+        // 超出已完成料理數量，隱藏圖片
+        dishImage.setVisible(false);
+        dishImage.setTexture('__MISSING'); // 清除紋理
       }
     }
   }
@@ -1858,7 +1916,7 @@ class GameScene extends Phaser.Scene {
 
               this.updateTaskCards()
               if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
-                this.completedDishNames.push(order.name)
+                this.completedDishNames.push(order.id)
                 this.updateCompletedDishes()
               }
 
@@ -1913,7 +1971,7 @@ class GameScene extends Phaser.Scene {
 
               this.updateTaskCards()
               if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
-                this.completedDishNames.push(order.name)
+                this.completedDishNames.push(order.id)
                 this.updateCompletedDishes()
               }
 
