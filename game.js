@@ -729,13 +729,13 @@ class GameScene extends Phaser.Scene {
     if (customerNumber >= 1 && customerNumber <= 5) {
       numOrders = 1;
     } else if (customerNumber >= 6 && customerNumber <= 10) {
-      numOrders = Phaser.Math.Between(1, 2); // 隨機 1 到 2 道料理
+      numOrders = Phaser.Math.Between(1, 2); // 隨機 1 到 2 張任務
     } else if (customerNumber >= 11 && customerNumber <= 20) {
       numOrders = 2;
     } else if (customerNumber >= 21 && customerNumber <= 30) {
-      numOrders = 3;
+      numOrders = Phaser.Math.Between(2, 3); // 隨機 2 到 3 張任務
     } else if (customerNumber >= 31) {
-      numOrders = 5;
+      numOrders = Phaser.Math.Between(2, 5); // 隨機 2 到 5 張任務
     }
 
      // 從所有料理中隨機選出 numOrders 道不同料理
