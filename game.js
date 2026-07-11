@@ -62,7 +62,7 @@ const INGREDIENT_EMOJIS = {
 }
 
 // 料理資料
-const RECIPES = [
+const RECIPES_BASIC = [
   { id: 'dish_rice_egg', name: '蛋炒飯', ingredients: ['rice', 'egg'], image: 'dish_rice_egg.png' },
   { id: 'dish_rice_vegetable', name: '上海菜飯', ingredients: ['rice', 'vegetable'], image: 'dish_rice_vegetable.png' },
   { id: 'dish_rice_fish', name: '鮮魚粥', ingredients: ['rice', 'fish'], image: 'dish_rice_fish.png' },
@@ -73,6 +73,19 @@ const RECIPES = [
   { id: 'dish_vegetable_fish', name: '酸菜魚', ingredients: ['vegetable', 'fish'], image: 'dish_vegetable_fish.png' },
   { id: 'dish_vegetable_meat', name: '青椒炒肉', ingredients: ['vegetable', 'meat'], image: 'dish_vegetable_meat.png' },
   { id: 'dish_fish_meat', name: '培根魚捲', ingredients: ['fish', 'meat'], image: 'dish_fish_meat.png' }
+]
+
+const RECIPES_ADVANCED = [
+  { id: 'dish_rice_egg_vegetable', name: '石鍋拌飯', ingredients: ['rice', 'egg', 'vegetable'], image: 'dish_rice_egg_vegetable.png' },
+  { id: 'dish_rice_egg_fish', name: '蛋包魚飯', ingredients: ['rice', 'egg', 'fish'], image: 'dish_rice_egg_fish.png' },
+  { id: 'dish_rice_egg_meat', name: '豬排丼', ingredients: ['rice', 'egg', 'meat'], image: 'dish_rice_egg_meat.png' },
+  { id: 'dish_rice_vegetable_fish', name: '米漢堡', ingredients: ['rice', 'vegetable', 'fish'], image: 'dish_rice_vegetable_fish.png' },
+  { id: 'dish_rice_vegetable_meat', name: '生菜包肉', ingredients: ['rice', 'vegetable', 'meat'], image: 'dish_rice_vegetable_meat.png' },
+  { id: 'dish_rice_fish_meat', name: '海陸燉飯', ingredients: ['rice', 'fish', 'meat'], image: 'dish_rice_fish_meat.png' },
+  { id: 'dish_egg_vegetable_fish', name: '魚肉鹹派', ingredients: ['egg', 'vegetable', 'fish'], image: 'dish_egg_vegetable_fish.png' },
+  { id: 'dish_egg_vegetable_meat', name: '漢堡排', ingredients: ['egg', 'vegetable', 'meat'], image: 'dish_egg_vegetable_meat.png' },
+  { id: 'dish_egg_fish_meat', name: '大阪燒', ingredients: ['egg', 'fish', 'meat'], image: 'dish_egg_fish_meat.png' },
+  { id: 'dish_vegetable_fish_meat', name: '海陸涼拌', ingredients: ['vegetable', 'fish', 'meat'], image: 'dish_vegetable_fish_meat.png' }
 ]
 
 // ===== 輔助函式 =====
@@ -725,8 +738,8 @@ class GameScene extends Phaser.Scene {
       numOrders = 5;
     }
 
-     // 從所有料理中隨機選出 numOrders 道不同料理
-     const shuffled = RECIPES.slice().sort(() => Math.random() - 0.5);
+     // 從 RECIPES_BASIC 中隨機選出 numOrders 道不同料理
+     const shuffled = RECIPES_BASIC.slice().sort(() => Math.random() - 0.5);
      this.currentOrders = shuffled.slice(0, numOrders).map(recipe => ({
        id: recipe.id,
        name: recipe.name,
@@ -882,6 +895,20 @@ class GameScene extends Phaser.Scene {
     }
   }
 
+  // ===== 清空所有泡泡 (獎勵) =====
+  clearAllBubbles() {
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue;
+      for (let col = 0; col < this.grid[row].length; col++) {
+        if (this.grid[row][col]) {
+          this.removeGridBubble(col, row);
+        }
+      }
+    }
+    this.grid = []; // 清空整個網格
+    console.log('已清空所有泡泡');
+  }
+
   // ===== 顧客成功處理 =====
   customerPass() {
     console.log('進入 customerPass 函式')
@@ -895,6 +922,17 @@ class GameScene extends Phaser.Scene {
     // 觸發顧客成功獎勵
     if (this.currentCustomer) {
       this.triggerReward(this.currentCustomer.rewardType)
+    }
+
+    // 在這裡處理完成所有顧客訂單後的獎勵 (連續成功 5 位顧客)
+    // 假設有一個 this.customerSuccessCount 紀錄連續成功次數
+    this.customerSuccessCount++
+    if (this.customerSuccessCount >= 5) {
+      console.log('連續服務 5 位顧客成功！觸發額外獎勵。')
+      // 在這裡實作額外獎勵邏輯，例如：清空盤面、給予大量分數、特殊道具等
+      this.clearAllBubbles() // 範例：清空所有泡泡
+      this.addScore(500) // 範例：增加 500 分
+      this.customerSuccessCount = 0 // 重置連續成功計數
     }
 
     this.time.delayedCall(2000, () => {
@@ -1060,7 +1098,10 @@ class GameScene extends Phaser.Scene {
   }
 
   // ===== 更新已完成料理顯示 =====
-  updateCompletedDishes() {
+  updateCompletedDishes(dishName = null) {
+    if (dishName) {
+      this.completedDishNames.push(dishName);
+    }
     for (let i = 0; i < 5; i++) {
       if (i < this.completedDishNames.length) {
         this.completedDishIcons[i].setText(this.completedDishNames[i].substring(0, 1))
@@ -1087,7 +1128,7 @@ class GameScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(6)
 
     const bubble = { type, graphics: gfx, labelText: label, col, row, frozen: false, burned: false }
-    this.updateFrozenBubbleAppearance(bubble)
+    this.updateBubbleAppearance(bubble)
     return bubble
   }
 
@@ -1413,34 +1454,116 @@ class GameScene extends Phaser.Scene {
     return false
   }
 
+  // ===== 三食材料理判定 =====
+  checkAndCompleteRecipeAdvanced(newBubbleCol, newBubbleRow) {
+    const centerBubble = this.getBubbleAt(newBubbleCol, newBubbleRow);
+    if (!centerBubble || centerBubble.frozen || centerBubble.burned) return false; // 中心泡泡必須存在且不是特殊狀態
+
+    const neighbors = hexNeighbors(newBubbleCol, newBubbleRow);
+    const validNeighbors = [];
+
+    for (const n of neighbors) {
+      const neighborBubble = this.getBubbleAt(n.col, n.row);
+      if (neighborBubble && !neighborBubble.frozen && !neighborBubble.burned) {
+        validNeighbors.push(neighborBubble);
+      }
+    }
+
+    if (validNeighbors.length < 2) return false; // 至少需要兩個有效鄰居
+
+    // 檢查所有可能的兩個鄰居組合
+    for (let i = 0; i < validNeighbors.length; i++) {
+      for (let j = i + 1; j < validNeighbors.length; j++) {
+        const bubble1 = validNeighbors[i];
+        const bubble2 = validNeighbors[j];
+
+        const ingredientTypes = [centerBubble.type, bubble1.type, bubble2.type].sort(); // 排序確保順序不影響判定
+
+        // 檢查是否符合任何 RECIPES_ADVANCED 裡的料理
+        for (const recipe of RECIPES_ADVANCED) {
+          const recipeIngredientsSorted = recipe.ingredients.slice().sort();
+          if (JSON.stringify(ingredientTypes) === JSON.stringify(recipeIngredientsSorted)) {
+            // 檢查是否為尚未完成的任務
+            const task = this.currentOrders.find(order =>
+              order.id === recipe.id && order.progress < order.required
+            );
+
+            if (task) {
+              task.progress++;
+              this.addScore(100); // 完成一份加 100 分
+              this.comboCount++; // 連擊數增加
+              this.updateTaskCards();
+              this.updateCompletedDishes(recipe.name); // 更新已完成料理區
+              this.removeGridBubble(centerBubble.col, centerBubble.row);
+              this.removeGridBubble(bubble1.col, bubble1.row);
+              this.removeGridBubble(bubble2.col, bubble2.row);
+
+              // 檢查所有任務是否完成
+              const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required);
+              if (allTasksCompleted) {
+                this.customerPass();
+              }
+              return true; // 成功完成一份三食材料理
+            }
+          }
+        }
+      }
+    }
+    return false;
+  }
+
   // ===== 結算：三消 → 浮空消除 → 允許發射 =====
   settleBubble(col, row) {
-    // 0. 料理判定
-    const recipeCompleted = this.checkAndCompleteRecipe(col, row)
-    if (recipeCompleted) {
+    // 0. 料理判定 - 優先判定三食材料理
+    const advancedRecipeCompleted = this.checkAndCompleteRecipeAdvanced(col, row);
+    if (advancedRecipeCompleted) {
       // 如果有料理完成，則不需要進行一般三消，直接進入浮空消除
       // 並且在浮空消除後會恢復發射，所以這裡直接返回
       // 浮空消除會再次檢查 Game Over
       // 2. 浮空消除
-      const floatingRemoved = this.removeFloatingBubbles()
+      const floatingRemoved = this.removeFloatingBubbles();
       if (floatingRemoved > 0) {
-        this.addScore(floatingRemoved * 20)
+        this.addScore(floatingRemoved * 20);
       }
 
       // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
-      if (this.checkGameOver()) return
+      if (this.checkGameOver()) return;
 
       // 恢復發射與交換 (料理完成後的特殊處理)
-      this.currentBubbleGraphics.setVisible(true)
-      this.currentBubbleLabel.setVisible(true)
-      this.updateCurrentBubble()
-      this.canShoot = true
-      this.canSwap = true
-      return
+      this.currentBubbleGraphics.setVisible(true);
+      this.currentBubbleLabel.setVisible(true);
+      this.updateCurrentBubble();
+      this.canShoot = true;
+      this.canSwap = true;
+      return;
+    }
+
+    // 0. 料理判定 - 再判定雙食材料理
+    const basicRecipeCompleted = this.checkAndCompleteRecipe(col, row);
+    if (basicRecipeCompleted) {
+      // 如果有料理完成，則不需要進行一般三消，直接進入浮空消除
+      // 並且在浮空消除後會恢復發射，所以這裡直接返回
+      // 浮空消除會再次檢查 Game Over
+      // 2. 浮空消除
+      const floatingRemoved = this.removeFloatingBubbles();
+      if (floatingRemoved > 0) {
+        this.addScore(floatingRemoved * 20);
+      }
+
+      // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
+      if (this.checkGameOver()) return;
+
+      // 恢復發射與交換 (料理完成後的特殊處理)
+      this.currentBubbleGraphics.setVisible(true);
+      this.currentBubbleLabel.setVisible(true);
+      this.updateCurrentBubble();
+      this.canShoot = true;
+      this.canSwap = true;
+      return;
     }
 
     // 1. 三消
-    const matched = this.findMatches(col, row)
+    const matched = this.findMatches(col, row);
     if (matched.length >= 3) {
       let normalBubblesRemoved = 0
       for (const m of matched) {
@@ -1529,7 +1652,7 @@ class GameScene extends Phaser.Scene {
           // 只有當該料理的需求份數全部完成時才標記為完成
           if (order.progress >= order.required && !this.completedDishNames.includes(order.name)) {
             this.completedDishNames.push(order.name)
-            this.updateCompletedDishes()
+            this.updateCompletedDishes(order.name)
           }
 
           // 播放成功音效 (若有)
