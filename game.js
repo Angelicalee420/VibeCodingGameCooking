@@ -1402,7 +1402,7 @@ class GameScene extends Phaser.Scene {
         // 每個加號的粗估寬度 (字體大小)
         totalIngredientWidth += (ingredients.length - 1) * plusSignFontSize; // 估計值，實際可能略有差異
 
-        let currentX = -totalIngredientWidth / 2; // 從容器中心向左偏移
+        let currentX = 0; // 從食材群組的左側起點開始
 
         ingredients.forEach((ingredient, index) => {
           // 添加泡泡圖片
