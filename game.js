@@ -1806,17 +1806,7 @@ class GameScene extends Phaser.Scene {
       // 3. 更新 this.grid 為 newGrid
       this.grid = newGrid;
 
-      // 4. 檢查是否有泡泡掉落到失敗線以下
-      for (let row = 0; row < this.grid.length; row++) {
-        if (!this.grid[row]) continue;
-        for (let col = 0; col < this.grid[row].length; col++) {
-          const bubble = this.grid[row][col];
-          if (bubble && bubble.sprite.y + BUBBLE_RADIUS > FAIL_LINE_Y) {
-            this.triggerGameOver();
-            return;
-          }
-        }
-      }
+
     }
 
   // ===== Game Over 檢查 =====
