@@ -906,18 +906,20 @@ class GameScene extends Phaser.Scene {
 
     this.completedDishIcons = []
     for (let i = 0; i < 5; i++) {
-      const dx = 644 + i * 28
-      const dy = 290
-      // 繪製圓框
-      graphics.lineStyle(2, 0x7f8c8d, 0.4)
-      graphics.strokeCircle(dx, dy, 13) // 保持原始圓框大小
-      
-       // 創建圖片佔位符，初始不可見
-       const dishImage = this.add.image(dx, dy, 'dish_rice_egg') // 初始圖片不重要，會被替換
+      const initialX = 617; // 第一張完成料理圖片的中心 X 座標
+      const initialY = 151; // 第一張完成料理圖片的中心 Y 座標
+      const spacingX = 38; // 圖片中心點水平間距
+
+      const dx = initialX + i * spacingX;
+      const dy = initialY;
+      // 不再繪製圓框
+
+      // 創建圖片佔位符，初始不可見
+      const dishImage = this.add.image(dx, dy, 'dish_rice_egg') // 初始圖片不重要，會被替換
         .setOrigin(0.5)
         .setDepth(6)
         .setVisible(false);
-       this.completedDishIcons.push(dishImage);
+      this.completedDishIcons.push(dishImage);
     }
 
 
