@@ -193,6 +193,10 @@ class GameScene extends Phaser.Scene {
     this.customerTimer = 30 // 初始 30 秒
     this.customerTimerText = null
     this.customerTimerEvent = null // 計時器事件
+
+    // 下壓機制
+    this.shootCount = 0 // 有效發射計數（每完成 8 次下壓一次）
+    this.SHOOTS_PER_PRESS = 8 // 每 8 次有效發射下壓一次
   }
 
   preload() {
@@ -1419,65 +1423,83 @@ class GameScene extends Phaser.Scene {
     return false
   }
 
-  // ===== 結算：三消 → 浮空消除 → 允許發射 =====
-  settleBubble(col, row) {
-    // 0. 料理判定
-    const recipeCompleted = this.checkAndCompleteRecipe(col, row)
-    if (recipeCompleted) {
-      // 如果有料理完成，則不需要進行一般三消，直接進入浮空消除
-      // 並且在浮空消除後會恢復發射，所以這裡直接返回
-      // 浮空消除會再次檢查 Game Over
-      // 2. 浮空消除
-      const floatingRemoved = this.removeFloatingBubbles()
-      if (floatingRemoved > 0) {
-        this.addScore(floatingRemoved * 20)
-      }
+   // ===== 結算：三消 → 浮空消除 → 下壓檢查 → 允許發射 =====
+   settleBubble(col, row) {
+     // 0. 料理判定
+     const recipeCompleted = this.checkAndCompleteRecipe(col, row)
+     if (recipeCompleted) {
+       // 如果有料理完成，則不需要進行一般三消，直接進入浮空消除
+       // 並且在浮空消除後會恢復發射，所以這裡直接返回
+       // 浮空消除會再次檢查 Game Over
+       // 2. 浮空消除
+       const floatingRemoved = this.removeFloatingBubbles()
+       if (floatingRemoved > 0) {
+         this.addScore(floatingRemoved * 20)
+       }
 
-      // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
-      if (this.checkGameOver()) return
+       // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
+       if (this.checkGameOver()) return
 
-      // 恢復發射與交換 (料理完成後的特殊處理)
-      this.currentBubbleSprite.setVisible(true)
-      this.updateCurrentBubble()
-      this.canShoot = true
-      this.canSwap = true
-      return
-    }
+       // 記錄有效發射計數並檢查下壓
+       this.shootCount++
+       if (this.shootCount >= this.SHOOTS_PER_PRESS) {
+         this.shootCount = 0
+         this.pressDownBubbles()
+         // 下壓完成後檢查 Game Over
+         if (this.checkGameOver()) return
+       }
 
-    // 1. 三消
-    const matched = this.findMatches(col, row)
-    if (matched.length >= 3) {
-      let normalBubblesRemoved = 0
-      for (const m of matched) {
-        const bubble = this.getBubbleAt(m.col, m.row)
-        if (bubble && bubble.frozen) {
-          // 冷凍泡泡只解除冰層
-          bubble.frozen = false
-          this.updateBubbleAppearance(bubble)
-        } else if (bubble.burned) {
-          // 燒焦泡泡不消除，不計分，不解除燒焦狀態
-          // 保持原狀並留在盤面
-        } else if (bubble) {
-          // 普通泡泡正常消除
-          this.removeGridBubble(m.col, m.row)
-          normalBubblesRemoved++
-        }
-      }
-      this.addScore(normalBubblesRemoved * 10)
-    }
+       // 恢復發射與交換 (料理完成後的特殊處理)
+       this.currentBubbleSprite.setVisible(true)
+       this.updateCurrentBubble()
+       this.canShoot = true
+       this.canSwap = true
+       return
+     }
 
-    // 2. 浮空消除
-    this.removeFloatingBubbles()
+     // 1. 三消
+     const matched = this.findMatches(col, row)
+     if (matched.length >= 3) {
+       let normalBubblesRemoved = 0
+       for (const m of matched) {
+         const bubble = this.getBubbleAt(m.col, m.row)
+         if (bubble && bubble.frozen) {
+           // 冷凍泡泡只解除冰層
+           bubble.frozen = false
+           this.updateBubbleAppearance(bubble)
+         } else if (bubble.burned) {
+           // 燒焦泡泡不消除，不計分，不解除燒焦狀態
+           // 保持原狀並留在盤面
+         } else if (bubble) {
+           // 普通泡泡正常消除
+           this.removeGridBubble(m.col, m.row)
+           normalBubblesRemoved++
+         }
+       }
+       this.addScore(normalBubblesRemoved * 10)
+     }
 
-    // 3. Game Over 檢查（吸附後）
-    if (this.checkGameOver()) return
+     // 2. 浮空消除
+     this.removeFloatingBubbles()
 
-    // 4. 允許再次發射
-    this.currentBubbleSprite.setVisible(true)
-    this.updateCurrentBubble()
-    this.canShoot = true
-    this.canSwap = true
-  }
+     // 3. Game Over 檢查（吸附後）
+     if (this.checkGameOver()) return
+
+     // 4. 記錄有效發射計數並檢查下壓
+     this.shootCount++
+     if (this.shootCount >= this.SHOOTS_PER_PRESS) {
+       this.shootCount = 0
+       this.pressDownBubbles()
+       // 下壓完成後檢查 Game Over
+       if (this.checkGameOver()) return
+     }
+
+     // 5. 允許再次發射
+     this.currentBubbleSprite.setVisible(true)
+     this.updateCurrentBubble()
+     this.canShoot = true
+     this.canSwap = true
+   }
 
   // ===== 料理配方判定與完成 =====
   checkAndCompleteRecipe(centerCol, centerRow) {
@@ -1645,48 +1667,108 @@ class GameScene extends Phaser.Scene {
     return result
   }
 
-  // ===== 找浮空泡泡（未連接最頂行）並移除 =====
-  removeFloatingBubbles() {
-    let removedCount = 0
-    // BFS 從第 0 行所有泡泡出發，標記所有連通格
-    const connected = new Set()
-    const queue = []
+   // ===== 找浮空泡泡（未連接最頂行）並移除 =====
+   removeFloatingBubbles() {
+     let removedCount = 0
+     // BFS 從第 0 行所有泡泡出發，標記所有連通格
+     const connected = new Set()
+     const queue = []
 
-    if (this.grid[0]) {
-      for (let col = 0; col < this.grid[0].length; col++) {
-        if (this.grid[0][col]) {
-          queue.push({ col, row: 0 })
-          connected.add(`${col},0`)
-        }
-      }
-    }
+     if (this.grid[0]) {
+       for (let col = 0; col < this.grid[0].length; col++) {
+         if (this.grid[0][col]) {
+           queue.push({ col, row: 0 })
+           connected.add(`${col},0`)
+         }
+       }
+     }
 
-    while (queue.length > 0) {
-      const curr = queue.shift()
-      const neighbors = hexNeighbors(curr.col, curr.row)
-      for (const n of neighbors) {
-        const key = `${n.col},${n.row}`
-        if (connected.has(key)) continue
-        if (this.grid[n.row] && this.grid[n.row][n.col]) {
-          connected.add(key)
-          queue.push(n)
-        }
-      }
-    }
+     while (queue.length > 0) {
+       const curr = queue.shift()
+       const neighbors = hexNeighbors(curr.col, curr.row)
+       for (const n of neighbors) {
+         const key = `${n.col},${n.row}`
+         if (connected.has(key)) continue
+         if (this.grid[n.row] && this.grid[n.row][n.col]) {
+           connected.add(key)
+           queue.push(n)
+         }
+       }
+     }
 
-    // 移除不在 connected 中的泡泡
-    for (let row = 0; row < this.grid.length; row++) {
-      if (!this.grid[row]) continue
-      for (let col = 0; col < this.grid[row].length; col++) {
-        const key = `${col},${row}`
-        if (this.grid[row][col] && !connected.has(key)) {
-          this.removeGridBubble(col, row)
-          removedCount++
-        }
-      }
-    }
-    return removedCount
-  }
+     // 移除不在 connected 中的泡泡
+     for (let row = 0; row < this.grid.length; row++) {
+       if (!this.grid[row]) continue
+       for (let col = 0; col < this.grid[row].length; col++) {
+         const key = `${col},${row}`
+         if (this.grid[row][col] && !connected.has(key)) {
+           this.removeGridBubble(col, row)
+           removedCount++
+         }
+       }
+     }
+     return removedCount
+   }
+
+   // ===== 下壓盤面：所有泡泡向下移動一列，頂部新增隨機食材 =====
+   pressDownBubbles() {
+     console.log('===== 執行下壓機制 =====')
+
+     // 1. 新建下壓後的網格
+     const newGrid = []
+
+     // 2. 將原有泡泡全部向下移動一列 (row + 1)
+     for (let row = 0; row < this.grid.length; row++) {
+       if (!this.grid[row]) continue
+
+       const newRow = row + 1
+
+       // 確保 newGrid 有足夠的空間
+       while (newGrid.length <= newRow) {
+         newGrid.push([])
+       }
+
+       // 複製泡泡到新位置，保留所有泡泡（包含可能超出邊界的）
+       for (let col = 0; col < this.grid[row].length; col++) {
+         const bubble = this.grid[row][col]
+         if (bubble) {
+           // 更新泡泡的 col, row 屬性
+           bubble.col = col
+           bubble.row = newRow
+
+           // 更新泡泡精靈的位置
+           const newPos = hexToWorld(col, newRow)
+           bubble.sprite.setPosition(newPos.x, newPos.y)
+
+           // 放入新網格（確保 newGrid[newRow] 存在）
+           if (!newGrid[newRow]) {
+             newGrid[newRow] = []
+           }
+           newGrid[newRow][col] = bubble
+         }
+       }
+     }
+
+     // 3. 在頂部（第 0 列）新增隨機食材泡泡
+     // 第 0 列是偶數列，根據交錯排列規則應該有 15 顆泡泡
+     const topRowCols = 15
+
+     // 確保 newGrid[0] 存在
+     if (!newGrid[0]) {
+       newGrid[0] = []
+     }
+
+     for (let col = 0; col < topRowCols; col++) {
+       const type = randomType()
+       const bubble = this.createGridBubble(col, 0, type)
+       newGrid[0][col] = bubble
+     }
+
+     // 4. 用新網格替換原網格
+     this.grid = newGrid
+
+     console.log(`下壓完成：現有 ${this.grid.length} 列泡泡`)
+   }
 
   // ===== Game Over 檢查 =====
   checkGameOver() {
