@@ -832,10 +832,10 @@ class GameScene extends Phaser.Scene {
 
     this.customerNameText = this.add.text(700, 215, '', {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5)
+    }).setOrigin(0.5).setVisible(false)
 
-    this.customerTimerText = this.add.text(700, 240, '30 秒', {
-      fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
+    this.customerTimerText = this.add.text(640, 97, '30 秒', {
+      fontSize: '22px', color: '#FF5138', fontFamily: 'Arial', fontStyle: 'bold', stroke: '#1F1902', strokeThickness: 1
     }).setOrigin(0.5)
 
     // 初始化顧客倒數計時器
