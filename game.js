@@ -414,11 +414,6 @@ class GameScene extends Phaser.Scene {
     // 0: 偶數列寬 (15 顆), 奇數列窄 (14 顆)
     // 1: 偶數列窄 (14 顆), 奇數列寬 (15 顆)
     this.currentTopRowOffsetDirection = 0
-
-    // 本局遊玩時間計時
-    this.playTime = 0 // 累計秒數
-    this.playTimeText = null // 顯示文字物件
-    this.playTimerEvent = null // 計時器事件
   }
 
   preload() {
@@ -467,11 +462,6 @@ class GameScene extends Phaser.Scene {
     this.shootCount = 0
     this.isCustomerTransitioning = false
     this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
-    this.playTime = 0 // 重設遊玩時間
-    if (this.playTimerEvent) {
-      this.playTimerEvent.remove(false)
-      this.playTimerEvent = null
-    }
   }
 
 
@@ -717,7 +707,7 @@ class GameScene extends Phaser.Scene {
     const statusStyle = { fontSize: '14px', color: '#e0e0e0', fontFamily: 'Arial' }
 
     this.scoreText = this.add.text(20, 22, '分數 0', statusStyle)
-    this.playTimeText = this.add.text(200, 22, '時間 00:00', statusStyle)
+    this.add.text(200, 22, '時間 00:00', statusStyle)
     this.customerCountText = this.add.text(400, 22, `顧客 ${this.customerCount}`, statusStyle)
     this.add.text(580, 22, '階段 Lv1', statusStyle)
 
@@ -955,9 +945,6 @@ class GameScene extends Phaser.Scene {
 
     // ========== 初始化泡泡盤面 ==========
     this.initGrid()
-
-    // ========== 初始化遊玩時間計時器 ==========
-    this.initPlayTimer()
   }
 
   // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
@@ -1205,54 +1192,35 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-  // ===== 更新泡泡外觀（統一處理冷凍和燒焦）=====
-  updateBubbleAppearance(bubble) {
-    if (!bubble || !bubble.sprite) return
+  // ===== 顧客成功處理 =====
+  customerPass() {
+    console.log('進入 customerPass 函式')
+    if (this.isCustomerTransitioning) return
+    this.isCustomerTransitioning = true
+    
+    this.customerCount++
+    this.customerCountText.setText(`顧客 ${this.customerCount}`)
+    this.setEmotion('happy')
 
-    // 重置 tint
-    bubble.sprite.setTint(0xffffff) // 白色，無染色
-
-    // 如果是冷凍狀態，增加藍色覆蓋
-    if (bubble.frozen) {
-      bubble.sprite.setTint(0x87ceeb) // 淺藍色
-    } else if (bubble.burned) {
-      bubble.sprite.setTint(0x5a2d0c) // 深棕色
+    // 觸發顧客成功獎勵
+    if (this.currentCustomer) {
+      this.triggerReward(this.currentCustomer.rewardType)
     }
-  }  updateBubbleAppearance(bubble) {
-    if (!bubble || !bubble.sprite) return
 
-    // 重置 tint
-    bubble.sprite.setTint(0xffffff) // 白色，無染色
-
-    // 如果是冷凍狀態，增加藍色覆蓋
-    if (bubble.frozen) {
-      bubble.sprite.setTint(0x87ceeb) // 淺藍色
-    } else if (bubble.burned) {
-      bubble.sprite.setTint(0x5a2d0c) // 深棕色
-    }
+    this.time.delayedCall(2000, () => {
+      this.resetCustomerAndOrders()
+      this.isCustomerTransitioning = false
+    }, [], this)
   }
 
+  // ===== 顧客失敗處理 =====
+  customerFail() {
+    if (this.isCustomerTransitioning) return
+    this.isCustomerTransitioning = true
 
+    this.customerCount++
+    this.customerCountText.setText(`顧客 ${this.customerCount}`)
 
-  // ===== 重設顧客與訂單 =====
-  resetCustomerAndOrders() {
-    console.log('進入 resetCustomerAndOrders 函式')
-    // 清空情緒區
-    this.setEmotion(null)
-    // 重新初始化顧客
-    this.initCustomer()
-    // 重新初始化訂單
-    this.initOrders()
-    this.updateTaskCards()
-    // 清空已完成料理區
-    this.completedDishNames = []
-    this.updateCompletedDishes()
-    // 重設倒數計時
-    this.initCustomerTimer()
-  }
-
-  // ===== 觸發客戶事件 =====
-  triggerCustomerEvent() {
     // 隨機顯示生氣或傷心情緒
     const emotion = Phaser.Utils.Array.GetRandom(['angry', 'sad'])
     this.setEmotion(emotion)
@@ -1345,150 +1313,6 @@ class GameScene extends Phaser.Scene {
   }
 
 
-  // ===== 初始化本局遊玩計時器 =====
-  initPlayTimer() {
-    if (this.playTimerEvent) {
-      this.playTimerEvent.remove(false)
-    }
-    this.playTime = 0
-    this.updatePlayTimeDisplay()
-    this.playTimerEvent = this.time.addEvent({
-      delay: 1000,
-      callback: this.updatePlayTime,
-      callbackScope: this,
-      loop: true
-    })
-  }
-
-  // ===== 更新本局遊玩時間 =====
-  updatePlayTime() {
-    if (this.isGameOver) {
-      this.playTimerEvent.remove(false)
-      return
-    }
-    this.playTime++
-    this.updatePlayTimeDisplay()
-  }
-
-  // ===== 更新遊玩時間顯示 =====
-  updatePlayTimeDisplay() {
-    const minutes = Math.floor(this.playTime / 60)
-    const seconds = this.playTime % 60
-    const timeString = `時間 ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-    this.playTimeText.setText(timeString)
-  }
-
-  // ===== 重設遊玩時間計時器 (重新開始遊戲或返回首頁時呼叫) =====
-  resetPlayTimer() {
-    this.playTime = 0
-    this.updatePlayTimeDisplay()
-    // 如果計時器已經存在，並且不再是 Game Over 狀態，則確保它正在運行
-    if (this.playTimerEvent && !this.isGameOver && this.playTimerEvent.paused) { // Check for paused state
-      this.playTimerEvent.paused = false; // Unpause the timer
-    } else if (!this.playTimerEvent && !this.isGameOver) {
-      // 如果計時器不存在，則創建一個新的
-      this.initPlayTimer()
-    }
-  }
-
-  // ===== 停止遊玩時間計時器 (Game Over 或離開場景時呼叫) =====
-  stopPlayTimer() {
-    if (this.playTimerEvent) {
-      this.playTimerEvent.remove(false)
-      this.playTimerEvent = null
-    }
-  }
-
-
-  // ===== 遊戲結束處理 =====
-  gameOver() {
-    this.isGameOver = true
-    this.stopPlayTimer() // 遊戲結束時停止遊玩時間計時
-    this.customerTimerEvent.remove(false) // 停止顧客倒數計時
-    this.setEmotion(null) // 清空情緒顯示
-
-    // 顯示 Game Over 彈窗
-    const overlay = this.add.graphics()
-    overlay.fillStyle(0x000000, 0.6)
-    overlay.fillRect(0, 0, 800, 600)
-    overlay.setDepth(20)
-
-    const dialog = this.add.graphics()
-    dialog.fillStyle(0x2c3e50, 1)
-    dialog.fillRoundedRect(200, 200, 400, 200, 16)
-    dialog.lineStyle(2, 0xe74c3c, 1)
-    dialog.strokeRoundedRect(200, 200, 400, 200, 16)
-    dialog.setDepth(21)
-
-    const gameOverText = this.add.text(400, 250, 'Game Over!', {
-      fontSize: '36px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(22)
-
-    const finalScoreText = this.add.text(400, 290, `最終分數: ${this.score}`, {
-      fontSize: '20px', color: '#ffffff', fontFamily: 'Arial'
-    }).setOrigin(0.5).setDepth(22)
-
-    // 重新挑戰按鈕
-    const retryButton = this.add.graphics()
-    retryButton.fillStyle(0x2ecc71, 1)
-    retryButton.fillRoundedRect(260, 340, 120, 40, 8)
-    retryButton.lineStyle(2, 0xffffff, 1)
-    retryButton.strokeRoundedRect(260, 340, 120, 40, 8)
-    retryButton.setDepth(22)
-
-    const retryText = this.add.text(320, 360, '重新挑戰', {
-      fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(23)
-
-    // 返回首頁按鈕
-    const homeButton = this.add.graphics()
-    homeButton.fillStyle(0x3498db, 1)
-    homeButton.fillRoundedRect(420, 340, 120, 40, 8)
-    homeButton.lineStyle(2, 0xffffff, 1)
-    homeButton.strokeRoundedRect(420, 340, 120, 40, 8)
-    homeButton.setDepth(22)
-
-    const homeText = this.add.text(480, 360, '返回首頁', {
-      fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(23)
-
-    retryButton.setInteractive(new Phaser.Geom.Rectangle(260, 340, 120, 40), Phaser.Geom.Rectangle.Contains)
-    retryText.setInteractive(new Phaser.Geom.Rectangle(260, 340, 120, 40), Phaser.Geom.Rectangle.Contains)
-    homeButton.setInteractive(new Phaser.Geom.Rectangle(420, 340, 120, 40), Phaser.Geom.Rectangle.Contains)
-    homeText.setInteractive(new Phaser.Geom.Rectangle(420, 340, 120, 40), Phaser.Geom.Rectangle.Contains)
-
-    retryButton.on('pointerdown', () => {
-      // 重置遊戲狀態並重新開始 GameScene
-      this.resetGameState()
-      this.scene.restart()
-    })
-    retryText.on('pointerdown', () => {
-      this.resetGameState()
-      this.scene.restart()
-    })
-
-    homeButton.on('pointerdown', () => {
-      // 停止所有計時器並返回 StartScene
-      this.stopPlayTimer() // 停止遊玩時間計時器
-      this.scene.start('StartScene')
-    })
-    homeText.on('pointerdown', () => {
-      this.stopPlayTimer() // 停止遊玩時間計時器
-      this.scene.start('StartScene')
-    })
-  }
-
-  // ===== 場景關閉時的清理工作 =====
-  shutdown() {
-    // 停止所有計時器
-    if (this.customerTimerEvent) {
-      this.customerTimerEvent.remove(false)
-      this.customerTimerEvent = null
-    }
-    this.stopPlayTimer() // 停止遊玩時間計時器
-  }
-
-
   // ===== 更新任務卡顯示 =====
   updateTaskCards() {
     for (let i = 0; i < 5; i++) {
@@ -1519,7 +1343,7 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-  // ===== 更新完成料理圖示 =====
+  // ===== 更新已完成料理顯示 =====
   updateCompletedDishes() {
     for (let i = 0; i < 5; i++) {
       if (i < this.completedDishNames.length) {
@@ -2283,7 +2107,6 @@ class GameScene extends Phaser.Scene {
     }
 
     const onHomeClick = () => {
-      this.stopPlayTimer() // 停止遊玩時間計時器
       this.scene.start('StartScene')
     }
 
