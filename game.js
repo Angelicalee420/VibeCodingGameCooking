@@ -391,6 +391,7 @@ class GameScene extends Phaser.Scene {
     this.currentOrders = []
     this.completedDishes = []
     this.completedDishNames = [] // 新增，用於儲存已完成料理的名稱
+    this.totalCompletedDishCount = 0 // 新增，用於追蹤整局完成的料理總份數
 
     // 顧客資料
     this.currentCustomer = null
@@ -454,6 +455,7 @@ class GameScene extends Phaser.Scene {
     this.currentOrders = []
     this.completedDishes = []
     this.completedDishNames = []
+    this.totalCompletedDishCount = 0 // 重設整局完成料理份數
     this.currentCustomer = null
     this.customerTimer = 30
     this.customerTimerEvent = null
@@ -1787,6 +1789,7 @@ class GameScene extends Phaser.Scene {
 
               if (order.progress < order.required) {
                 order.progress += 1
+                this.totalCompletedDishCount += 1 // 新增，累計完成料理份數
                 this.addScore(100)
               } else {
                 return true
@@ -1841,6 +1844,7 @@ class GameScene extends Phaser.Scene {
 
               if (order.progress < order.required) {
                 order.progress += 1
+                this.totalCompletedDishCount += 1 // 新增，累計完成料理份數
                 this.addScore(100)
               } else {
                 return true
@@ -2036,23 +2040,80 @@ class GameScene extends Phaser.Scene {
     overlay.fillStyle(0x000000, 0.7)
     overlay.fillRect(0, 0, 800, 600)
 
-    // GAME OVER 文字
-    this.add.text(400, 280, 'GAME OVER', {
+    // 「今日打烊」標題
+    this.add.text(400, 100, '今日打烊', {
       fontSize: '48px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(21)
 
-    this.add.text(400, 340, `最終分數: ${this.score}`, {
+    // 「本日業績」副標題
+    this.add.text(400, 160, '本日業績', {
+      fontSize: '28px', color: '#f39c12', fontFamily: 'Arial', fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(21)
+
+    // 總分
+    this.add.text(400, 220, `總分：${this.score}`, {
       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
     }).setOrigin(0.5).setDepth(21)
 
-    this.add.text(400, 390, '點擊畫面重新開始', {
-      fontSize: '18px', color: '#f39c12', fontFamily: 'Arial'
+    // 完成顧客
+    this.add.text(400, 270, `完成顧客：${this.customerCount}`, {
+      fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
     }).setOrigin(0.5).setDepth(21)
 
-    // 點擊重新開始
-    this.input.once('pointerdown', () => {
+    // 完成料理
+    this.add.text(400, 320, `完成料理：${this.totalCompletedDishCount}`, {
+      fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+    }).setOrigin(0.5).setDepth(21)
+
+    // 「重新挑戰」按鈕
+    const buttonWidth = 140
+    const buttonHeight = 45
+    const buttonSpacing = 70
+    const buttonStartY = 400
+
+    const retryButtonBg = this.add.graphics().setDepth(21)
+    retryButtonBg.fillStyle(0x2ecc71, 1)
+    retryButtonBg.fillRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
+    retryButtonBg.lineStyle(2, 0xffffff, 1)
+    retryButtonBg.strokeRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
+
+    const retryButtonText = this.add.text(250, buttonStartY + buttonHeight / 2, '重新挑戰', {
+      fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(21)
+
+    // 「返回首頁」按鈕
+    const homeButtonBg = this.add.graphics().setDepth(21)
+    homeButtonBg.fillStyle(0x3498db, 1)
+    homeButtonBg.fillRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
+    homeButtonBg.lineStyle(2, 0xffffff, 1)
+    homeButtonBg.strokeRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
+
+    const homeButtonText = this.add.text(550, buttonStartY + buttonHeight / 2, '返回首頁', {
+      fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(21)
+
+    // 設定按鈕互動
+    const retryHitZone = new Phaser.Geom.Rectangle(180, buttonStartY, buttonWidth, buttonHeight)
+    const homeHitZone = new Phaser.Geom.Rectangle(480, buttonStartY, buttonWidth, buttonHeight)
+
+    retryButtonBg.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
+    retryButtonText.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
+    homeButtonBg.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+    homeButtonText.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+
+    // 綁定按鈕事件
+    const onRetryClick = () => {
       this.scene.restart()
-    })
+    }
+
+    const onHomeClick = () => {
+      this.scene.start('StartScene')
+    }
+
+    retryButtonBg.on('pointerdown', onRetryClick)
+    retryButtonText.on('pointerdown', onRetryClick)
+    homeButtonBg.on('pointerdown', onHomeClick)
+    homeButtonText.on('pointerdown', onHomeClick)
   }
 
   // ===== 遊戲更新迴圈 =====
