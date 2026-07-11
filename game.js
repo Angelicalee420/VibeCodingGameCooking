@@ -1742,110 +1742,69 @@ class GameScene extends Phaser.Scene {
 
     // ===== 下壓盤面：所有泡泡向下移動一列，頂部新增隨機食材 =====
     pressDownBubbles() {
-      console.log('===== 執行下壓機制 =====')
+      const newGrid = [];
 
-      // 1. 新建下壓後的網格
-      const newGrid = []
-
-      // 2. 將原有泡泡全部向下移動一列 (row + 1)
-      // 重點：當行索引改變時，奇偶性改變，所以偶數列可能變成奇數列，需要調整 col 範圍
+      // 1. 所有現有泡泡 row+1，col 保持不變
       for (let row = 0; row < this.grid.length; row++) {
-        if (!this.grid[row]) continue
+        if (!this.grid[row]) continue;
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const oldBubble = this.grid[row][col];
+          if (oldBubble) {
+            const newRow = row + 1;
+            const newCol = col; // col 完全保持不變
 
-        const newRow = row + 1
-        const oldRowIsEven = row % 2 === 0
-        const newRowIsEven = newRow % 2 === 0
-
-        // 確保 newGrid 有足夠的空間
-        while (newGrid.length <= newRow) {
-          newGrid.push([])
-        }
-
-        // 當行的奇偶性改變時，需要調整欄數
-        // 原偶數列有 15 顆 → 變成奇數列應該有 14 顆（向右偏移 0.5 個格子）
-        // 原奇數列有 14 顆 → 變成偶數列應該有 15 顆（向左偏移 0.5 個格子）
-        
-        if (oldRowIsEven === newRowIsEven) {
-          // 奇偶性不變，直接複製
-          for (let col = 0; col < this.grid[row].length; col++) {
-            const bubble = this.grid[row][col]
-            if (bubble) {
-              bubble.col = col
-              bubble.row = newRow
-              const newPos = hexToWorld(col, newRow)
-              bubble.sprite.setPosition(newPos.x, newPos.y)
-
-              if (!newGrid[newRow]) {
-                newGrid[newRow] = []
-              }
-              newGrid[newRow][col] = bubble
+            // 確保 newGrid 有足夠的行數
+            while (newGrid.length <= newRow) {
+              newGrid.push([]);
             }
-          }
-        } else if (oldRowIsEven && !newRowIsEven) {
-          // 從偶數列（15 顆）變成奇數列（14 顆），去掉最後一顆
-          const sourceLength = this.grid[row].length
-          const targetLength = Math.min(sourceLength, 14) // 奇數列最多 14 顆
-          
-          for (let col = 0; col < targetLength; col++) {
-            const bubble = this.grid[row][col]
-            if (bubble) {
-              bubble.col = col
-              bubble.row = newRow
-              const newPos = hexToWorld(col, newRow)
-              bubble.sprite.setPosition(newPos.x, newPos.y)
+            // 確保 newGrid[newRow] 是陣列
+            if (!newGrid[newRow]) {
+              newGrid[newRow] = [];
+            }
 
-              if (!newGrid[newRow]) {
-                newGrid[newRow] = []
-              }
-              newGrid[newRow][col] = bubble
-            }
-          }
-          
-          // 移除超出範圍的泡泡
-          for (let col = targetLength; col < sourceLength; col++) {
-            const bubble = this.grid[row][col]
-            if (bubble) {
-              bubble.sprite.destroy()
-            }
-          }
-        } else if (!oldRowIsEven && newRowIsEven) {
-          // 從奇數列（14 顆）變成偶數列（15 顆），保留原有 14 顆，不新增第 15 顆
-          for (let col = 0; col < this.grid[row].length; col++) {
-            const bubble = this.grid[row][col]
-            if (bubble) {
-              bubble.col = col
-              bubble.row = newRow
-              const newPos = hexToWorld(col, newRow)
-              bubble.sprite.setPosition(newPos.x, newPos.y)
+            // 將舊泡泡移動到新位置
+            // 不需要銷毀舊的 sprite，直接更新其位置
+            oldBubble.row = newRow;
+            oldBubble.col = newCol;
+            const newPos = hexToWorld(newCol, newRow);
+            oldBubble.sprite.setPosition(newPos.x, newPos.y);
 
-              if (!newGrid[newRow]) {
-                newGrid[newRow] = []
-              }
-              newGrid[newRow][col] = bubble
-            }
+            // 將泡泡添加到新網格
+            newGrid[newRow][newCol] = oldBubble;
           }
         }
       }
 
-      // 3. 在頂部（第 0 列）新增隨機食材泡泡
-      // 第 0 列是偶數列，根據交錯排列規則應該有 15 顆泡泡
-      const topRowCols = 15
-
-      // 確保 newGrid[0] 存在
-      if (!newGrid[0]) {
-        newGrid[0] = []
+      // 2. 最上方 row 0 新增一列新泡泡 (15 顆)
+      const newTopRowIndex = 0;
+      while (newGrid.length <= newTopRowIndex) {
+        newGrid.push([]);
+      }
+      if (!newGrid[newTopRowIndex]) {
+        newGrid[newTopRowIndex] = [];
       }
 
-      for (let col = 0; col < topRowCols; col++) {
-        const type = randomType()
-        const bubble = this.createGridBubble(col, 0, type)
-        newGrid[0][col] = bubble
+      const numColsForNewRow = 15; // 最頂層固定 15 顆
+      for (let col = 0; col < numColsForNewRow; col++) {
+        const type = randomType();
+        const bubble = this.createGridBubble(col, newTopRowIndex, type);
+        newGrid[newTopRowIndex][col] = bubble;
       }
 
-      // 4. 用新網格替換原網格
-      this.grid = newGrid
+      // 3. 更新 this.grid 為 newGrid
+      this.grid = newGrid;
 
-      console.log(`下壓完成：現有 ${this.grid.length} 列泡泡`)
+      // 4. 檢查是否有泡泡掉落到失敗線以下
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue;
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const bubble = this.grid[row][col];
+          if (bubble && bubble.sprite.y + BUBBLE_RADIUS > FAIL_LINE_Y) {
+            this.gameOver();
+            return;
+          }
+        }
+      }
     }
 
   // ===== Game Over 檢查 =====
