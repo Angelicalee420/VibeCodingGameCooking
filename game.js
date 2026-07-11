@@ -959,7 +959,7 @@ class GameScene extends Phaser.Scene {
       const textStartX = -cardWidth / 2 + 10; // 料理名稱與食材圖片的左側起始點
 
       // 食材圖片群組
-      const ingredientGroup = this.add.container(textStartX, 0) // 相對於 contentContainer 的偏移
+      const ingredientGroup = this.add.container(textStartX, -5) // 相對於 contentContainer 的偏移，整體向上移動 5px
 
       // 料理名稱
       const nameText = this.add.text(textStartX, 13, '', { // 相對於 contentContainer 的偏移
