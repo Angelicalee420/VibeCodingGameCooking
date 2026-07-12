@@ -2074,19 +2074,18 @@ class GameScene extends Phaser.Scene {
       target.y = originalY;
     });
 
-    const shakeTween = this.tweens.add({
-      targets: targets, // 將所有目標加入 tween
-      x: originalX + strength, // 左右晃動的幅度
-      duration: duration / 4,   // 每次晃動的時間
-      ease: 'Power1',
-      yoyo: true,             // 來回晃動
-      repeat: 3,              // 左右晃動 2 次 (總共 4 個動作: 右-左-右-左, 最後回到原點)
+    const shakeTween = this.tweens.timeline({
+      targets: targets,
+      ease: 'Sine.easeInOut',
+      tweens: [
+        { x: originalX + strength, y: originalY, duration: duration / 2 }, // 向右移動
+        { x: originalX, y: originalY, duration: duration / 2 } // 回到原始位置
+      ],
       onComplete: () => {
-        // 動畫結束後回到原位
         targets.forEach(target => {
-          target.x = originalX;
-          target.y = originalY;
           target.activeTween = null;
+          target.x = originalX; // 確保回到原始位置
+          target.y = originalY;
         });
       }
     });
