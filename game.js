@@ -579,8 +579,8 @@ class GameScene extends Phaser.Scene {
       this.isNotificationActive = true
       this.notificationTweens = []
 
-      // 建立黑色背景矩形 (初始完全透明)
-      this.notificationBg = this.add.rectangle(400, 300, 800, 100, 0x000000, 0).setDepth(19)
+      // 建立黑色背景矩形 (初始完全透明，並設定原點為中心)
+      this.notificationBg = this.add.rectangle(400, 300, 800, 100, 0x000000).setOrigin(0.5).setAlpha(0).setDepth(19)
 
       // 建立文字 (初始完全透明)
       this.notificationText = this.add.text(400, 300, message, {
@@ -619,66 +619,78 @@ class GameScene extends Phaser.Scene {
       })
       this.notificationTweens.push(textFadeInTween)
 
-      // 停留 1.35 秒
+      // 停留 1350 毫秒（進場 250ms 後開始計時）
       const delayTimer = this.time.delayedCall(250 + 1350, () => {
         this.startNotificationFadeOut()
       })
     }
 
-   // ===== 開始通知淡出 =====
-   startNotificationFadeOut() {
-     if (!this.notificationBg || !this.notificationText) return
+    // ===== 開始通知淡出 =====
+    startNotificationFadeOut() {
+      if (!this.notificationBg || !this.notificationText) return
 
-     // 背景淡出 (250ms，不透明度從 0.7 到 0)
-     const bgFadeOutTween = this.tweens.add({
-       targets: this.notificationBg,
-       alpha: 0,
-       duration: 250,
-       ease: 'Linear'
-     })
-     this.notificationTweens.push(bgFadeOutTween)
+      // 停止進行中的動畫，避免與淡出動畫衝突
+      this.notificationTweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+      this.notificationTweens = []
 
-     // 文字淡出 (250ms，不透明度從 1 到 0)
-     const textFadeOutTween = this.tweens.add({
-       targets: this.notificationText,
-       alpha: 0,
-       duration: 250,
-       ease: 'Linear',
-       onComplete: () => {
-         this.clearNotification()
-       }
-     })
-     this.notificationTweens.push(textFadeOutTween)
-   }
+      // 背景淡出 (250ms，不透明度從 0.7 到 0)
+      const bgFadeOutTween = this.tweens.add({
+        targets: this.notificationBg,
+        alpha: 0,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(bgFadeOutTween)
 
-   // ===== 清除通知 =====
-   clearNotification() {
-     if (this.notificationBg) {
-       this.notificationBg.destroy()
-       this.notificationBg = null
-     }
+      // 文字淡出 (250ms，不透明度從 1 到 0)
+      const textFadeOutTween = this.tweens.add({
+        targets: this.notificationText,
+        alpha: 0,
+        duration: 250,
+        ease: 'Linear',
+        onComplete: () => {
+          this.clearNotification()
+        }
+      })
+      this.notificationTweens.push(textFadeOutTween)
+    }
 
-     if (this.notificationText) {
-       this.notificationText.destroy()
-       this.notificationText = null
-     }
+    // ===== 清除通知 =====
+    clearNotification() {
+      // 停止所有進行中的動畫
+      this.notificationTweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+      this.notificationTweens = []
 
-     // 停止所有進行中的動畫
-     this.notificationTweens.forEach(tween => {
-       if (tween && tween.isPlaying()) {
-         tween.stop()
-       }
-     })
-     this.notificationTweens = []
+      // 完全銷毀背景矩形
+      if (this.notificationBg) {
+        this.notificationBg.destroy()
+        this.notificationBg = null
+      }
 
-     // 恢復遊戲控制
-     this.isNotificationActive = false
-     this.canShoot = true
-     this.canSwap = true
-     if (this.customerTimerEvent) {
-       this.customerTimerEvent.paused = false
-     }
-   }
+      // 完全銷毀文字
+      if (this.notificationText) {
+        this.notificationText.destroy()
+        this.notificationText = null
+      }
+
+      // 重設通知活動狀態
+      this.isNotificationActive = false
+
+      // 恢復遊戲控制
+      this.canShoot = true
+      this.canSwap = true
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = false
+      }
+    }
 
 
   // ===== 觸發顧客成功獎勵 =====
