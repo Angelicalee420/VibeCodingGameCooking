@@ -688,13 +688,16 @@ class GameScene extends Phaser.Scene {
       this.notificationTweens = [] // 追蹤進行中的動畫
       this.isNotificationActive = false // 是否有通知在顯示
 
-       // 音效相關屬性
-       this.bgmSound = null // 背景音樂
-       this.hasPlayedGameOverSound = false // 遊戲結束音效旗標，確保不重複播放
-       this.lastSettlementResult = null // 記錄上次結算結果，用於區分播放的音效
-       this.hasPlayedCountdownWarning = false // 倒數警告音旗標
-       this.hasPlayedCurrentCustomerFailSound = false // 當前顧客失敗音旗標，防止重複播放
-     }
+        // 音效相關屬性
+        this.bgmSound = null // 背景音樂
+        this.hasPlayedGameOverSound = false // 遊戲結束音效旗標，確保不重複播放
+        this.lastSettlementResult = null // 記錄上次結算結果，用於區分播放的音效
+        this.hasPlayedCountdownWarning = false // 倒數警告音旗標
+        this.hasPlayedCurrentCustomerFailSound = false // 當前顧客失敗音旗標，防止重複播放
+
+        // 盤面清空獎勵相關
+        this.isBoardClearRewardTriggered = false // 防止重複觸發盤面清空獎勵
+      }
 
     // ===== 重設所有遊戲狀態 =====
    resetGameState() {
@@ -734,11 +737,14 @@ class GameScene extends Phaser.Scene {
       this.playTimerEvent = null // 遊玩時間計時器引用
 
        // 重設音效相關狀態
-       this.hasPlayedGameOverSound = false
-       this.lastSettlementResult = null
-       this.hasPlayedCountdownWarning = false
-       this.hasPlayedCurrentCustomerFailSound = false
-     }
+        this.hasPlayedGameOverSound = false
+        this.lastSettlementResult = null
+        this.hasPlayedCountdownWarning = false
+        this.hasPlayedCurrentCustomerFailSound = false
+        
+        // 重設盤面清空獎勵狀態
+        this.isBoardClearRewardTriggered = false
+      }
 
     // ===== 顯示客户通知訊息 =====
     showCustomerNotification(messageType) {
@@ -1890,6 +1896,8 @@ class GameScene extends Phaser.Scene {
     this.updateCompletedDishes()
     // 重設倒數計時
     this.initCustomerTimer()
+    // 重設盤面清空獎勵狀態，為下一位顧客準備
+    this.isBoardClearRewardTriggered = false
   }
 
 
@@ -2483,12 +2491,20 @@ class GameScene extends Phaser.Scene {
          if (this.checkGameOver()) return
        }
 
-       // 恢復發射與交換 (料理完成後的特殊處理)
-       this.currentBubbleSprite.setVisible(true)
-       this.updateCurrentBubble()
-       this.canShoot = true
-       this.canSwap = true
-       return
+        // 恢復發射與交換 (料理完成後的特殊處理)
+        this.currentBubbleSprite.setVisible(true)
+        this.updateCurrentBubble()
+        this.canShoot = true
+        this.canSwap = true
+        
+        // 檢查盤面清空獎勵（所有動畫結束後）
+        this.time.delayedCall(100, () => {
+          if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
+            console.log('盤面已清空，觸發盤面清空獎勵！')
+            this.triggerBoardClearReward()
+          }
+        }, [], this)
+        return
      }
 
      // 1. 三消
@@ -2544,12 +2560,20 @@ class GameScene extends Phaser.Scene {
        if (this.checkGameOver()) return
      }
 
-     // 5. 允許再次發射
-     this.currentBubbleSprite.setVisible(true)
-     this.updateCurrentBubble()
-     this.canShoot = true
-     this.canSwap = true
-   }
+      // 5. 允許再次發射
+      this.currentBubbleSprite.setVisible(true)
+      this.updateCurrentBubble()
+      this.canShoot = true
+      this.canSwap = true
+      
+      // 檢查盤面清空獎勵（所有動畫結束後）
+      this.time.delayedCall(100, () => {
+        if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
+          console.log('盤面已清空，觸發盤面清空獎勵！')
+          this.triggerBoardClearReward()
+        }
+      }, [], this)
+    }
 
   // ===== 料理配方判定與完成 =====
   checkAndCompleteRecipe(centerCol, centerRow) {
@@ -2805,8 +2829,203 @@ class GameScene extends Phaser.Scene {
         })
         removedCount++
       }
-     return removedCount
-   }
+      return removedCount
+    }
+
+    // ===== 檢查盤面是否清空 =====
+    isBoardEmpty() {
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue
+        for (let col = 0; col < this.grid[row].length; col++) {
+          if (this.grid[row][col]) return false
+        }
+      }
+      return true
+    }
+
+    // ===== 盤面清空獎勵處理 =====
+    triggerBoardClearReward() {
+      if (this.isBoardClearRewardTriggered) {
+        console.log('盤面清空獎勵已經觸發過，防止重複觸發')
+        return
+      }
+
+      // 標記已觸發，防止重複
+      this.isBoardClearRewardTriggered = true
+
+      // 1. 立即加分 500 分
+      this.addScore(500)
+      console.log('盤面清空獎勵：加分 500')
+
+      // 2. 顯示通知
+      this.showBoardClearNotification()
+
+      // 3. 通知消失後重新補充盤面（延遲處理）
+      // 通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms
+      this.time.delayedCall(2100, () => {
+        this.refillBoardWithFiveRows()
+        // 重設狀態，準備下一次發射
+        this.currentBubbleSprite.setVisible(true)
+        this.updateCurrentBubble()
+        this.canShoot = true
+        this.canSwap = true
+      }, [], this)
+    }
+
+    // ===== 顯示盤面清空通知 =====
+    showBoardClearNotification() {
+      // 防止重複通知
+      if (this.isNotificationActive) {
+        this.clearNotification()
+      }
+
+      const message = '主廚大爆發！ +500'
+
+      // 設定通知為活動狀態
+      this.isNotificationActive = true
+      this.notificationTweens = []
+
+      // 建立黑色背景矩形 (初始完全透明，並設定原點為中心)
+      this.notificationBg = this.add.rectangle(400, 300, 800, 100, 0x000000).setOrigin(0.5).setAlpha(0).setDepth(19)
+
+      // 建立文字 (初始完全透明)
+      this.notificationText = this.add.text(400, 300, message, {
+        fontSize: '26px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        fontStyle: 'bold',
+        color: '#f5b53f',
+        stroke: '#221507',
+        strokeThickness: 1,
+        align: 'center',
+        wordWrap: { width: 700 }
+      }).setOrigin(0.5).setAlpha(0).setDepth(20)
+
+      // 暫停遊戲控制
+      this.canShoot = false
+      this.canSwap = false
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = true
+      }
+
+      // 背景淡入 (250ms，不透明度從 0 到 0.7)
+      const bgFadeInTween = this.tweens.add({
+        targets: this.notificationBg,
+        alpha: 0.7,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(bgFadeInTween)
+
+      // 文字淡入 (250ms，不透明度從 0 到 1)
+      const textFadeInTween = this.tweens.add({
+        targets: this.notificationText,
+        alpha: 1,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(textFadeInTween)
+
+      // 停留 1350 毫秒（進場 250ms 後開始計時）
+      const delayTimer = this.time.delayedCall(250 + 1350, () => {
+        this.startBoardClearNotificationFadeOut()
+      })
+    }
+
+    // ===== 盤面清空通知淡出 =====
+    startBoardClearNotificationFadeOut() {
+      if (!this.notificationBg || !this.notificationText) return
+
+      // 停止進行中的動畫，避免與淡出動畫衝突
+      this.notificationTweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+      this.notificationTweens = []
+
+      // 背景淡出 (250ms，不透明度從 0.7 到 0)
+      const bgFadeOutTween = this.tweens.add({
+        targets: this.notificationBg,
+        alpha: 0,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(bgFadeOutTween)
+
+      // 文字淡出 (250ms，不透明度從 1 到 0)
+      const textFadeOutTween = this.tweens.add({
+        targets: this.notificationText,
+        alpha: 0,
+        duration: 250,
+        ease: 'Linear',
+        onComplete: () => {
+          this.clearBoardClearNotification()
+        }
+      })
+      this.notificationTweens.push(textFadeOutTween)
+    }
+
+    // ===== 清除盤面清空通知 =====
+    clearBoardClearNotification() {
+      // 停止所有進行中的動畫
+      this.notificationTweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+      this.notificationTweens = []
+
+      // 完全銷毀背景矩形
+      if (this.notificationBg) {
+        this.notificationBg.destroy()
+        this.notificationBg = null
+      }
+
+      // 完全銷毀文字
+      if (this.notificationText) {
+        this.notificationText.destroy()
+        this.notificationText = null
+      }
+
+      // 重設通知活動狀態
+      this.isNotificationActive = false
+
+      // 恢復遊戲控制
+      this.canShoot = true
+      this.canSwap = true
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = false
+      }
+    }
+
+    // ===== 重新補充盤面五排 =====
+    refillBoardWithFiveRows() {
+      // 在盤面最後新增 5 列泡泡，使用目前的交錯方向
+      const startRow = this.grid.length
+      console.log(`開始補充盤面：從第 ${startRow} 列開始新增 5 列`)
+
+      for (let i = 0; i < 5; i++) {
+        const newRow = startRow + i
+        const numCols = maxColsForRow(newRow, this.currentTopRowOffsetDirection)
+
+        // 確保 grid 有足夠行數
+        while (this.grid.length <= newRow) {
+          this.grid.push([])
+        }
+        if (!this.grid[newRow]) {
+          this.grid[newRow] = []
+        }
+
+        // 為新行新增隨機食材泡泡
+        for (let col = 0; col < numCols; col++) {
+          const type = randomType()
+          const bubble = this.createGridBubble(col, newRow, type, this.currentTopRowOffsetDirection)
+          this.grid[newRow][col] = bubble
+        }
+      }
+
+      console.log('盤面補充完成')
+    }
 
     // ===== 下壓盤面：所有泡泡向下移動一列，頂部新增隨機食材 =====
     pressDownBubbles() {
