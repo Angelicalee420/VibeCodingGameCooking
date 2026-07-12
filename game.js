@@ -3000,12 +3000,47 @@ class GameScene extends Phaser.Scene {
 
     // ===== 重新補充盤面五排 =====
     refillBoardWithFiveRows() {
-      // 在盤面最後新增 5 列泡泡，使用目前的交錯方向
-      const startRow = this.grid.length
-      console.log(`開始補充盤面：從第 ${startRow} 列開始新增 5 列`)
+      // 1. 清空盤面資料 - 銷毀所有現有泡泡精靈
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const bubble = this.grid[row][col]
+          if (bubble) {
+            // 停止所有進行中的抖動動畫
+            if (bubble.frozenOverlay && bubble.frozenOverlay.shakeActiveTween) {
+              bubble.frozenOverlay.shakeActiveTween.stop()
+              bubble.frozenOverlay.shakeActiveTween = null
+            }
+            if (bubble.burnedOverlay && bubble.burnedOverlay.shakeActiveTween) {
+              bubble.burnedOverlay.shakeActiveTween.stop()
+              bubble.burnedOverlay.shakeActiveTween = null
+            }
+            
+            // 銷毀狀態圖片
+            if (bubble.frozenOverlay) {
+              bubble.frozenOverlay.destroy()
+              bubble.frozenOverlay = null
+            }
+            if (bubble.burnedOverlay) {
+              bubble.burnedOverlay.destroy()
+              bubble.burnedOverlay = null
+            }
+            
+            // 銷毀泡泡精靈
+            if (bubble.sprite) {
+              bubble.sprite.destroy()
+            }
+          }
+        }
+      }
+      
+      // 2. 重設盤面為空白盤面
+      this.grid = []
+      console.log('盤面已清空，準備建立新的五排泡泡')
 
+      // 3. 從第 0 列開始建立五排泡泡
       for (let i = 0; i < 5; i++) {
-        const newRow = startRow + i
+        const newRow = i  // 固定從第 0 列開始
         const numCols = maxColsForRow(newRow, this.currentTopRowOffsetDirection)
 
         // 確保 grid 有足夠行數
@@ -3016,7 +3051,7 @@ class GameScene extends Phaser.Scene {
           this.grid[newRow] = []
         }
 
-        // 為新行新增隨機食材泡泡
+        // 為新行新增隨機食材泡泡（全部為普通泡泡，不帶冷凍或燒焦狀態）
         for (let col = 0; col < numCols; col++) {
           const type = randomType()
           const bubble = this.createGridBubble(col, newRow, type, this.currentTopRowOffsetDirection)
@@ -3024,7 +3059,11 @@ class GameScene extends Phaser.Scene {
         }
       }
 
-      console.log('盤面補充完成')
+      console.log('五排泡泡建立完成，現在重設盤面清空獎勵防重複狀態')
+      
+      // 4. 重設盤面清空獎勵防重複狀態（在五排建立完成後）
+      this.isBoardClearRewardTriggered = false
+      console.log('盤面清空獎勵防重複狀態已重設，玩家可再次清空盤面獲得獎勵')
     }
 
     // ===== 下壓盤面：所有泡泡向下移動一列，頂部新增隨機食材 =====
