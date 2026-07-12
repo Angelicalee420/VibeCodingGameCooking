@@ -434,6 +434,8 @@ class GameScene extends Phaser.Scene {
     this.load.image('emotion_angry', 'assets/images/emotion_angry.png');
     this.load.image('emotion_sad', 'assets/images/emotion_sad.png');
     this.load.image('bg_main', 'assets/images/bg_main.png'); // M11-1A: 載入正式背景圖片
+    this.load.image('pot_launcher', 'assets/images/pot_launcher.png'); // M11-4: 載入鍋子圖片
+    this.load.image('chef', 'assets/images/chef.png'); // M11-4: 載入廚師圖片
     // M11-2: 載入顧客圖片
     this.load.image('customer_01', 'assets/images/customer_01.png');
     this.load.image('customer_02', 'assets/images/customer_02.png');
@@ -765,7 +767,7 @@ class GameScene extends Phaser.Scene {
 
 
 
-    this.add.text(10, 68, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' })
+    // this.add.text(10, 68, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' }) // M11-4: 隱藏泡泡區文字
 
     // 失敗線（虛線紅線）
     const failGraphics = this.add.graphics()
@@ -776,31 +778,15 @@ class GameScene extends Phaser.Scene {
 
 
 
-    this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' })
+    // this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' }) // M11-4: 隱藏發射區文字
 
-    // 小廚師 placeholder
+    // 小廚師圖片 (M11-4)
     const chefX = 220
     const chefY = 555
-    graphics.fillStyle(0x2c3e50, 0.8)
-    graphics.fillRect(chefX - 27, chefY - 35, 55, 70)
-    graphics.lineStyle(2, 0xf39c12, 0.6)
-    graphics.strokeRect(chefX - 27, chefY - 35, 55, 70)
-    this.add.text(chefX, chefY, '廚師', {
-      fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
-    }).setOrigin(0.5)
+    this.add.image(chefX, chefY, 'chef').setDisplaySize(90, 123).setOrigin(0.5).setDepth(1); // 廚師圖片放置於底部
 
-    // 鍋子（發射器）
-    const cauldronX = LAUNCHER_X
-    const cauldronY = LAUNCHER_Y
-    graphics.fillStyle(0x1a252f, 0.8)
-    graphics.fillEllipse(cauldronX, cauldronY, 90, 55)
-    graphics.lineStyle(3, 0xe67e22, 1)
-    graphics.strokeEllipse(cauldronX, cauldronY, 90, 55)
-    graphics.lineStyle(1, 0xf39c12, 0.6)
-    graphics.strokeEllipse(cauldronX, cauldronY, 60, 35)
-    this.add.text(cauldronX, cauldronY, '鍋', {
-      fontSize: '16px', color: '#e67e22', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5)
+    // 鍋子（發射器）圖片 (M11-4)
+    this.add.image(LAUNCHER_X, LAUNCHER_Y, 'pot_launcher').setDisplaySize(142, 90).setOrigin(0.5).setDepth(1);
 
     // 目前泡泡（鍋子正上方）
     this.currentBubbleX = LAUNCHER_X
@@ -824,7 +810,7 @@ class GameScene extends Phaser.Scene {
 
     // 下一顆泡泡提示文字
     this.swapHintText = this.add.text(this.nextBubbleX, this.nextBubbleY + 20, '按 X 交換', {
-      fontSize: '11px', color: '#2ecc71', fontFamily: 'Arial'
+      fontSize: '11px', color: '#f5b53f', fontFamily: 'Arial'
     }).setOrigin(0.5)
 
     // 瞄準線圖形（深度低於泡泡）
@@ -1621,7 +1607,7 @@ class GameScene extends Phaser.Scene {
     const maxDist = 600   // 最大預測距離
     const step = 4        // 每次推進步長
 
-    this.aimGraphics.lineStyle(2, 0xffffff, 0.6)
+    this.aimGraphics.lineStyle(2, 0xf5b53f, 0.6) // M11-4: 瞄準輔助線顏色
 
     let dist = 0
     let drawing = true
