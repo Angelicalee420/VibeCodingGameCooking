@@ -850,7 +850,7 @@ class GameScene extends Phaser.Scene {
 
     // 下一顆泡泡提示文字
     this.swapHintText = this.add.text(this.nextBubbleX, this.nextBubbleY + 30, '按 X 交換', {
-      fontSize: '12px', color: '#f5b53f', fontFamily: 'Noto Sans TC, Arial, sans-serif'
+      fontSize: '12px', color: '#81FF00', fontFamily: 'Noto Sans TC, Arial, sans-serif', stroke: '#221507', strokeThickness: 1
     }).setOrigin(0.5)
 
     // 瞄準線圖形（深度低於泡泡）
@@ -892,7 +892,7 @@ class GameScene extends Phaser.Scene {
 
     this.customerTimerText = this.add.text(630, 97, '30 秒', {
       fontSize: '20px', color: '#FF5138', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold', stroke: '#1F1902', strokeThickness: 1
-    }).setOrigin(0.5)
+    }).setOrigin(0.5).setText(`${this.customerTimer} 秒`)
 
     // 初始化顧客倒數計時器
     this.initCustomerTimer()
@@ -989,12 +989,12 @@ class GameScene extends Phaser.Scene {
 
       // 料理名稱
       const nameText = this.add.text(textStartX + 3, 15, '', { // 相對於 contentContainer 的偏移
-        fontSize: '14px', color: '#46260a', fontFamily: 'Arial', align: 'left'
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold', align: 'left'
       }).setOrigin(0, 0.5)
 
       // 進度計數
       const countText = this.add.text(cardWidth / 2 - 15, 15, '', { // 相對於 contentContainer 的偏移，靠右對齊
-        fontSize: '14px', color: '#46260a', fontFamily: 'Arial'
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
       }).setOrigin(1, 0.5) // 右中對齊
 
       contentContainer.add([ingredientGroup, nameText, countText])
@@ -1255,7 +1255,7 @@ class GameScene extends Phaser.Scene {
   customerCountdown() {
     if (this.isGameOver || this.isCustomerTransitioning) return
     this.customerTimer--
-    this.customerTimerText.setText(`${this.customerTimer}`)
+    this.customerTimerText.setText(`${this.customerTimer} 秒`)
     if (this.customerTimer <= 0) {
       this.customerTimerEvent.remove(false)
       // 檢查是否所有任務都已完成
