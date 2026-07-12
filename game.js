@@ -2027,9 +2027,9 @@ class GameScene extends Phaser.Scene {
       targets: bubble.sprite,
       x: { from: bubble.originalX, to: bubble.originalX + strength }, // 左右抖動
       ease: 'Sine.easeInOut',
-      duration: duration / 4, // 抖動來回一次算 1/4 時間
+      duration: duration / 2, // 一次抖動週期 (來回) 的總時間為 duration
       yoyo: true,
-      repeat: 3, // 重複 3 次，總共抖動 4 次 (來回 8 次移動)
+      repeat: 0, // 不重複，只執行一次完整的來回抖動
       onComplete: () => {
         bubble.sprite.x = bubble.originalX; // 確保動畫結束後回到正確位置
         bubble.sprite.activeTween = null;
@@ -2057,6 +2057,14 @@ class GameScene extends Phaser.Scene {
   removeGridBubble(col, row) {
     const cell = this.grid[row] && this.grid[row][col]
     if (!cell) return
+
+    // 停止並清除正在進行的抖動動畫
+    if (cell.sprite.activeTween) {
+      cell.sprite.activeTween.stop()
+      cell.sprite.activeTween.remove() // 移除 Tween
+      cell.sprite.activeTween = null
+    }
+
     cell.sprite.destroy()
     this.grid[row][col] = null
   }
@@ -2719,9 +2727,21 @@ class GameScene extends Phaser.Scene {
             // 不需要銷毀舊的 sprite，直接更新其位置
             oldBubble.row = newRow;
             oldBubble.col = newCol;
-                        const newPos = hexToWorld(newCol, newRow, this.currentTopRowOffsetDirection);
+            const newPos = hexToWorld(newCol, newRow, this.currentTopRowOffsetDirection);
             const oldScreenX = oldBubble.sprite.x;
-            oldBubble.sprite.setPosition(oldScreenX, newPos.y);
+            oldBubble.sprite.setPosition(newPos.x, newPos.y);
+
+            // ====== 新增：處理抖動動畫和更新原始位置 ====== 
+            // 如果泡泡正在抖動，停止舊的抖動動畫
+            if (oldBubble.sprite.activeTween) {
+              oldBubble.sprite.activeTween.stop();
+              oldBubble.sprite.activeTween.remove();
+              oldBubble.sprite.activeTween = null;
+            }
+            // 更新泡泡的正確位置記錄
+            oldBubble.originalX = newPos.x;
+            oldBubble.originalY = newPos.y;
+            // ===========================================
 
             // 將泡泡添加到新網格
             newGrid[newRow][newCol] = oldBubble;
