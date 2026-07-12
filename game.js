@@ -434,6 +434,11 @@ class GameScene extends Phaser.Scene {
     this.load.image('emotion_angry', 'assets/images/emotion_angry.png');
     this.load.image('emotion_sad', 'assets/images/emotion_sad.png');
     this.load.image('bg_main', 'assets/images/bg_main.png'); // M11-1A: 載入正式背景圖片
+    // 載入狀態列圖示
+    this.load.image('icon_score', 'assets/images/icon_score.png');
+    this.load.image('icon_timer', 'assets/images/icon_timer.png');
+    this.load.image('icon_customer', 'assets/images/icon_customer.png');
+    this.load.image('icon_level', 'assets/images/icon_level.png');
     this.load.image('pot_launcher', 'assets/images/pot_launcher.png'); // M11-4: 載入鍋子圖片
     this.load.image('chef', 'assets/images/chef.png'); // M11-4: 載入廚師圖片
     // M11-2: 載入顧客圖片
@@ -750,19 +755,11 @@ class GameScene extends Phaser.Scene {
     // 重設所有遊戲狀態
     this.resetGameState()
 
-    // M11-1A: 設定正式背景圖片
-    const bgMain = this.add.sprite(400, 300, 'bg_main');
-    bgMain.setDepth(-1); // 確保在所有其他元素之下
+     // M11-1A: 設定正式背景圖片
+     const bgMain = this.add.sprite(400, 300, 'bg_main');
+     bgMain.setDepth(-1); // 確保在所有其他元素之下
 
-    const graphics = this.add.graphics()
-
-
-
-    // 載入狀態列圖示
-    this.load.image('icon_score', 'assets/images/icon_score.png');
-    this.load.image('icon_timer', 'assets/images/icon_timer.png');
-    this.load.image('icon_customer', 'assets/images/icon_customer.png');
-    this.load.image('icon_level', 'assets/images/icon_level.png');
+     const graphics = this.add.graphics()
 
     const statusTextStyle = {
       fontSize: '16px',
@@ -773,25 +770,40 @@ class GameScene extends Phaser.Scene {
     };
 
     // 狀態列圖示與文字
+    const iconSize = 20; // 圖示固定尺寸 20x20
+    const textY = 24; // 所有文字和圖示的垂直位置
+
     // 分數
-    this.add.image(20, 16, 'icon_score').setOrigin(0, 0.5).setScale(0.8);
-    this.add.text(20 + 20 + 5, 16, '分數', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
-    this.scoreText = this.add.text(20 + 20 + 5 + 30 + 5, 16, '0', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+    let scoreX = 20;
+    const scoreIcon = this.add.image(scoreX, textY, 'icon_score').setOrigin(0, 0.5).setDisplaySize(iconSize, iconSize);
+    scoreX += iconSize + 5;
+    const scoreTitle = this.add.text(scoreX, textY, '分數', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    scoreX += scoreTitle.width + 5;
+    this.scoreText = this.add.text(scoreX, textY, '0', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
 
     // 時間
-    this.add.image(200, 16, 'icon_timer').setOrigin(0, 0.5).setScale(0.8);
-    this.add.text(200 + 20 + 5, 16, '時間', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
-    this.hudTimeText = this.add.text(200 + 20 + 5 + 30 + 5, 16, '00:00', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+    let timerX = 200;
+    const timerIcon = this.add.image(timerX, textY, 'icon_timer').setOrigin(0, 0.5).setDisplaySize(iconSize, iconSize);
+    timerX += iconSize + 5;
+    const timerTitle = this.add.text(timerX, textY, '時間', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    timerX += timerTitle.width + 5;
+    this.hudTimeText = this.add.text(timerX, textY, '00:00', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
 
     // 顧客
-    this.add.image(400, 16, 'icon_customer').setOrigin(0, 0.5).setScale(0.8);
-    this.add.text(400 + 20 + 5, 16, '顧客', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
-    this.customerCountText = this.add.text(400 + 20 + 5 + 30 + 5, 16, `0`, { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+    let customerX = 400;
+    const customerIcon = this.add.image(customerX, textY, 'icon_customer').setOrigin(0, 0.5).setDisplaySize(iconSize, iconSize);
+    customerX += iconSize + 5;
+    const customerTitle = this.add.text(customerX, textY, '顧客', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    customerX += customerTitle.width + 5;
+    this.customerCountText = this.add.text(customerX, textY, `0`, { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
 
     // 階段
-    this.add.image(580, 16, 'icon_level').setOrigin(0, 0.5).setScale(0.8);
-    this.add.text(580 + 20 + 5, 16, '階段', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
-    this.add.text(580 + 20 + 5 + 30 + 5, 16, 'Lv1', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+    let levelX = 580;
+    const levelIcon = this.add.image(levelX, textY, 'icon_level').setOrigin(0, 0.5).setDisplaySize(iconSize, iconSize);
+    levelX += iconSize + 5;
+    const levelTitle = this.add.text(levelX, textY, '階段', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    levelX += levelTitle.width + 5;
+    this.add.text(levelX, textY, 'Lv1', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
 
 
 
