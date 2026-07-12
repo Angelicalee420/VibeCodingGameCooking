@@ -5,9 +5,6 @@
  */
 
 // ===== 常數定義 =====
-
-
-// ===== 常數定義 =====
 const BUBBLE_RADIUS = 18.88
 const GAME_AREA_LEFT = 0
 const GAME_AREA_RIGHT = 580
@@ -2091,7 +2088,6 @@ class GameScene extends Phaser.Scene {
     const sprite = this.add.sprite(pos.x, pos.y, `bubble_${type}`).setOrigin(0.5).setDepth(5)
     sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2) // 調整圖片大小
 
-
     // 新增 originalX 和 originalY 屬性
     const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false, frozenOverlay: null, burnedOverlay: null, originalX: pos.x, originalY: pos.y }
     this.updateBubbleAppearance(bubble) // 更新外觀，包含冷凍燒焦狀態
@@ -2121,16 +2117,14 @@ class GameScene extends Phaser.Scene {
 
    // ===== 更新目前泡泡顯示 =====
    updateCurrentBubble() {
-    this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
-    this.currentBubbleSprite.setVisible(true)
-
+     this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
+     this.currentBubbleSprite.setVisible(true)
    }
 
    // ===== 更新下一顆泡泡顯示 =====
    updateNextBubble() {
-    this.nextBubbleSprite.setTexture(`bubble_${this.nextBubbleType}`)
-    this.nextBubbleSprite.setVisible(true)
-
+     this.nextBubbleSprite.setTexture(`bubble_${this.nextBubbleType}`)
+     this.nextBubbleSprite.setVisible(true)
    }
 
   // ===== 切換顧客情緒圖示 =====
@@ -2283,7 +2277,6 @@ class GameScene extends Phaser.Scene {
      // 建立飛行泡泡 Sprite
      const sprite = this.add.sprite(LAUNCHER_X, this.currentBubbleY, `bubble_${type}`).setOrigin(0.5).setDepth(8)
      sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
-
 
      this.flyingBubble = {
        sprite: sprite,
@@ -3068,15 +3061,6 @@ const config = {
       gravity: { y: 0 },
       debug: false
     }
-  },
-  plugins: {
-    global: [
-      {
-        key: 'PhaserPostFX',
-        plugin: Phaser.Plugins.PostFX.PostFXPipeline,
-        start: true
-      }
-    ]
   },
   scene: [BootScene, LoadingScene, StartScene, GameScene]
 }
