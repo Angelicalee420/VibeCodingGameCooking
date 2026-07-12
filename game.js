@@ -909,32 +909,71 @@ class GameScene extends Phaser.Scene {
       }
     }
 
-    // 若盤面沒有冷凍泡泡，則不發生任何效果
-    if (frozenBubbles.length === 0) {
-      console.log('盤面上沒有冷凍泡泡，獎勵無效')
-      return
+    // 盤面存在冷凍泡泡時，維持目前規則
+    if (frozenBubbles.length > 0) {
+      // 隨機打亂冷凍泡泡陣列
+      Phaser.Utils.Array.Shuffle(frozenBubbles)
+
+      // 選取最多 5 顆冷凍泡泡進行解凍
+      const bubblesToUnfreeze = frozenBubbles.slice(0, Math.min(5, frozenBubbles.length))
+
+      console.log(`解凍 ${bubblesToUnfreeze.length} 顆冷凍泡泡`)
+
+      // 逐一解凍這些冷凍泡泡
+      for (const bubble of bubblesToUnfreeze) {
+        bubble.frozen = false // 解除一層冷凍狀態
+        this.updateBubbleAppearance(bubble) // 更新泡泡外觀
+        this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
+      }
+
+      // 播放一般獎勵音效
+      this.sound.play('reward_effect', { volume: 1 })
+
+      // 此獎勵不執行浮空判定
+      // 此獎勵不增加任何分數
+    } else {
+      // 如果盤面完全沒有冷凍泡泡，進行保底清除效果
+      console.log('盤面上沒有冷凍泡泡，執行保底隨機清除效果')
+
+      // 收集盤面上所有現有泡泡
+      const allBubbles = []
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const bubble = this.grid[row][col]
+          if (bubble) {
+            allBubbles.push({ bubble: bubble, col: col, row: row })
+          }
+        }
+      }
+
+      // 如果盤面完全沒有泡泡，則不進行隨機清除，交由既有的盤面清空獎勵流程處理
+      if (allBubbles.length === 0) {
+        console.log('盤面完全沒有泡泡，不進行隨機清除')
+        return
+      }
+
+      // 隨機選取最多 5 顆泡泡進行清除
+      Phaser.Utils.Array.Shuffle(allBubbles)
+      const bubblesToClear = allBubbles.slice(0, Math.min(5, allBubbles.length))
+
+      console.log(`保底清除 ${bubblesToClear.length} 顆泡泡`)
+
+      // 清除選中的泡泡
+      for (const item of bubblesToClear) {
+        this.removeGridBubble(item.col, item.row)
+      }
+
+      // 清除完成後執行浮空泡泡判定
+      const floatingRemoved = this.removeFloatingBubbles()
+      if (floatingRemoved > 0) {
+        this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+        console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+      }
+
+      // 播放一般獎勵音效
+      this.sound.play('reward_effect', { volume: 1 })
     }
-
-    // 隨機打亂冷凍泡泡陣列
-    Phaser.Utils.Array.Shuffle(frozenBubbles)
-
-    // 選取最多 5 顆冷凍泡泡進行解凍
-    const bubblesToUnfreeze = frozenBubbles.slice(0, Math.min(5, frozenBubbles.length))
-
-    console.log(`解凍 ${bubblesToUnfreeze.length} 顆冷凍泡泡`)
-
-    // 逐一解凍這些冷凍泡泡
-     for (const bubble of bubblesToUnfreeze) {
-       bubble.frozen = false // 解除一層冷凍狀態
-       this.updateBubbleAppearance(bubble) // 更新泡泡外觀
-       this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
-     }
-
-     // 播放一般獎勵音效
-     this.sound.play('reward_effect', { volume: 1 })
-
-     // 此獎勵不執行浮空判定
-     // 此獎勵不增加任何分數
    }
 
 
@@ -1031,88 +1070,125 @@ class GameScene extends Phaser.Scene {
      this.sound.play('reward_explosion', { volume: 1 })
    }
 
-  // ===== 優先處理冷凍或燒焦泡泡獎勵 (運動員) =====
-  prioritizeFrozenBurnedReward() {
-    const processedBubbles = [] // 追蹤已處理的泡泡，最多 5 顆
-    const bubbles = []
+   // ===== 優先處理冷凍或燒焦泡泡獎勵 (運動員) =====
+   prioritizeFrozenBurnedReward() {
+     const processedBubbles = [] // 追蹤已處理的泡泡，最多 5 顆
+     const bubbles = []
 
-    // 收集所有泡泡
-    for (let row = 0; row < this.grid.length; row++) {
-      if (!this.grid[row]) continue
-      for (let col = 0; col < this.grid[row].length; col++) {
-        const bubble = this.grid[row][col]
-        if (bubble) {
-          bubbles.push(bubble)
-        }
-      }
-    }
-
-    if (bubbles.length === 0) {
-      console.log('盤面沒有泡泡，運動員獎勵無效')
-      return
-    }
-
-    // 1. 優先處理冷凍泡泡 (只解凍，不消除)
-    const frozenBubbles = bubbles.filter(b => b.frozen)
-    Phaser.Utils.Array.Shuffle(frozenBubbles)
-
-    for (const bubble of frozenBubbles) {
-      if (processedBubbles.length >= 5) break
-      bubble.frozen = false // 解凍
-      this.updateBubbleAppearance(bubble)
-      this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
-      processedBubbles.push(bubble)
-    }
-
-    // 2. 若冷凍泡泡不足 5 顆，再處理燒焦泡泡 (直接清除)
-    if (processedBubbles.length < 5) {
-      const burnedBubbles = bubbles.filter(b => b.burned && !processedBubbles.includes(b)) // 排除已處理的冷凍泡泡
-      Phaser.Utils.Array.Shuffle(burnedBubbles)
-
-      for (const bubble of burnedBubbles) {
-        if (processedBubbles.length >= 5) break
-        this.removeGridBubble(bubble.col, bubble.row) // 清除燒焦泡泡
-        processedBubbles.push(bubble)
-      }
-    }
-
-      if (processedBubbles.length > 0) {
-        console.log(`運動員獎勵處理了 ${processedBubbles.length} 顆泡泡`)
-        let burnedBubblesActuallyRemoved = false // 新增旗標，追蹤是否有燒焦泡泡被實際清除
-        
-        // 檢查 processedBubbles 中是否有泡泡在處理後不再是 frozen 且不是 burned 的（即燒焦泡泡被清除了）
-        // 這裡需要更精確地判斷：只有當處理的泡泡是 burned 狀態，並且被 removeGridBubble 移除了才算
-        // processedBubbles 陣列中儲存的是原始的 bubble 物件，需要檢查它們是否真的從 grid 中移除了
-
-        // 重新檢查是否有 burned 泡泡被清除 (因為 processedBubbles 裡面可能同時包含 frozen 和 burned 的原始泡泡)
-        // 更好的方式是在 removeGridBubble 的地方追蹤
-        // 由於 removeGridBubble 會真正從 grid 中移除，因此這裡檢查 processedBubbles 中是否有泡泡在移除前是 burned 狀態的
-        
-        // 在處理燒焦泡泡時設定此旗標
-        const initialBurnedBubbles = bubbles.filter(b => b.burned)
-        for (const bubble of initialBurnedBubbles) {
-          if (processedBubbles.includes(bubble) && !this.getBubbleAt(bubble.col, bubble.row)) {
-            // 如果泡泡在 processedBubbles 裡面，且它已經不在 grid 上了，代表它被清除了
-            burnedBubblesActuallyRemoved = true
-            break
-          }
-        }
-        
-        // 只有在實際清除燒焦泡泡時才執行浮空判定
-        if (burnedBubblesActuallyRemoved) {
-          const floatingRemoved = this.removeFloatingBubbles()
-          if (floatingRemoved > 0) {
-            this.addScore(floatingRemoved * 20) // 浮空泡泡得分
-            console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
-          }
-         } else {
-           console.log('本次運動員獎勵沒有清除燒焦泡泡，不執行浮空判定。')
+     // 收集所有泡泡
+     for (let row = 0; row < this.grid.length; row++) {
+       if (!this.grid[row]) continue
+       for (let col = 0; col < this.grid[row].length; col++) {
+         const bubble = this.grid[row][col]
+         if (bubble) {
+           bubbles.push(bubble)
          }
-         
-         // 播放一般獎勵音效
-         this.sound.play('reward_effect', { volume: 1 })
+       }
+     }
+
+     if (bubbles.length === 0) {
+       console.log('盤面沒有泡泡，運動員獎勵無效')
+       return
+     }
+
+     // 盤面存在冷凍或燒焦泡泡時，維持目前規則
+     const frozenBubbles = bubbles.filter(b => b.frozen)
+     const burnedBubbles = bubbles.filter(b => b.burned)
+
+     if (frozenBubbles.length > 0 || burnedBubbles.length > 0) {
+       // 1. 優先處理冷凍泡泡 (只解凍，不消除)
+       Phaser.Utils.Array.Shuffle(frozenBubbles)
+
+       for (const bubble of frozenBubbles) {
+         if (processedBubbles.length >= 5) break
+         bubble.frozen = false // 解凍
+         this.updateBubbleAppearance(bubble)
+         this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
+         processedBubbles.push(bubble)
+       }
+
+       // 2. 若冷凍泡泡不足 5 顆，再處理燒焦泡泡 (直接清除)
+       if (processedBubbles.length < 5) {
+         const burnedBubblesToProcess = burnedBubbles.filter(b => !processedBubbles.includes(b)) // 排除已處理的冷凍泡泡
+         Phaser.Utils.Array.Shuffle(burnedBubblesToProcess)
+
+         for (const bubble of burnedBubblesToProcess) {
+           if (processedBubbles.length >= 5) break
+           this.removeGridBubble(bubble.col, bubble.row) // 清除燒焦泡泡
+           processedBubbles.push(bubble)
+         }
+       }
+
+       if (processedBubbles.length > 0) {
+         console.log(`運動員獎勵處理了 ${processedBubbles.length} 顆泡泡`)
+         let burnedBubblesActuallyRemoved = false // 新增旗標，追蹤是否有燒焦泡泡被實際清除
+
+         // 檢查 processedBubbles 中是否有泡泡在處理後不再是 frozen 且不是 burned 的（即燒焦泡泡被清除了）
+         // 這裡需要更精確地判斷：只有當處理的泡泡是 burned 狀態，並且被 removeGridBubble 移除了才算
+         // processedBubbles 陣列中儲存的是原始的 bubble 物件，需要檢查它們是否真的從 grid 中移除了
+
+         // 重新檢查是否有 burned 泡泡被清除 (因為 processedBubbles 裡面可能同時包含 frozen 和 burned 的原始泡泡)
+         // 更好的方式是在 removeGridBubble 的地方追蹤
+         // 由於 removeGridBubble 會真正從 grid 中移除，因此這裡檢查 processedBubbles 中是否有泡泡在移除前是 burned 狀態的
+
+         // 在處理燒焦泡泡時設定此旗標
+         const initialBurnedBubbles = bubbles.filter(b => b.burned)
+         for (const bubble of initialBurnedBubbles) {
+           if (processedBubbles.includes(bubble) && !this.getBubbleAt(bubble.col, bubble.row)) {
+             // 如果泡泡在 processedBubbles 裡面，且它已經不在 grid 上了，代表它被清除了
+             burnedBubblesActuallyRemoved = true
+             break
+           }
+         }
+
+         // 只有在實際清除燒焦泡泡時才執行浮空判定
+         if (burnedBubblesActuallyRemoved) {
+           const floatingRemoved = this.removeFloatingBubbles()
+           if (floatingRemoved > 0) {
+             this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+             console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+           }
+          } else {
+            console.log('本次運動員獎勵沒有清除燒焦泡泡，不執行浮空判定。')
+          }
+
+          // 播放一般獎勵音效
+          this.sound.play('reward_effect', { volume: 1 })
+      } else {
+        console.log('沒有冷凍或燒焦泡泡可處理，運動員獎勵無效')
+      }
      } else {
-       console.log('沒有冷凍或燒焦泡泡可處理，運動員獎勵無效')
+       // 如果盤面完全沒有冷凍泡泡，也沒有燒焦泡泡，進行保底清除效果
+       console.log('盤面沒有冷凍或燒焦泡泡，執行保底隨機清除效果')
+
+       // 收集盤面上所有現有普通泡泡
+       const normalBubbles = bubbles.filter(b => !b.frozen && !b.burned)
+
+       if (normalBubbles.length === 0) {
+         console.log('盤面完全沒有泡泡，不進行隨機清除')
+         return
+       }
+
+       // 隨機選取最多 5 顆普通泡泡進行清除
+       Phaser.Utils.Array.Shuffle(normalBubbles)
+       const bubblesToClear = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+       console.log(`保底清除 ${bubblesToClear.length} 顆泡泡`)
+
+       // 清除選中的泡泡
+       for (const bubble of bubblesToClear) {
+         this.removeGridBubble(bubble.col, bubble.row)
+       }
+
+       // 清除完成後執行浮空泡泡判定
+       const floatingRemoved = this.removeFloatingBubbles()
+       if (floatingRemoved > 0) {
+         this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+         console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+       }
+
+       // 播放一般獎勵音效
+       this.sound.play('reward_effect', { volume: 1 })
      }
    }
 
@@ -3299,46 +3375,85 @@ class GameScene extends Phaser.Scene {
       }
     }
 
-    // 2. 隨機選取最多 5 顆燒焦泡泡。若燒焦泡泡少於 5 顆，就全部清除。
-    // 3. 被選中的燒焦泡泡直接整顆清除。
-    let bubblesToClear = []
+    // 盤面存在燒焦泡泡時，維持目前規則
     if (allBurnedBubbles.length > 0) {
+      // 2. 隨機選取最多 5 顆燒焦泡泡。若燒焦泡泡少於 5 顆，就全部清除。
+      // 3. 被選中的燒焦泡泡直接整顆清除。
+      let bubblesToClear = []
       Phaser.Utils.Array.Shuffle(allBurnedBubbles)
       bubblesToClear = allBurnedBubbles.slice(0, Math.min(5, allBurnedBubbles.length))
-    }
 
-    let actualClearedCount = 0
-    if (bubblesToClear.length > 0) {
-      console.log(`小朋友獎勵：準備清除 ${bubblesToClear.length} 顆燒焦泡泡`)
-      for (const item of bubblesToClear) {
-        this.removeGridBubble(item.col, item.row)
-        actualClearedCount++
+      let actualClearedCount = 0
+      if (bubblesToClear.length > 0) {
+        console.log(`小朋友獎勵：準備清除 ${bubblesToClear.length} 顆燒焦泡泡`)
+        for (const item of bubblesToClear) {
+          this.removeGridBubble(item.col, item.row)
+          actualClearedCount++
+        }
       }
-    } else {
-      console.log('小朋友獎勵：盤面上沒有燒焦泡泡可清除。')
-    }
 
-    // 8. 有實際清除燒焦泡泡時，執行既有浮空判定。
-    if (actualClearedCount > 0) {
-      console.log(`小朋友獎勵：實際清除了 ${actualClearedCount} 顆燒焦泡泡，執行浮空判定。`)
-      const floatingRemoved = this.removeFloatingBubbles()
-      if (floatingRemoved > 0) {
-        // 9. 浮空泡泡依既有分數規則處理。
-        this.addScore(floatingRemoved * 20) // 浮空泡泡得分
-        console.log(`小朋友獎勵：浮空判定清除了 ${floatingRemoved} 顆浮空泡泡。`)
+      // 8. 有實際清除燒焦泡泡時，執行既有浮空判定。
+      if (actualClearedCount > 0) {
+        console.log(`小朋友獎勵：實際清除了 ${actualClearedCount} 顆燒焦泡泡，執行浮空判定。`)
+        const floatingRemoved = this.removeFloatingBubbles()
+        if (floatingRemoved > 0) {
+          // 9. 浮空泡泡依既有分數規則處理。
+          this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+          console.log(`小朋友獎勵：浮空判定清除了 ${floatingRemoved} 顆浮空泡泡。`)
+        }
       }
+
+      // 播放一般獎勵音效
+      this.sound.play('reward_effect', { volume: 1 })
     } else {
-      console.log('小朋友獎勵：沒有清除任何燒焦泡泡，不執行浮空判定。')
+      // 如果盤面完全沒有燒焦泡泡，進行保底清除效果
+      console.log('盤面上沒有燒焦泡泡，執行保底隨機清除效果')
+
+      // 收集盤面上所有現有泡泡
+      const allBubbles = []
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const bubble = this.grid[row][col]
+          if (bubble) {
+            allBubbles.push({ bubble: bubble, col: col, row: row })
+          }
+        }
+      }
+
+      // 若盤面完全沒有泡泡，則不進行隨機清除，交由既有的盤面清空獎勵流程處理
+      if (allBubbles.length === 0) {
+        console.log('盤面完全沒有泡泡，不進行隨機清除')
+        // 播放一般獎勵音效
+        this.sound.play('reward_effect', { volume: 1 })
+        return
+      }
+
+      // 隨機選取最多 5 顆泡泡進行清除
+      Phaser.Utils.Array.Shuffle(allBubbles)
+      const bubblesToClear = allBubbles.slice(0, Math.min(5, allBubbles.length))
+
+      let actualClearedCount = 0
+      if (bubblesToClear.length > 0) {
+        console.log(`保底清除 ${bubblesToClear.length} 顆泡泡`)
+        for (const item of bubblesToClear) {
+          this.removeGridBubble(item.col, item.row)
+          actualClearedCount++
+        }
+      }
+
+      // 清除完成後執行浮空泡泡判定
+      if (actualClearedCount > 0) {
+        const floatingRemoved = this.removeFloatingBubbles()
+        if (floatingRemoved > 0) {
+          this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+          console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+        }
+      }
+
+      // 播放一般獎勵音效
+      this.sound.play('reward_effect', { volume: 1 })
     }
-
-     // 不影響冷凍泡泡 (邏輯上已保證，因為只針對 burned 泡泡操作)
-     // 不足 5 顆時，不補清普通泡泡 (邏輯上已保證，只處理 burned 泡泡)
-     // 若沒有燒焦泡泡，不發生任何效果 (已在前面判斷)
-     // 無論盤面是否存在燒焦泡泡，獎勵處理完成後，都必須正常繼續原本的顧客成功流程
-     // 這部分由 customerPass 函式處理延遲呼叫 resetCustomerAndOrders() 來確保。
-
-     // 播放一般獎勵音效
-     this.sound.play('reward_effect', { volume: 1 })
    }
 
 
