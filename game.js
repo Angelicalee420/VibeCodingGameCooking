@@ -2406,7 +2406,6 @@ class GameScene extends Phaser.Scene {
        // 如果有浮空泡泡掉落，播放掉落音效
        if (floatingRemoved > 0) {
          this.addScore(floatingRemoved * 20)
-         this.sound.play('drop', { volume: 1 })
        }
 
        // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
@@ -2692,10 +2691,42 @@ class GameScene extends Phaser.Scene {
        for (let col = 0; col < this.grid[row].length; col++) {
          const key = `${col},${row}`
          if (this.grid[row][col] && !connected.has(key)) {
-           bubblesToRemove.push(this.grid[row][col])
-           // Note: Actual removal from grid and incrementing removedCount will happen after collecting all floating bubbles.
+           floatingBubbles.push(this.grid[row][col])
          }
        }
+     }
+
+     if (floatingBubbles.length === 0) {
+       return 0 // 如果沒有浮空泡泡，直接結束
+     }
+     
+     // 播放掉落音效 (只播放一次)
+     this.sound.play('drop', { volume: 1 })
+
+     for (const bubble of floatingBubbles) {
+       // 停止所有進行中的抖動動畫
+       if (bubble.sprite.activeTween) {
+         bubble.sprite.activeTween.stop()
+         bubble.sprite.activeTween.remove()
+         bubble.sprite.activeTween = null
+       }
+       
+       // 從盤面資料中移除泡泡
+       this.grid[bubble.row][bubble.col] = null
+
+       // 播放掉落動畫 (向下掉落、輕微旋轉、逐漸淡出)
+       this.tweens.add({
+         targets: bubble.sprite,
+         y: bubble.sprite.y + 100, // 向下掉落 100 像素
+         rotation: 0.5, // 輕微旋轉 (弧度)
+         alpha: 0, // 逐漸淡出
+         duration: 400, // 動畫持續時間 400ms
+         ease: 'Quad.easeOut',
+         onComplete: () => {
+           bubble.sprite.destroy() // 動畫結束後銷毀泡泡圖片
+         }
+       })
+       removedCount++
      }
      return removedCount
    }
