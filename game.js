@@ -1242,7 +1242,7 @@ class GameScene extends Phaser.Scene {
       this.customerTimerEvent.remove(false)
     }
     this.customerTimer = 30
-    this.customerTimerText.setText(`${this.customerTimer}`)
+    this.customerTimerText.setText(`${this.customerTimer} 秒`)
     this.customerTimerEvent = this.time.addEvent({
       delay: 1000,
       callback: this.customerCountdown, 
