@@ -921,7 +921,7 @@ class GameScene extends Phaser.Scene {
      for (const bubble of bubblesToUnfreeze) {
        bubble.frozen = false // 解除一層冷凍狀態
        this.updateBubbleAppearance(bubble) // 更新泡泡外觀
-       this.playBubbleShakeAnimation(bubble, 3, 300) // 解凍抖動
+       this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
      }
 
      // 播放一般獎勵音效
@@ -1053,8 +1053,8 @@ class GameScene extends Phaser.Scene {
     for (const bubble of frozenBubbles) {
       if (processedBubbles.length >= 5) break
       bubble.frozen = false // 解凍
-       this.updateBubbleAppearance(bubble)
-       this.playBubbleShakeAnimation(bubble, 3, 300) // 解凍抖動
+      this.updateBubbleAppearance(bubble)
+      this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
       processedBubbles.push(bubble)
     }
 
@@ -1779,7 +1779,7 @@ class GameScene extends Phaser.Scene {
             bubble.frozen = true
             bubble.burned = false
             this.updateBubbleAppearance(bubble)
-            this.playBubbleShakeAnimation(bubble, 5, 350) // 冷凍抖動
+            this.playBubbleShakeAnimation(bubble, 3, 350) // 冷凍抖動
           }
 
           // 播放冷凍懲罰音效：先播放 customer_fail_sad，約 0.3 秒後播放 freeze
@@ -1810,7 +1810,7 @@ class GameScene extends Phaser.Scene {
             bubble.burned = true
             bubble.frozen = false
             this.updateBubbleAppearance(bubble)
-            this.playBubbleShakeAnimation(bubble, 5, 350) // 燒焦抖動
+            this.playBubbleShakeAnimation(bubble, 3, 350) // 燒焦抖動
           }
 
           // 播放燒焦懲罰音效：先播放 customer_fail_angry，約 0.3 秒後播放 burn
@@ -2046,52 +2046,38 @@ class GameScene extends Phaser.Scene {
   }
 
   // ===== 泡泡抖動動畫 =====
-  // 泡泡抖動動畫，同時作用於泡泡本身及其覆蓋圖片 (如果存在)
   playBubbleShakeAnimation(bubble, strength, duration) {
     if (!bubble || !bubble.sprite) return;
 
-    // 原始位置
-    const originalX = bubble.sprite.x;
-    const originalY = bubble.sprite.y;
-
-    // 確定所有要抖動的目標物件
-    const targets = [bubble.sprite];
-    if (bubble.frozenOverlaySprite && bubble.frozenOverlaySprite.visible) {
-      targets.push(bubble.frozenOverlaySprite);
-    }
-    if (bubble.burnedOverlaySprite && bubble.burnedOverlaySprite.visible) {
-      targets.push(bubble.burnedOverlaySprite);
-    }
-
     // 停止所有正在進行的針對此泡泡 sprite 的動畫
-    // 確保抖動結束後回到正確位置
-    targets.forEach(target => {
-      if (target.activeTween) {
-        target.activeTween.stop();
-        target.activeTween = null;
-      }
-      target.x = originalX;
-      target.y = originalY;
-    });
+    if (bubble.sprite.activeTween) {
+      bubble.sprite.activeTween.stop();
+      bubble.sprite.activeTween = null;
+      // 確保抖動結束後回到正確位置
+      bubble.sprite.x = bubble.originalX;
+      bubble.sprite.y = bubble.originalY;
+    }
 
-    const shakeTween = this.tweens.timeline({
-      targets: targets,
+    // 記錄泡泡當下的正確 X、Y 座標
+    // 在 createGridBubble 或每次泡泡位置更新時設定 originalX, originalY
+    bubble.originalX = bubble.sprite.x;
+    bubble.originalY = bubble.sprite.y;
+
+    // 建立新的抖動動畫
+    bubble.sprite.activeTween = this.tweens.add({
+      targets: bubble.sprite,
+      x: { from: bubble.originalX, to: bubble.originalX + strength }, // 左右抖動
       ease: 'Sine.easeInOut',
-      tweens: [
-        { x: originalX + strength, y: originalY, duration: duration / 2 }, // 向右移動
-        { x: originalX, y: originalY, duration: duration / 2 } // 回到原始位置
-      ],
+      duration: duration / 2, // 一次抖動週期 (來回) 的總時間為 duration
+      yoyo: true,
+      repeat: 0, // 不重複，只執行一次完整的來回抖動
       onComplete: () => {
-        targets.forEach(target => {
-          target.activeTween = null;
-          target.x = originalX; // 確保回到原始位置
-          target.y = originalY;
-        });
+        bubble.sprite.x = bubble.originalX; // 確保動畫結束後回到正確位置
+        bubble.sprite.activeTween = null;
+      },
+      onStop: () => {
+        bubble.sprite.x = bubble.originalX; // 如果動畫被停止，也要確保回到正確位置
       }
-    });
-
-    targets.forEach(target => {
-      target.activeTween = shakeTween;
     });
   }
 
@@ -2495,7 +2481,7 @@ class GameScene extends Phaser.Scene {
             // 冷凍泡泡只解除冰層
             bubble.frozen = false
             this.updateBubbleAppearance(bubble)
-            this.playBubbleShakeAnimation(bubble, 3, 300) // 解凍抖動
+            this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
           } else if (bubble.burned) {
            // 燒焦泡泡不消除，不計分，不解除燒焦狀態
            // 保持原狀並留在盤面
