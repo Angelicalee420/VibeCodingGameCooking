@@ -10,7 +10,7 @@ const GAME_AREA_LEFT = 0
 const GAME_AREA_RIGHT = 580
 const GAME_AREA_TOP = 60
 const GAME_AREA_BOTTOM = 520
-const FAIL_LINE_Y = 490
+const FAIL_LINE_Y = 460
 const LAUNCHER_X = 300
 const LAUNCHER_Y = 565
 const BUBBLE_SPEED = 700
@@ -758,12 +758,40 @@ class GameScene extends Phaser.Scene {
 
 
 
-    const statusStyle = { fontSize: '14px', color: '#e0e0e0', fontFamily: 'Arial' }
+    // 載入狀態列圖示
+    this.load.image('icon_score', 'assets/images/icon_score.png');
+    this.load.image('icon_timer', 'assets/images/icon_timer.png');
+    this.load.image('icon_customer', 'assets/images/icon_customer.png');
+    this.load.image('icon_level', 'assets/images/icon_level.png');
 
-    this.scoreText = this.add.text(20, 22, '分數 0', statusStyle)
-    this.hudTimeText = this.add.text(200, 22, '時間 00:00', statusStyle)
-    this.customerCountText = this.add.text(400, 22, `顧客 ${this.customerCount}`, statusStyle)
-    this.add.text(580, 22, '階段 Lv1', statusStyle)
+    const statusTextStyle = {
+      fontSize: '16px',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold',
+      strokeThickness: 1,
+      stroke: '#221507'
+    };
+
+    // 狀態列圖示與文字
+    // 分數
+    this.add.image(20, 16, 'icon_score').setOrigin(0, 0.5).setScale(0.8);
+    this.add.text(20 + 20 + 5, 16, '分數', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    this.scoreText = this.add.text(20 + 20 + 5 + 30 + 5, 16, '0', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+
+    // 時間
+    this.add.image(200, 16, 'icon_timer').setOrigin(0, 0.5).setScale(0.8);
+    this.add.text(200 + 20 + 5, 16, '時間', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    this.hudTimeText = this.add.text(200 + 20 + 5 + 30 + 5, 16, '00:00', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+
+    // 顧客
+    this.add.image(400, 16, 'icon_customer').setOrigin(0, 0.5).setScale(0.8);
+    this.add.text(400 + 20 + 5, 16, '顧客', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    this.customerCountText = this.add.text(400 + 20 + 5 + 30 + 5, 16, `0`, { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+
+    // 階段
+    this.add.image(580, 16, 'icon_level').setOrigin(0, 0.5).setScale(0.8);
+    this.add.text(580 + 20 + 5, 16, '階段', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    this.add.text(580 + 20 + 5 + 30 + 5, 16, 'Lv1', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
 
 
 
@@ -1193,7 +1221,7 @@ class GameScene extends Phaser.Scene {
   // ===== 新增分數 =====
   addScore(points) {
     this.score += points
-    if (this.scoreText) this.scoreText.setText('分數 ' + this.score)
+    if (this.scoreText) this.scoreText.setText(this.score)
   }
 
   // ===== 初始化顧客倒數計時器 =====
@@ -1202,7 +1230,7 @@ class GameScene extends Phaser.Scene {
       this.customerTimerEvent.remove(false)
     }
     this.customerTimer = 30
-    this.customerTimerText.setText(`${this.customerTimer} 秒`)
+    this.customerTimerText.setText(`${this.customerTimer}`)
     this.customerTimerEvent = this.time.addEvent({
       delay: 1000,
       callback: this.customerCountdown, 
@@ -1215,7 +1243,7 @@ class GameScene extends Phaser.Scene {
   customerCountdown() {
     if (this.isGameOver || this.isCustomerTransitioning) return
     this.customerTimer--
-    this.customerTimerText.setText(`${this.customerTimer} 秒`)
+    this.customerTimerText.setText(`${this.customerTimer}`)
     if (this.customerTimer <= 0) {
       this.customerTimerEvent.remove(false)
       // 檢查是否所有任務都已完成
@@ -1236,7 +1264,7 @@ class GameScene extends Phaser.Scene {
     this.isCustomerTransitioning = true
     
     this.customerCount++
-    this.customerCountText.setText(`顧客 ${this.customerCount}`)
+    this.customerCountText.setText(this.customerCount)
     this.setEmotion('happy')
     this.updateCustomerImage(this.currentCustomer.id)
 
@@ -1257,7 +1285,7 @@ class GameScene extends Phaser.Scene {
     this.isCustomerTransitioning = true
 
     this.customerCount++
-    this.customerCountText.setText(`顧客 ${this.customerCount}`)
+    this.customerCountText.setText(this.customerCount)
 
     // 隨機顯示生氣或傷心情緒
     const emotion = Phaser.Utils.Array.GetRandom(['angry', 'sad'])
@@ -1443,7 +1471,7 @@ class GameScene extends Phaser.Scene {
   updateHudTimeText() {
     const minutes = Math.floor(this.sessionSeconds / 60);
     const seconds = this.sessionSeconds % 60;
-    const formattedTime = `時間 ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
     if (this.hudTimeText) {
       this.hudTimeText.setText(formattedTime);
     }
