@@ -1847,15 +1847,6 @@ class GameScene extends Phaser.Scene {
             bubble.frozenOverlay.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2);
             bubble.frozenOverlay.setOrigin(0.5);
             bubble.frozenOverlay.setDepth(bubble.sprite.depth + 1); // 確保在泡泡上方
-            // 將 overlay 綁定到 bubble.sprite，使其跟隨泡泡移動
-            bubble.sprite.on('changedata', (gameObject, key, value) => {
-                if (key === 'x' || key === 'y') {
-                    bubble.frozenOverlay.setPosition(bubble.sprite.x, bubble.sprite.y);
-                }
-            });
-            bubble.sprite.on('destroy', () => {
-                if (bubble.frozenOverlay) bubble.frozenOverlay.destroy();
-            });
         }
         bubble.frozenOverlay.setVisible(true);
         if (bubble.burnedOverlay) bubble.burnedOverlay.setVisible(false); // 冷凍和燒焦不可同時顯示
@@ -1870,21 +1861,15 @@ class GameScene extends Phaser.Scene {
             bubble.burnedOverlay.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2);
             bubble.burnedOverlay.setOrigin(0.5);
             bubble.burnedOverlay.setDepth(bubble.sprite.depth + 1); // 確保在泡泡上方
-            // 將 overlay 綁定到 bubble.sprite，使其跟隨泡泡移動
-            bubble.sprite.on('changedata', (gameObject, key, value) => {
-                if (key === 'x' || key === 'y') {
-                    bubble.burnedOverlay.setPosition(bubble.sprite.x, bubble.sprite.y);
-                }
-            });
-            bubble.sprite.on('destroy', () => {
-                if (bubble.burnedOverlay) bubble.burnedOverlay.destroy();
-            });
         }
         bubble.burnedOverlay.setVisible(true);
         if (bubble.frozenOverlay) bubble.frozenOverlay.setVisible(false); // 冷凍和燒焦不可同時顯示
     } else {
         if (bubble.burnedOverlay) bubble.burnedOverlay.setVisible(false);
     }
+
+    // 主動同步狀態圖片位置
+    this.syncBubbleOverlayPosition(bubble);
   }
 
 
@@ -2046,37 +2031,48 @@ class GameScene extends Phaser.Scene {
   }
 
   // ===== 泡泡抖動動畫 =====
+  // 只對冷凍或燒焦的狀態圖片執行抖動，原泡泡保持靜止
   playBubbleShakeAnimation(bubble, strength, duration) {
-    if (!bubble || !bubble.sprite) return;
+    if (!bubble) return;
 
-    // 停止所有正在進行的針對此泡泡 sprite 的動畫
-    if (bubble.sprite.activeTween) {
-      bubble.sprite.activeTween.stop();
-      bubble.sprite.activeTween = null;
-      // 確保抖動結束後回到正確位置
-      bubble.sprite.x = bubble.originalX;
-      bubble.sprite.y = bubble.originalY;
+    // 決定要抖動的是冷凍還是燒焦的狀態圖片
+    let overlayToShake = null;
+    if (bubble.frozen && bubble.frozenOverlay && bubble.frozenOverlay.active) {
+      overlayToShake = bubble.frozenOverlay;
+    } else if (bubble.burned && bubble.burnedOverlay && bubble.burnedOverlay.active) {
+      overlayToShake = bubble.burnedOverlay;
     }
 
-    // 記錄泡泡當下的正確 X、Y 座標
-    // 在 createGridBubble 或每次泡泡位置更新時設定 originalX, originalY
-    bubble.originalX = bubble.sprite.x;
-    bubble.originalY = bubble.sprite.y;
+    // 如果沒有有效的狀態圖片要抖動，則返回
+    if (!overlayToShake) return;
 
-    // 建立新的抖動動畫
-    bubble.sprite.activeTween = this.tweens.add({
-      targets: bubble.sprite,
-      x: { from: bubble.originalX, to: bubble.originalX + strength }, // 左右抖動
+    // 停止任何正在進行的抖動動畫
+    if (overlayToShake.shakeActiveTween) {
+      overlayToShake.shakeActiveTween.stop();
+      overlayToShake.shakeActiveTween = null;
+      // 確保回到正確位置
+      overlayToShake.x = overlayToShake.baseX;
+      overlayToShake.y = overlayToShake.baseY;
+    }
+
+    // 記錄狀態圖片的正確位置
+    overlayToShake.baseX = overlayToShake.x;
+    overlayToShake.baseY = overlayToShake.y;
+
+    // 建立新的抖動動畫，只對狀態圖片執行
+    overlayToShake.shakeActiveTween = this.tweens.add({
+      targets: overlayToShake,
+      x: { from: overlayToShake.baseX, to: overlayToShake.baseX + strength }, // 左右抖動
       ease: 'Sine.easeInOut',
-      duration: duration / 2, // 一次抖動週期 (來回) 的總時間為 duration
+      duration: duration / 2, // 一次抖動週期的總時間為 duration
       yoyo: true,
       repeat: 0, // 不重複，只執行一次完整的來回抖動
       onComplete: () => {
-        bubble.sprite.x = bubble.originalX; // 確保動畫結束後回到正確位置
-        bubble.sprite.activeTween = null;
+        overlayToShake.x = overlayToShake.baseX; // 確保動畫結束後回到正確位置
+        overlayToShake.shakeActiveTween = null;
       },
       onStop: () => {
-        bubble.sprite.x = bubble.originalX; // 如果動畫被停止，也要確保回到正確位置
+        overlayToShake.x = overlayToShake.baseX; // 如果動畫被停止，也要確保回到正確位置
       }
     });
   }
@@ -2099,15 +2095,41 @@ class GameScene extends Phaser.Scene {
     const cell = this.grid[row] && this.grid[row][col]
     if (!cell) return
 
-    // 停止並清除正在進行的抖動動畫
-    if (cell.sprite.activeTween) {
-      cell.sprite.activeTween.stop()
-      cell.sprite.activeTween.remove() // 移除 Tween
-      cell.sprite.activeTween = null
+    // 完全清理狀態圖片
+    if (cell.frozenOverlay) {
+      if (cell.frozenOverlay.shakeActiveTween) {
+        cell.frozenOverlay.shakeActiveTween.stop()
+        cell.frozenOverlay.shakeActiveTween = null
+      }
+      cell.frozenOverlay.destroy()
+      cell.frozenOverlay = null
+    }
+    if (cell.burnedOverlay) {
+      if (cell.burnedOverlay.shakeActiveTween) {
+        cell.burnedOverlay.shakeActiveTween.stop()
+        cell.burnedOverlay.shakeActiveTween = null
+      }
+      cell.burnedOverlay.destroy()
+      cell.burnedOverlay = null
     }
 
     cell.sprite.destroy()
     this.grid[row][col] = null
+  }
+
+  // ===== 主動同步狀態圖片位置 =====
+  syncBubbleOverlayPosition(bubble) {
+    if (!bubble || !bubble.sprite) return;
+
+    // 同步冷凍覆蓋圖片位置
+    if (bubble.frozenOverlay && bubble.frozenOverlay.active) {
+      bubble.frozenOverlay.setPosition(bubble.sprite.x, bubble.sprite.y);
+    }
+
+    // 同步燒焦覆蓋圖片位置
+    if (bubble.burnedOverlay && bubble.burnedOverlay.active) {
+      bubble.burnedOverlay.setPosition(bubble.sprite.x, bubble.sprite.y);
+    }
   }
 
   // 取得盤面格子的泡泡 (輔助料理判定)
@@ -2745,31 +2767,44 @@ class GameScene extends Phaser.Scene {
      // 播放掉落音效 (只播放一次)
      this.sound.play('drop', { volume: 1 })
 
-     for (const bubble of floatingBubbles) {
-       // 停止所有進行中的抖動動畫
-       if (bubble.sprite.activeTween) {
-         bubble.sprite.activeTween.stop()
-         bubble.sprite.activeTween.remove()
-         bubble.sprite.activeTween = null
-       }
-       
-       // 從盤面資料中移除泡泡
-       this.grid[bubble.row][bubble.col] = null
+      for (const bubble of floatingBubbles) {
+        // 停止所有進行中的狀態圖片抖動動畫
+        if (bubble.frozenOverlay && bubble.frozenOverlay.shakeActiveTween) {
+          bubble.frozenOverlay.shakeActiveTween.stop()
+          bubble.frozenOverlay.shakeActiveTween = null
+        }
+        if (bubble.burnedOverlay && bubble.burnedOverlay.shakeActiveTween) {
+          bubble.burnedOverlay.shakeActiveTween.stop()
+          bubble.burnedOverlay.shakeActiveTween = null
+        }
+        
+        // 完全清理狀態圖片
+        if (bubble.frozenOverlay) {
+          bubble.frozenOverlay.destroy()
+          bubble.frozenOverlay = null
+        }
+        if (bubble.burnedOverlay) {
+          bubble.burnedOverlay.destroy()
+          bubble.burnedOverlay = null
+        }
+        
+        // 從盤面資料中移除泡泡
+        this.grid[bubble.row][bubble.col] = null
 
-       // 播放掉落動畫 (向下掉落、輕微旋轉、逐漸淡出)
-       this.tweens.add({
-         targets: bubble.sprite,
-         y: bubble.sprite.y + 100, // 向下掉落 100 像素
-         rotation: 0.5, // 輕微旋轉 (弧度)
-         alpha: 0, // 逐漸淡出
-         duration: 400, // 動畫持續時間 400ms
-         ease: 'Quad.easeOut',
-         onComplete: () => {
-           bubble.sprite.destroy() // 動畫結束後銷毀泡泡圖片
-         }
-       })
-       removedCount++
-     }
+        // 播放掉落動畫 (向下掉落、輕微旋轉、逐漸淡出)
+        this.tweens.add({
+          targets: bubble.sprite,
+          y: bubble.sprite.y + 100, // 向下掉落 100 像素
+          rotation: 0.5, // 輕微旋轉 (弧度)
+          alpha: 0, // 逐漸淡出
+          duration: 400, // 動畫持續時間 400ms
+          ease: 'Quad.easeOut',
+          onComplete: () => {
+            bubble.sprite.destroy() // 動畫結束後銷毀泡泡圖片
+          }
+        })
+        removedCount++
+      }
      return removedCount
    }
 
@@ -2805,16 +2840,22 @@ class GameScene extends Phaser.Scene {
             oldBubble.sprite.setPosition(newPos.x, newPos.y);
 
             // ====== 新增：處理抖動動畫和更新原始位置 ====== 
-            // 如果泡泡正在抖動，停止舊的抖動動畫
-            if (oldBubble.sprite.activeTween) {
-              oldBubble.sprite.activeTween.stop();
-              oldBubble.sprite.activeTween.remove();
-              oldBubble.sprite.activeTween = null;
+            // 如果狀態圖片正在抖動，停止舊的抖動動畫
+            if (oldBubble.frozenOverlay && oldBubble.frozenOverlay.shakeActiveTween) {
+              oldBubble.frozenOverlay.shakeActiveTween.stop();
+              oldBubble.frozenOverlay.shakeActiveTween = null;
+            }
+            if (oldBubble.burnedOverlay && oldBubble.burnedOverlay.shakeActiveTween) {
+              oldBubble.burnedOverlay.shakeActiveTween.stop();
+              oldBubble.burnedOverlay.shakeActiveTween = null;
             }
             // 更新泡泡的正確位置記錄
             oldBubble.originalX = newPos.x;
             oldBubble.originalY = newPos.y;
             // ===========================================
+
+            // 主動同步狀態圖片位置（冷凍或燒焦狀態圖片跟隨泡泡移動）
+            this.syncBubbleOverlayPosition(oldBubble);
 
             // 將泡泡添加到新網格
             newGrid[newRow][newCol] = oldBubble;
