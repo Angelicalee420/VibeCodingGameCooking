@@ -167,19 +167,38 @@ function hexNeighbors(col, row, offsetDirection = 0) {
   ]
 }
 
-// ===== 開機場景（載入進度條顯示） =====
+// ===== 開機場景（只載入介紹圖片） =====
 class BootScene extends Phaser.Scene {
   constructor() {
     super({ key: 'BootScene' })
-    this.loadingStartTime = 0
-    this.minLoadingDuration = 3000 // 最少顯示 3 秒
-    this.isLoadingComplete = false
-    this.isMinTimeReached = false
   }
 
   preload() {
-    // 記錄加載開始時間
-    this.loadingStartTime = Date.now()
+    // BootScene 只負責載入 Loading 畫面需要的必要資源
+    this.load.image('intro', 'assets/images/intro.png')
+  }
+
+  create() {
+    // 設定背景色
+    this.cameras.main.setBackgroundColor('#1a1a2e')
+    
+    // 立即轉換到 LoadingScene
+    this.scene.start('LoadingScene')
+  }
+}
+
+// ===== 載入場景（進度條顯示） =====
+class LoadingScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'LoadingScene' })
+    this.introDisplayStartTime = 0
+    this.minIntroDisplayDuration = 3000 // 介紹圖片最少顯示 3 秒
+    this.isAssetsLoadingComplete = false
+  }
+
+  preload() {
+    // 記錄介紹圖片開始顯示時間
+    this.introDisplayStartTime = Date.now()
 
     // ===== 加載背景圖片和 Logo =====
     this.load.image('bg_start', 'assets/images/bg_start.png')
@@ -258,19 +277,16 @@ class BootScene extends Phaser.Scene {
     this.load.audio('freeze', 'assets/audio/freeze.wav')
     this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
     this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
-    
-    // ===== 加載介紹圖片（APNG） =====
-    this.load.image('intro', 'assets/images/intro.png')
 
-    // 綁定進度事件
+    // 綁定進度事件，實時更新進度條
     this.load.on('progress', (progress) => {
       this.updateLoadingBar(progress)
     })
 
     // 綁定加載完成事件
     this.load.on('complete', () => {
-      this.isLoadingComplete = true
-      this.checkTransition()
+      this.isAssetsLoadingComplete = true
+      this.checkTransitionToStartScene()
     })
   }
 
@@ -316,11 +332,11 @@ class BootScene extends Phaser.Scene {
     this.percentText.setOrigin(0.5)
     this.percentText.setDepth(2)
 
-    // 初始化進度條
+    // 初始化進度條為 0%
     this.updateLoadingBar(0)
 
-    // 檢查是否已經加載完成（極端情況下可能已完成）
-    this.checkTransition()
+    // 檢查是否可以轉換（如果資源已加載完成）
+    this.checkTransitionToStartScene()
   }
 
   updateLoadingBar(progress) {
@@ -344,15 +360,23 @@ class BootScene extends Phaser.Scene {
     }
   }
 
-  checkTransition() {
-    // 檢查加載是否完成
-    if (!this.isLoadingComplete) return
+  checkTransitionToStartScene() {
+    // 檢查兩個條件：
+    // 1. 所有遊戲資源是否已載入完成
+    // 2. 介紹圖片是否已顯示滿 3 秒
 
-    // 檢查最少顯示時間是否已到達
-    const elapsedTime = Date.now() - this.loadingStartTime
-    if (elapsedTime < this.minLoadingDuration) {
-      // 未到達最少時間，延遲檢查
-      this.time.delayedCall(this.minLoadingDuration - elapsedTime, () => {
+    // 如果資源還未加載完成，不轉換
+    if (!this.isAssetsLoadingComplete) {
+      return
+    }
+
+    // 計算介紹圖片顯示時間
+    const elapsedTime = Date.now() - this.introDisplayStartTime
+
+    // 如果顯示時間不足 3 秒，延遲轉換
+    if (elapsedTime < this.minIntroDisplayDuration) {
+      const remainingTime = this.minIntroDisplayDuration - elapsedTime
+      this.time.delayedCall(remainingTime, () => {
         this.transitionToStartScene()
       })
       return
@@ -2961,7 +2985,7 @@ const config = {
       debug: false
     }
   },
-  scene: [BootScene, StartScene, GameScene]
+  scene: [BootScene, LoadingScene, StartScene, GameScene]
 }
 
 // 建立遊戲實例
