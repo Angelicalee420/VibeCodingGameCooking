@@ -185,22 +185,44 @@ class StartScene extends Phaser.Scene {
    }
 
     create() {
-     // 停止遊戲場景的背景音樂，但不是所有聲音
-     if (this.sound.get('bgm_game_normal')) {
-       const bgmGameSound = this.sound.get('bgm_game_normal')
-       if (bgmGameSound && bgmGameSound.isPlaying) {
-         bgmGameSound.stop()
-       }
-     }
+      // 停止並移除所有 bgm_game_normal 實例
+      this.sound.stopAll()
+      const allSounds = this.sound.sounds
+      for (let i = allSounds.length - 1; i >= 0; i--) {
+        const sound = allSounds[i]
+        if (sound && sound.key === 'bgm_game_normal') {
+          sound.stop()
+          sound.destroy()
+        }
+      }
 
-     // 如果開始場景音樂還未播放，就播放它
-     if (!this.bgmTitleSound || !this.bgmTitleSound.isPlaying) {
-       this.bgmTitleSound = this.sound.add('bgm_title', {
-         volume: 0.4, // 背景音樂音量為 40%
-         loop: true
-       })
-       this.bgmTitleSound.play()
-     }
+      // 確保只存在一個 bgm_title 實例
+      const existingBgmTitle = this.sound.get('bgm_title')
+      if (existingBgmTitle && existingBgmTitle !== this.bgmTitleSound) {
+        // 清除殘留的舊實例
+        if (existingBgmTitle.isPlaying) {
+          existingBgmTitle.stop()
+        }
+        existingBgmTitle.destroy()
+      }
+
+      // 如果 bgm_title 已經在播放，直接使用，否則建立新實例
+      if (this.bgmTitleSound && this.bgmTitleSound.isPlaying) {
+        // bgm_title 已在播放，不重複播放
+        console.log('bgm_title 已在播放，跳過重複播放')
+      } else if (this.bgmTitleSound && !this.bgmTitleSound.isPlaying) {
+        // 實例存在但未播放，恢復播放
+        this.bgmTitleSound.play()
+        console.log('bgm_title 已存在且已恢復播放')
+      } else {
+        // 建立新實例
+        this.bgmTitleSound = this.sound.add('bgm_title', {
+          volume: 0.4, // 背景音樂音量為 40%
+          loop: true
+        })
+        this.bgmTitleSound.play()
+        console.log('bgm_title 新建並開始播放')
+      }
 
      // 設定背景色
      this.cameras.main.setBackgroundColor('#1a1a2e')
@@ -288,15 +310,40 @@ class StartScene extends Phaser.Scene {
     instructionsButton.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
     instructionsText.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
 
-    // 綁定事件
-    startGameButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
-    startGameText.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
+     // 綁定事件
+     startGameButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
+     startGameText.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
 
-    leaderboardButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
-    leaderboardText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
+     leaderboardButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
+     leaderboardText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
 
-    instructionsButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
-    instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+     instructionsButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+     instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+
+     // 監聽 StartScene 的 shutdown 與 destroy 事件
+     this.events.on('shutdown', () => {
+       // 場景關閉時清理
+       if (this.bgmTitleSound) {
+         if (this.bgmTitleSound.isPlaying) {
+           this.bgmTitleSound.stop()
+         }
+         this.bgmTitleSound.destroy()
+         this.bgmTitleSound = null
+       }
+       console.log('StartScene shutdown: bgm_title 已停止並移除')
+     })
+
+     this.events.on('destroy', () => {
+       // 場景銷毀時完全清理
+       if (this.bgmTitleSound) {
+         if (this.bgmTitleSound.isPlaying) {
+           this.bgmTitleSound.stop()
+         }
+         this.bgmTitleSound.destroy()
+         this.bgmTitleSound = null
+       }
+       console.log('StartScene destroy: bgm_title 已完全移除')
+     })
   }
 
   // 禁用主介面按鈕
@@ -391,6 +438,31 @@ class StartScene extends Phaser.Scene {
      this.isPopupOpen = false
      this.enableMainButtons() // 啟用主介面按鈕
    }
+
+  // ===== StartScene 離開時清除背景音樂 =====
+  shutdown() {
+    // 停止並銷毀 bgm_title
+    if (this.bgmTitleSound) {
+      if (this.bgmTitleSound.isPlaying) {
+        this.bgmTitleSound.stop()
+      }
+      this.bgmTitleSound.destroy()
+      this.bgmTitleSound = null
+    }
+    
+    // 清除 Sound Manager 中所有殘留的 bgm_title 實例
+    const allSounds = this.sound.sounds
+    for (let i = allSounds.length - 1; i >= 0; i--) {
+      const sound = allSounds[i]
+      if (sound && sound.key === 'bgm_title') {
+        if (sound.isPlaying) {
+          sound.stop()
+        }
+        sound.destroy()
+      }
+    }
+    console.log('StartScene shutdown: 已清除所有 bgm_title 實例')
+  }
 }
 
 // 遊戲場景類別
@@ -1099,18 +1171,18 @@ class GameScene extends Phaser.Scene {
       }
     })
 
-    // 綁定 X 鍵交換
-    this.input.keyboard.on('keydown-X', () => {
-      if (this.canSwap && !this.isGameOver) {
-        const tempType = this.currentBubbleType
-        this.currentBubbleType = this.nextBubbleType
-        this.nextBubbleType = tempType
-        this.currentBubbleColor = BUBBLE_COLORS[this.currentBubbleType]
-        this.nextBubbleColor = BUBBLE_COLORS[this.nextBubbleType]
-        this.updateCurrentBubble()
-        this.updateNextBubble()
-      }
-    })
+     // 綁定 X 鍵交換
+       this.input.keyboard.on('keydown-X', () => {
+         if (this.canSwap && !this.isGameOver) {
+           const tempType = this.currentBubbleType
+           this.currentBubbleType = this.nextBubbleType
+           this.nextBubbleType = tempType
+           this.currentBubbleColor = BUBBLE_COLORS[this.currentBubbleType]
+           this.nextBubbleColor = BUBBLE_COLORS[this.nextBubbleType]
+           this.updateCurrentBubble()
+           this.updateNextBubble()
+         }
+       })
 
 
 
@@ -1251,24 +1323,74 @@ class GameScene extends Phaser.Scene {
      // ========== 初始化泡泡盤面 ==========
      this.initGrid()
 
-     // 初始化本局時間計時器
-     this.initPlayTimer()
+      // 初始化本局時間計時器
+      this.initPlayTimer()
 
       // ===== 啟動背景音樂 =====
-      // 停止開始場景的背景音樂
-      if (this.sound.get('bgm_title')) {
-        const bgmTitleSound = this.sound.get('bgm_title')
-        if (bgmTitleSound && bgmTitleSound.isPlaying) {
-          bgmTitleSound.stop()
+      // 停止並移除所有 bgm_title 實例
+      const allSoundsForTitle = this.sound.sounds
+      for (let i = allSoundsForTitle.length - 1; i >= 0; i--) {
+        const sound = allSoundsForTitle[i]
+        if (sound && sound.key === 'bgm_title') {
+          if (sound.isPlaying) {
+            sound.stop()
+          }
+          sound.destroy()
         }
       }
-      
-      // 播放遊戲場景背景音樂
-      this.bgmSound = this.sound.add('bgm_game_normal', {
-        volume: 0.4, // 背景音樂音量為 40%（音效的 40%）
-        loop: true
+
+      // 確保只存在一個 bgm_game_normal 實例
+      const existingBgmGame = this.sound.get('bgm_game_normal')
+      if (existingBgmGame && existingBgmGame !== this.bgmSound) {
+        // 清除殘留的舊實例
+        if (existingBgmGame.isPlaying) {
+          existingBgmGame.stop()
+        }
+        existingBgmGame.destroy()
+      }
+
+      // 如果 bgm_game_normal 已經在播放，直接使用，否則建立新實例
+      if (this.bgmSound && this.bgmSound.isPlaying) {
+        // bgm_game_normal 已在播放，不重複播放
+        console.log('bgm_game_normal 已在播放，跳過重複播放')
+      } else if (this.bgmSound && !this.bgmSound.isPlaying) {
+        // 實例存在但未播放，恢復播放
+        this.bgmSound.play()
+        console.log('bgm_game_normal 已存在且已恢復播放')
+      } else {
+        // 建立新實例
+        this.bgmSound = this.sound.add('bgm_game_normal', {
+          volume: 0.4, // 背景音樂音量為 40%（音效的 40%）
+          loop: true
+        })
+        this.bgmSound.play()
+        console.log('bgm_game_normal 新建並開始播放')
+      }
+
+      // 監聽 GameScene 的 shutdown 與 destroy 事件
+      this.events.on('shutdown', () => {
+        // 場景關閉時清理
+        if (this.bgmSound) {
+          if (this.bgmSound.isPlaying) {
+            this.bgmSound.stop()
+          }
+          this.bgmSound.destroy()
+          this.bgmSound = null
+        }
+        console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
       })
-      this.bgmSound.play()
+
+      this.events.on('destroy', () => {
+        // 場景銷毀時完全清理
+        if (this.bgmSound) {
+          if (this.bgmSound.isPlaying) {
+            this.bgmSound.stop()
+          }
+          this.bgmSound.destroy()
+          this.bgmSound = null
+        }
+        console.log('GameScene destroy: bgm_game_normal 已完全移除')
+      })
 
      // 顯示第一位顧客到達的通知
      this.time.delayedCall(500, () => {
@@ -2741,17 +2863,35 @@ class GameScene extends Phaser.Scene {
      this.sound.play('reward_effect', { volume: 1 })
    }
 
-   // 離開 GameScene 時清除遊玩時間計時器和背景音樂
-   shutdown() {
-     if (this.playTimerEvent) {
-       this.playTimerEvent.remove(false);
-       this.playTimerEvent = null;
-     }
-     // 停止背景音樂
-     if (this.bgmSound && this.bgmSound.isPlaying) {
-       this.bgmSound.stop()
-     }
-   }
+    // ===== 遊戲場景離開時清除所有資源 =====
+    shutdown() {
+      if (this.playTimerEvent) {
+        this.playTimerEvent.remove(false);
+        this.playTimerEvent = null;
+      }
+
+      // 停止並銷毀 bgm_game_normal
+      if (this.bgmSound) {
+        if (this.bgmSound.isPlaying) {
+          this.bgmSound.stop()
+        }
+        this.bgmSound.destroy()
+        this.bgmSound = null
+      }
+
+      // 清除 Sound Manager 中所有殘留的 bgm_game_normal 實例
+      const allSounds = this.sound.sounds
+      for (let i = allSounds.length - 1; i >= 0; i--) {
+        const sound = allSounds[i]
+        if (sound && sound.key === 'bgm_game_normal') {
+          if (sound.isPlaying) {
+            sound.stop()
+          }
+          sound.destroy()
+        }
+      }
+      console.log('GameScene shutdown: 已清除所有 bgm_game_normal 實例')
+    }
 }
 
 // Phaser 遊戲設定
