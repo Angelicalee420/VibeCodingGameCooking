@@ -218,6 +218,8 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('bubble_fish', 'assets/images/bubble_fish.png')
     this.load.image('bubble_vegetable', 'assets/images/bubble_vegetable.png')
     this.load.image('bubble_egg', 'assets/images/bubble_egg.png')
+    this.load.image('bubble_burned_overlay', 'assets/images/bubble_burned_overlay.png')
+    this.load.image('bubble_frozen_overlay', 'assets/images/bubble_frozen_overlay.png')
 
     // ===== 加載顧客情緒圖片 =====
     this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
@@ -1833,16 +1835,55 @@ class GameScene extends Phaser.Scene {
 
   // ===== 更新泡泡外觀（統一處理冷凍和燒焦）=====
   updateBubbleAppearance(bubble) {
-    if (!bubble || !bubble.sprite) return
+    if (!bubble || !bubble.sprite) return;
 
-    // 重置 tint
-    bubble.sprite.setTint(0xffffff) // 白色，無染色
+    // 確保沒有任何 tint
+    bubble.sprite.setTint(0xffffff); // 白色，無染色
 
-    // 如果是冷凍狀態，增加藍色覆蓋
+    // 處理冷凍覆蓋圖片
     if (bubble.frozen) {
-      bubble.sprite.setTint(0x87ceeb) // 淺藍色
-    } else if (bubble.burned) {
-      bubble.sprite.setTint(0x5a2d0c) // 深棕色
+        if (!bubble.frozenOverlay) {
+            bubble.frozenOverlay = this.add.sprite(bubble.sprite.x, bubble.sprite.y, 'bubble_frozen_overlay');
+            bubble.frozenOverlay.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2);
+            bubble.frozenOverlay.setOrigin(0.5);
+            bubble.frozenOverlay.setDepth(bubble.sprite.depth + 1); // 確保在泡泡上方
+            // 將 overlay 綁定到 bubble.sprite，使其跟隨泡泡移動
+            bubble.sprite.on('changedata', (gameObject, key, value) => {
+                if (key === 'x' || key === 'y') {
+                    bubble.frozenOverlay.setPosition(bubble.sprite.x, bubble.sprite.y);
+                }
+            });
+            bubble.sprite.on('destroy', () => {
+                if (bubble.frozenOverlay) bubble.frozenOverlay.destroy();
+            });
+        }
+        bubble.frozenOverlay.setVisible(true);
+        if (bubble.burnedOverlay) bubble.burnedOverlay.setVisible(false); // 冷凍和燒焦不可同時顯示
+    } else {
+        if (bubble.frozenOverlay) bubble.frozenOverlay.setVisible(false);
+    }
+
+    // 處理燒焦覆蓋圖片
+    if (bubble.burned) {
+        if (!bubble.burnedOverlay) {
+            bubble.burnedOverlay = this.add.sprite(bubble.sprite.x, bubble.sprite.y, 'bubble_burned_overlay');
+            bubble.burnedOverlay.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2);
+            bubble.burnedOverlay.setOrigin(0.5);
+            bubble.burnedOverlay.setDepth(bubble.sprite.depth + 1); // 確保在泡泡上方
+            // 將 overlay 綁定到 bubble.sprite，使其跟隨泡泡移動
+            bubble.sprite.on('changedata', (gameObject, key, value) => {
+                if (key === 'x' || key === 'y') {
+                    bubble.burnedOverlay.setPosition(bubble.sprite.x, bubble.sprite.y);
+                }
+            });
+            bubble.sprite.on('destroy', () => {
+                if (bubble.burnedOverlay) bubble.burnedOverlay.destroy();
+            });
+        }
+        bubble.burnedOverlay.setVisible(true);
+        if (bubble.frozenOverlay) bubble.frozenOverlay.setVisible(false); // 冷凍和燒焦不可同時顯示
+    } else {
+        if (bubble.burnedOverlay) bubble.burnedOverlay.setVisible(false);
     }
   }
 
@@ -2048,7 +2089,7 @@ class GameScene extends Phaser.Scene {
     sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2) // 調整圖片大小
 
     // 新增 originalX 和 originalY 屬性
-    const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false, originalX: pos.x, originalY: pos.y }
+    const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false, frozenOverlay: null, burnedOverlay: null, originalX: pos.x, originalY: pos.y }
     this.updateBubbleAppearance(bubble) // 更新外觀，包含冷凍燒焦狀態
     return bubble
   }
