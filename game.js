@@ -167,6 +167,215 @@ function hexNeighbors(col, row, offsetDirection = 0) {
   ]
 }
 
+// ===== 開機場景（載入進度條顯示） =====
+class BootScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'BootScene' })
+    this.loadingStartTime = 0
+    this.minLoadingDuration = 3000 // 最少顯示 3 秒
+    this.isLoadingComplete = false
+    this.isMinTimeReached = false
+  }
+
+  preload() {
+    // 記錄加載開始時間
+    this.loadingStartTime = Date.now()
+
+    // ===== 加載背景圖片和 Logo =====
+    this.load.image('bg_start', 'assets/images/bg_start.png')
+    this.load.image('logo_game', 'assets/images/logo_game.png')
+    
+    // ===== 加載泡泡圖片 =====
+    this.load.image('bubble_rice', 'assets/images/bubble_rice.png')
+    this.load.image('bubble_meat', 'assets/images/bubble_meat.png')
+    this.load.image('bubble_fish', 'assets/images/bubble_fish.png')
+    this.load.image('bubble_vegetable', 'assets/images/bubble_vegetable.png')
+    this.load.image('bubble_egg', 'assets/images/bubble_egg.png')
+
+    // ===== 加載顧客情緒圖片 =====
+    this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
+    this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
+    this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
+    this.load.image('bg_main', 'assets/images/bg_main.png')
+    
+    // ===== 加載狀態列圖示 =====
+    this.load.image('icon_score', 'assets/images/icon_score.png')
+    this.load.image('icon_timer', 'assets/images/icon_timer.png')
+    this.load.image('icon_customer', 'assets/images/icon_customer.png')
+    this.load.image('icon_level', 'assets/images/icon_level.png')
+    this.load.image('pot_launcher', 'assets/images/pot_launcher.png')
+    this.load.image('chef', 'assets/images/chef.png')
+    
+    // ===== 加載顧客圖片 =====
+    this.load.image('customer_01', 'assets/images/customer_01.png')
+    this.load.image('customer_02', 'assets/images/customer_02.png')
+    this.load.image('customer_03', 'assets/images/customer_03.png')
+    this.load.image('customer_04', 'assets/images/customer_04.png')
+    this.load.image('customer_05', 'assets/images/customer_05.png')
+
+    // ===== 加載料理圖片 - 雙食材料理 =====
+    this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
+    this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
+    this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png')
+    this.load.image('dish_rice_meat', 'assets/images/dish_rice_meat.png')
+    this.load.image('dish_egg_vegetable', 'assets/images/dish_egg_vegetable.png')
+    this.load.image('dish_egg_fish', 'assets/images/dish_egg_fish.png')
+    this.load.image('dish_egg_meat', 'assets/images/dish_egg_meat.png')
+    this.load.image('dish_vegetable_fish', 'assets/images/dish_vegetable_fish.png')
+    this.load.image('dish_vegetable_meat', 'assets/images/dish_vegetable_meat.png')
+    this.load.image('dish_fish_meat', 'assets/images/dish_fish_meat.png')
+
+    // ===== 加載料理圖片 - 三食材料理 =====
+    this.load.image('dish_rice_egg_vegetable', 'assets/images/dish_rice_egg_vegetable.png')
+    this.load.image('dish_rice_egg_fish', 'assets/images/dish_rice_egg_fish.png')
+    this.load.image('dish_rice_egg_meat', 'assets/images/dish_rice_egg_meat.png')
+    this.load.image('dish_rice_vegetable_fish', 'assets/images/dish_rice_vegetable_fish.png')
+    this.load.image('dish_rice_vegetable_meat', 'assets/images/dish_rice_vegetable_meat.png')
+    this.load.image('dish_rice_fish_meat', 'assets/images/dish_rice_fish_meat.png')
+    this.load.image('dish_egg_vegetable_fish', 'assets/images/dish_egg_vegetable_fish.png')
+    this.load.image('dish_egg_vegetable_meat', 'assets/images/dish_egg_vegetable_meat.png')
+    this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png')
+    this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png')
+    
+    // ===== 加載 UI 圖片 =====
+    this.load.image('ui_order_title', 'assets/images/ui_order_title.png')
+    this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
+
+    // ===== 加載音效 =====
+    this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
+    this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
+    this.load.audio('shoot', 'assets/audio/shoot.wav')
+    this.load.audio('bubble_hit', 'assets/audio/bubble_hit.wav')
+    this.load.audio('match', 'assets/audio/match.wav')
+    this.load.audio('drop', 'assets/audio/drop.wav')
+    this.load.audio('dish_complete', 'assets/audio/dish_complete.wav')
+    this.load.audio('customer_success', 'assets/audio/customer_success.wav')
+    this.load.audio('game_over', 'assets/audio/game_over.wav')
+    this.load.audio('countdown_warning', 'assets/audio/countdown_warning.wav')
+    this.load.audio('customer_fail_angry', 'assets/audio/customer_fail_angry.wav')
+    this.load.audio('customer_fail_sad', 'assets/audio/customer_fail_sad.wav')
+    this.load.audio('burn', 'assets/audio/burn.wav')
+    this.load.audio('freeze', 'assets/audio/freeze.wav')
+    this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
+    this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
+    
+    // ===== 加載介紹圖片（APNG） =====
+    this.load.image('intro', 'assets/images/intro.png')
+
+    // 綁定進度事件
+    this.load.on('progress', (progress) => {
+      this.updateLoadingBar(progress)
+    })
+
+    // 綁定加載完成事件
+    this.load.on('complete', () => {
+      this.isLoadingComplete = true
+      this.checkTransition()
+    })
+  }
+
+  create() {
+    // 設定背景色
+    this.cameras.main.setBackgroundColor('#1a1a2e')
+
+    // 添加介紹圖片（背景）
+    const intro = this.add.sprite(400, 300, 'intro')
+    intro.setDisplaySize(800, 600)
+    intro.setDepth(0)
+
+    // 創建進度條背景
+    const progressBgX = 400
+    const progressBgY = 520
+    const progressBgWidth = 400
+    const progressBgHeight = 30
+
+    const progressBg = this.add.graphics()
+    progressBg.fillStyle(0x333333, 1)
+    progressBg.fillRect(progressBgX - progressBgWidth / 2, progressBgY - progressBgHeight / 2, progressBgWidth, progressBgHeight)
+    progressBg.lineStyle(2, 0xffffff, 1)
+    progressBg.strokeRect(progressBgX - progressBgWidth / 2, progressBgY - progressBgHeight / 2, progressBgWidth, progressBgHeight)
+    progressBg.setDepth(2)
+
+    // 創建進度條（內部填充）
+    this.progressBar = this.add.graphics()
+    this.progressBar.setDepth(3)
+
+    // 儲存進度條相關參數
+    this.progressX = progressBgX - progressBgWidth / 2
+    this.progressY = progressBgY - progressBgHeight / 2
+    this.progressWidth = progressBgWidth
+    this.progressHeight = progressBgHeight
+
+    // 百分比文字（「載入中 XX%」格式）
+    this.percentText = this.add.text(400, 490, '載入中 0%', {
+      fontSize: '18px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    })
+    this.percentText.setOrigin(0.5)
+    this.percentText.setDepth(2)
+
+    // 初始化進度條
+    this.updateLoadingBar(0)
+
+    // 檢查是否已經加載完成（極端情況下可能已完成）
+    this.checkTransition()
+  }
+
+  updateLoadingBar(progress) {
+    // 計算實際進度（0 到 1）
+    const displayProgress = Math.min(1, progress)
+
+    // 清除舊的進度條
+    if (this.progressBar) {
+      this.progressBar.clear()
+
+      // 繪製新的進度條
+      this.progressBar.fillStyle(0x2ecc71, 1)
+      const barWidth = this.progressWidth * displayProgress
+      this.progressBar.fillRect(this.progressX, this.progressY, barWidth, this.progressHeight)
+    }
+
+    // 更新百分比文字
+    if (this.percentText) {
+      const percentage = Math.round(displayProgress * 100)
+      this.percentText.setText(`載入中 ${percentage}%`)
+    }
+  }
+
+  checkTransition() {
+    // 檢查加載是否完成
+    if (!this.isLoadingComplete) return
+
+    // 檢查最少顯示時間是否已到達
+    const elapsedTime = Date.now() - this.loadingStartTime
+    if (elapsedTime < this.minLoadingDuration) {
+      // 未到達最少時間，延遲檢查
+      this.time.delayedCall(this.minLoadingDuration - elapsedTime, () => {
+        this.transitionToStartScene()
+      })
+      return
+    }
+
+    // 兩個條件都滿足，立即轉換
+    this.transitionToStartScene()
+  }
+
+  transitionToStartScene() {
+    // 移除 Loading 畫面元素
+    if (this.progressBar) {
+      this.progressBar.destroy()
+    }
+    if (this.percentText) {
+      this.percentText.destroy()
+    }
+    
+    // 轉換到 StartScene
+    this.scene.start('StartScene')
+  }
+}
+
 // ===== 啟動場景 =====
 class StartScene extends Phaser.Scene {
    constructor() {
@@ -2736,211 +2945,7 @@ class GameScene extends Phaser.Scene {
 }
 
 // ===== 加載場景 =====
-class LoadingScene extends Phaser.Scene {
-  constructor() {
-    super({ key: 'LoadingScene' })
-    this.loadingStartTime = 0 // 加載開始時間戳
-    this.minLoadingDuration = 3000 // 最少顯示 3 秒
-    this.isLoadingComplete = false // 資源加載完成標誌
-    this.isMinTimeReached = false // 最少時間到達標誌
-  }
 
-  preload() {
-    // ===== 加載背景圖片和 Logo =====
-    this.load.image('bg_start', 'assets/images/bg_start.png')
-    this.load.image('logo_game', 'assets/images/logo_game.png')
-    
-    // ===== 加載泡泡圖片 =====
-    this.load.image('bubble_rice', 'assets/images/bubble_rice.png')
-    this.load.image('bubble_meat', 'assets/images/bubble_meat.png')
-    this.load.image('bubble_fish', 'assets/images/bubble_fish.png')
-    this.load.image('bubble_vegetable', 'assets/images/bubble_vegetable.png')
-    this.load.image('bubble_egg', 'assets/images/bubble_egg.png')
-
-    // ===== 加載顧客情緒圖片 =====
-    this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
-    this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
-    this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
-    this.load.image('bg_main', 'assets/images/bg_main.png')
-    
-    // ===== 加載狀態列圖示 =====
-    this.load.image('icon_score', 'assets/images/icon_score.png')
-    this.load.image('icon_timer', 'assets/images/icon_timer.png')
-    this.load.image('icon_customer', 'assets/images/icon_customer.png')
-    this.load.image('icon_level', 'assets/images/icon_level.png')
-    this.load.image('pot_launcher', 'assets/images/pot_launcher.png')
-    this.load.image('chef', 'assets/images/chef.png')
-    
-    // ===== 加載顧客圖片 =====
-    this.load.image('customer_01', 'assets/images/customer_01.png')
-    this.load.image('customer_02', 'assets/images/customer_02.png')
-    this.load.image('customer_03', 'assets/images/customer_03.png')
-    this.load.image('customer_04', 'assets/images/customer_04.png')
-    this.load.image('customer_05', 'assets/images/customer_05.png')
-
-    // ===== 加載料理圖片 - 雙食材料理 =====
-    this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
-    this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
-    this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png')
-    this.load.image('dish_rice_meat', 'assets/images/dish_rice_meat.png')
-    this.load.image('dish_egg_vegetable', 'assets/images/dish_egg_vegetable.png')
-    this.load.image('dish_egg_fish', 'assets/images/dish_egg_fish.png')
-    this.load.image('dish_egg_meat', 'assets/images/dish_egg_meat.png')
-    this.load.image('dish_vegetable_fish', 'assets/images/dish_vegetable_fish.png')
-    this.load.image('dish_vegetable_meat', 'assets/images/dish_vegetable_meat.png')
-    this.load.image('dish_fish_meat', 'assets/images/dish_fish_meat.png')
-
-    // ===== 加載料理圖片 - 三食材料理 =====
-    this.load.image('dish_rice_egg_vegetable', 'assets/images/dish_rice_egg_vegetable.png')
-    this.load.image('dish_rice_egg_fish', 'assets/images/dish_rice_egg_fish.png')
-    this.load.image('dish_rice_egg_meat', 'assets/images/dish_rice_egg_meat.png')
-    this.load.image('dish_rice_vegetable_fish', 'assets/images/dish_rice_vegetable_fish.png')
-    this.load.image('dish_rice_vegetable_meat', 'assets/images/dish_rice_vegetable_meat.png')
-    this.load.image('dish_rice_fish_meat', 'assets/images/dish_rice_fish_meat.png')
-    this.load.image('dish_egg_vegetable_fish', 'assets/images/dish_egg_vegetable_fish.png')
-    this.load.image('dish_egg_vegetable_meat', 'assets/images/dish_egg_vegetable_meat.png')
-    this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png')
-    this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png')
-    
-    // ===== 加載 UI 圖片 =====
-    this.load.image('ui_order_title', 'assets/images/ui_order_title.png')
-    this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
-
-    // ===== 加載音效 =====
-    this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
-    this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
-    this.load.audio('shoot', 'assets/audio/shoot.wav')
-    this.load.audio('bubble_hit', 'assets/audio/bubble_hit.wav')
-    this.load.audio('match', 'assets/audio/match.wav')
-    this.load.audio('drop', 'assets/audio/drop.wav')
-    this.load.audio('dish_complete', 'assets/audio/dish_complete.wav')
-    this.load.audio('customer_success', 'assets/audio/customer_success.wav')
-    this.load.audio('game_over', 'assets/audio/game_over.wav')
-    this.load.audio('countdown_warning', 'assets/audio/countdown_warning.wav')
-    this.load.audio('customer_fail_angry', 'assets/audio/customer_fail_angry.wav')
-    this.load.audio('customer_fail_sad', 'assets/audio/customer_fail_sad.wav')
-    this.load.audio('burn', 'assets/audio/burn.wav')
-    this.load.audio('freeze', 'assets/audio/freeze.wav')
-    this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
-    this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
-    
-    // ===== 加載介紹圖片（APNG） =====
-    this.load.image('intro', 'assets/images/intro.png')
-
-    // 記錄加載開始時間
-    this.loadingStartTime = Date.now()
-
-    // 綁定進度事件
-    this.load.on('progress', (progress) => {
-      this.updateLoadingBar(progress)
-    })
-
-    // 綁定加載完成事件
-    this.load.on('complete', () => {
-      this.isLoadingComplete = true
-      this.checkTransition()
-    })
-  }
-
-  create() {
-    // 設定背景色
-    this.cameras.main.setBackgroundColor('#1a1a2e')
-
-    // 添加介紹圖片（背景）
-    const intro = this.add.sprite(400, 300, 'intro')
-    intro.setDisplaySize(800, 600)
-    intro.setDepth(0)
-
-    // 創建進度條背景
-    const progressBgX = 400
-    const progressBgY = 520
-    const progressBgWidth = 400
-    const progressBgHeight = 30
-
-    const progressBg = this.add.graphics()
-    progressBg.fillStyle(0x333333, 1)
-    progressBg.fillRect(progressBgX - progressBgWidth / 2, progressBgY - progressBgHeight / 2, progressBgWidth, progressBgHeight)
-    progressBg.lineStyle(2, 0xffffff, 1)
-    progressBg.strokeRect(progressBgX - progressBgWidth / 2, progressBgY - progressBgHeight / 2, progressBgWidth, progressBgHeight)
-    progressBg.setDepth(2)
-
-    // 創建進度條（內部填充）
-    this.progressBar = this.add.graphics()
-    this.progressBar.setDepth(3)
-
-    // 儲存進度條相關參數
-    this.progressX = progressBgX - progressBgWidth / 2
-    this.progressY = progressBgY - progressBgHeight / 2
-    this.progressWidth = progressBgWidth
-    this.progressHeight = progressBgHeight
-
-    // 加載文字
-    this.loadingText = this.add.text(400, 460, '載入中...', {
-      fontSize: '18px',
-      color: '#ffffff',
-      fontFamily: 'Arial',
-      fontStyle: 'bold'
-    })
-    this.loadingText.setOrigin(0.5)
-    this.loadingText.setDepth(2)
-
-    // 百分比文字
-    this.percentText = this.add.text(400, 490, '0%', {
-      fontSize: '16px',
-      color: '#ffffff',
-      fontFamily: 'Arial',
-      fontStyle: 'bold'
-    })
-    this.percentText.setOrigin(0.5)
-    this.percentText.setDepth(2)
-
-    // 初始化進度條
-    this.updateLoadingBar(0)
-
-    // 檢查是否已經加載完成（極端情況下可能已完成）
-    this.checkTransition()
-  }
-
-  updateLoadingBar(progress) {
-    // 計算實際進度（0 到 1）
-    const displayProgress = Math.min(1, progress)
-
-    // 清除舊的進度條
-    this.progressBar.clear()
-
-    // 繪製新的進度條
-    this.progressBar.fillStyle(0x2ecc71, 1)
-    const barWidth = this.progressWidth * displayProgress
-    this.progressBar.fillRect(this.progressX, this.progressY, barWidth, this.progressHeight)
-
-    // 更新百分比文字
-    const percentage = Math.round(displayProgress * 100)
-    this.percentText.setText(`${percentage}%`)
-  }
-
-  checkTransition() {
-    // 檢查加載是否完成
-    if (!this.isLoadingComplete) return
-
-    // 檢查最少顯示時間是否已到達
-    const elapsedTime = Date.now() - this.loadingStartTime
-    if (elapsedTime < this.minLoadingDuration) {
-      // 未到達最少時間，延遲檢查
-      this.time.delayedCall(this.minLoadingDuration - elapsedTime, () => {
-        this.transitionToStartScene()
-      })
-      return
-    }
-
-    // 兩個條件都滿足，立即轉換
-    this.transitionToStartScene()
-  }
-
-  transitionToStartScene() {
-    // 轉換到 StartScene
-    this.scene.start('StartScene')
-  }
-}
 
 // Phaser 遊戲設定
 const config = {
@@ -2956,7 +2961,7 @@ const config = {
       debug: false
     }
   },
-  scene: [LoadingScene, StartScene, GameScene]
+  scene: [BootScene, StartScene, GameScene]
 }
 
 // 建立遊戲實例
