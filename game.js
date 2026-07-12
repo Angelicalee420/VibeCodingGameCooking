@@ -181,9 +181,12 @@ class StartScene extends Phaser.Scene {
     this.load.image('logo_game', 'assets/images/logo_game.png')
   }
 
-  create() {
-    // 設定背景色
-    this.cameras.main.setBackgroundColor('#1a1a2e')
+   create() {
+     // 停止任何正在播放的背景音樂（從 GameScene 返回時）
+     this.sound.stopAll()
+
+     // 設定背景色
+     this.cameras.main.setBackgroundColor('#1a1a2e')
 
     // 添加背景圖片
     const bg = this.add.sprite(400, 300, 'bg_start')
@@ -452,77 +455,92 @@ class GameScene extends Phaser.Scene {
      // 1: 偶數列窄 (14 顆), 奇數列寬 (15 顆)
      this.currentTopRowOffsetDirection = 0
 
-     // 客户通知相關屬性
-     this.notificationBg = null // 通知背景圖形
-     this.notificationText = null // 通知文字
-     this.notificationTweens = [] // 追蹤進行中的動畫
-     this.isNotificationActive = false // 是否有通知在顯示
+      // 客户通知相關屬性
+      this.notificationBg = null // 通知背景圖形
+      this.notificationText = null // 通知文字
+      this.notificationTweens = [] // 追蹤進行中的動畫
+      this.isNotificationActive = false // 是否有通知在顯示
+
+      // 音效相關屬性
+      this.bgmSound = null // 背景音樂
+      this.hasPlayedGameOverSound = false // 遊戲結束音效旗標，確保不重複播放
+      this.lastSettlementResult = null // 記錄上次結算結果，用於區分播放的音效
+    }
+
+   preload() {
+     // 載入泡泡圖片
+     this.load.image('bubble_rice', 'assets/images/bubble_rice.png');
+     this.load.image('bubble_meat', 'assets/images/bubble_meat.png');
+     this.load.image('bubble_fish', 'assets/images/bubble_fish.png');
+     this.load.image('bubble_vegetable', 'assets/images/bubble_vegetable.png');
+     this.load.image('bubble_egg', 'assets/images/bubble_egg.png');
+
+     // 載入顧客情緒圖片
+     this.load.image('emotion_happy', 'assets/images/emotion_happy.png');
+     this.load.image('emotion_angry', 'assets/images/emotion_angry.png');
+     this.load.image('emotion_sad', 'assets/images/emotion_sad.png');
+     this.load.image('bg_main', 'assets/images/bg_main.png'); // M11-1A: 載入正式背景圖片
+     // 載入狀態列圖示
+     this.load.image('icon_score', 'assets/images/icon_score.png');
+     this.load.image('icon_timer', 'assets/images/icon_timer.png');
+     this.load.image('icon_customer', 'assets/images/icon_customer.png');
+     this.load.image('icon_level', 'assets/images/icon_level.png');
+     this.load.image('pot_launcher', 'assets/images/pot_launcher.png'); // M11-4: 載入鍋子圖片
+     this.load.image('chef', 'assets/images/chef.png'); // M11-4: 載入廚師圖片
+     // M11-2: 載入顧客圖片
+     this.load.image('customer_01', 'assets/images/customer_01.png');
+     this.load.image('customer_02', 'assets/images/customer_02.png');
+     this.load.image('customer_03', 'assets/images/customer_03.png');
+     this.load.image('customer_04', 'assets/images/customer_04.png');
+     this.load.image('customer_05', 'assets/images/customer_05.png');
+
+     // 載入料理圖片
+     RECIPES_BASIC.forEach(recipe => {
+       this.load.image(recipe.id, `assets/images/${recipe.image}`);
+     });
+     RECIPES_ADVANCED.forEach(recipe => {
+       this.load.image(recipe.id, `assets/images/${recipe.image}`);
+     });
+
+     // M11-3: 載入所有料理圖片
+     // 雙食材料理
+     this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png');
+     this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png');
+     this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png');
+     this.load.image('dish_rice_meat', 'assets/images/dish_rice_meat.png');
+     this.load.image('dish_egg_vegetable', 'assets/images/dish_egg_vegetable.png');
+     this.load.image('dish_egg_fish', 'assets/images/dish_egg_fish.png');
+     this.load.image('dish_egg_meat', 'assets/images/dish_egg_meat.png');
+     this.load.image('dish_vegetable_fish', 'assets/images/dish_vegetable_fish.png');
+     this.load.image('dish_vegetable_meat', 'assets/images/dish_vegetable_meat.png');
+     this.load.image('dish_fish_meat', 'assets/images/dish_fish_meat.png');
+
+     // 三食材料理
+     this.load.image('dish_rice_egg_vegetable', 'assets/images/dish_rice_egg_vegetable.png');
+     this.load.image('dish_rice_egg_fish', 'assets/images/dish_rice_egg_fish.png');
+     this.load.image('dish_rice_egg_meat', 'assets/images/dish_rice_egg_meat.png');
+     this.load.image('dish_rice_vegetable_fish', 'assets/images/dish_rice_vegetable_fish.png');
+     this.load.image('dish_rice_vegetable_meat', 'assets/images/dish_rice_vegetable_meat.png');
+     this.load.image('dish_rice_fish_meat', 'assets/images/dish_rice_fish_meat.png');
+     this.load.image('dish_egg_vegetable_fish', 'assets/images/dish_egg_vegetable_fish.png');
+     this.load.image('dish_egg_vegetable_meat', 'assets/images/dish_egg_vegetable_meat.png');
+     this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png');
+     this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png');
+     // M11-3B: 載入點餐任務標題圖片
+     this.load.image('ui_order_title', 'assets/images/ui_order_title.png');
+     // M11-4: 載入點餐任務卡背景圖片
+     this.load.image('ui_order_card', 'assets/images/ui_order_card.png');
+
+     // ===== 載入音效 =====
+     this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav');
+     this.load.audio('shoot', 'assets/audio/shoot.wav');
+     this.load.audio('bubble_hit', 'assets/audio/bubble_hit.wav');
+     this.load.audio('match', 'assets/audio/match.wav');
+     this.load.audio('drop', 'assets/audio/drop.wav');
+     this.load.audio('dish_complete', 'assets/audio/dish_complete.wav');
+     this.load.audio('customer_success', 'assets/audio/customer_success.wav');
+     this.load.audio('game_over', 'assets/audio/game_over.wav');
    }
-
-  preload() {
-    // 載入泡泡圖片
-    this.load.image('bubble_rice', 'assets/images/bubble_rice.png');
-    this.load.image('bubble_meat', 'assets/images/bubble_meat.png');
-    this.load.image('bubble_fish', 'assets/images/bubble_fish.png');
-    this.load.image('bubble_vegetable', 'assets/images/bubble_vegetable.png');
-    this.load.image('bubble_egg', 'assets/images/bubble_egg.png');
-
-    // 載入顧客情緒圖片
-    this.load.image('emotion_happy', 'assets/images/emotion_happy.png');
-    this.load.image('emotion_angry', 'assets/images/emotion_angry.png');
-    this.load.image('emotion_sad', 'assets/images/emotion_sad.png');
-    this.load.image('bg_main', 'assets/images/bg_main.png'); // M11-1A: 載入正式背景圖片
-    // 載入狀態列圖示
-    this.load.image('icon_score', 'assets/images/icon_score.png');
-    this.load.image('icon_timer', 'assets/images/icon_timer.png');
-    this.load.image('icon_customer', 'assets/images/icon_customer.png');
-    this.load.image('icon_level', 'assets/images/icon_level.png');
-    this.load.image('pot_launcher', 'assets/images/pot_launcher.png'); // M11-4: 載入鍋子圖片
-    this.load.image('chef', 'assets/images/chef.png'); // M11-4: 載入廚師圖片
-    // M11-2: 載入顧客圖片
-    this.load.image('customer_01', 'assets/images/customer_01.png');
-    this.load.image('customer_02', 'assets/images/customer_02.png');
-    this.load.image('customer_03', 'assets/images/customer_03.png');
-    this.load.image('customer_04', 'assets/images/customer_04.png');
-    this.load.image('customer_05', 'assets/images/customer_05.png');
-
-    // 載入料理圖片
-    RECIPES_BASIC.forEach(recipe => {
-      this.load.image(recipe.id, `assets/images/${recipe.image}`);
-    });
-    RECIPES_ADVANCED.forEach(recipe => {
-      this.load.image(recipe.id, `assets/images/${recipe.image}`);
-    });
-
-    // M11-3: 載入所有料理圖片
-    // 雙食材料理
-    this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png');
-    this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png');
-    this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png');
-    this.load.image('dish_rice_meat', 'assets/images/dish_rice_meat.png');
-    this.load.image('dish_egg_vegetable', 'assets/images/dish_egg_vegetable.png');
-    this.load.image('dish_egg_fish', 'assets/images/dish_egg_fish.png');
-    this.load.image('dish_egg_meat', 'assets/images/dish_egg_meat.png');
-    this.load.image('dish_vegetable_fish', 'assets/images/dish_vegetable_fish.png');
-    this.load.image('dish_vegetable_meat', 'assets/images/dish_vegetable_meat.png');
-    this.load.image('dish_fish_meat', 'assets/images/dish_fish_meat.png');
-
-    // 三食材料理
-    this.load.image('dish_rice_egg_vegetable', 'assets/images/dish_rice_egg_vegetable.png');
-    this.load.image('dish_rice_egg_fish', 'assets/images/dish_rice_egg_fish.png');
-    this.load.image('dish_rice_egg_meat', 'assets/images/dish_rice_egg_meat.png');
-    this.load.image('dish_rice_vegetable_fish', 'assets/images/dish_rice_vegetable_fish.png');
-    this.load.image('dish_rice_vegetable_meat', 'assets/images/dish_rice_vegetable_meat.png');
-    this.load.image('dish_rice_fish_meat', 'assets/images/dish_rice_fish_meat.png');
-    this.load.image('dish_egg_vegetable_fish', 'assets/images/dish_egg_vegetable_fish.png');
-    this.load.image('dish_egg_vegetable_meat', 'assets/images/dish_egg_vegetable_meat.png');
-    this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png');
-    this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png');
-    // M11-3B: 載入點餐任務標題圖片
-    this.load.image('ui_order_title', 'assets/images/ui_order_title.png');
-    // M11-4: 載入點餐任務卡背景圖片
-    this.load.image('ui_order_card', 'assets/images/ui_order_card.png');
-  }
 
    // ===== 重設所有遊戲狀態 =====
    resetGameState() {
@@ -556,11 +574,15 @@ class GameScene extends Phaser.Scene {
        this.playTimerEvent = null
      }
 
-     // 本局遊玩時間相關
-     this.sessionSeconds = 0 // 本局累計秒數
-     this.hudTimeText = null // HUD 時間文字引用
-     this.playTimerEvent = null // 遊玩時間計時器引用
-   }
+      // 本局遊玩時間相關
+      this.sessionSeconds = 0 // 本局累計秒數
+      this.hudTimeText = null // HUD 時間文字引用
+      this.playTimerEvent = null // 遊玩時間計時器引用
+
+      // 重設音效相關狀態
+      this.hasPlayedGameOverSound = false
+      this.lastSettlementResult = null
+    }
 
     // ===== 顯示客户通知訊息 =====
     showCustomerNotification(messageType) {
@@ -1191,6 +1213,13 @@ class GameScene extends Phaser.Scene {
      // 初始化本局時間計時器
      this.initPlayTimer()
 
+     // ===== 啟動背景音樂 =====
+     this.bgmSound = this.sound.add('bgm_game_normal', {
+       volume: 0.4, // 背景音樂音量為 40%（音效的 40%）
+       loop: true
+     })
+     this.bgmSound.play()
+
      // 顯示第一位顧客到達的通知
      this.time.delayedCall(500, () => {
        this.showCustomerNotification('arrival')
@@ -1442,36 +1471,41 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-   // ===== 顧客成功處理 =====
-   customerPass() {
-     console.log('進入 customerPass 函式')
-     if (this.isCustomerTransitioning) return
-     this.isCustomerTransitioning = true
-     
-     this.customerCount++
-     this.customerCountText.setText(this.customerCount)
-     this.setEmotion('happy')
-     this.updateCustomerImage(this.currentCustomer.id)
+    // ===== 顧客成功處理 =====
+    customerPass() {
+      console.log('進入 customerPass 函式')
+      if (this.isCustomerTransitioning) return
+      this.isCustomerTransitioning = true
+      
+      this.customerCount++
+      this.customerCountText.setText(this.customerCount)
+      this.setEmotion('happy')
+      this.updateCustomerImage(this.currentCustomer.id)
 
-     // 觸發顧客成功獎勵
-     if (this.currentCustomer) {
-       this.triggerReward(this.currentCustomer.rewardType)
-     }
+      // 觸發顧客成功獎勵
+      if (this.currentCustomer) {
+        this.triggerReward(this.currentCustomer.rewardType)
+      }
 
-     // 顯示成功通知訊息
-     this.showCustomerNotification('success')
+      // 顯示成功通知訊息
+      this.showCustomerNotification('success')
 
-     // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
-     this.time.delayedCall(2100, () => {
-       this.resetCustomerAndOrders()
-       this.isCustomerTransitioning = false
-       
-       // 顯示下一位顧客到達的通知
-       this.time.delayedCall(300, () => {
-         this.showCustomerNotification('arrival')
-       })
-     }, [], this)
-   }
+      // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
+      this.time.delayedCall(2100, () => {
+        // 延遲約 0.3 秒播放顧客成功音效
+        this.time.delayedCall(300, () => {
+          this.sound.play('customer_success', { volume: 1 })
+        })
+        
+        this.resetCustomerAndOrders()
+        this.isCustomerTransitioning = false
+        
+        // 顯示下一位顧客到達的通知
+        this.time.delayedCall(300, () => {
+          this.showCustomerNotification('arrival')
+        })
+      }, [], this)
+    }
 
    // ===== 顧客失敗處理 =====
    customerFail() {
@@ -1895,41 +1929,44 @@ class GameScene extends Phaser.Scene {
     return false
   }
 
-  // ===== 發射泡泡 =====
-  shootBubble() {
-    if (!this.canShoot || this.flyingBubble || this.isGameOver) return
+   // ===== 發射泡泡 =====
+   shootBubble() {
+     if (!this.canShoot || this.flyingBubble || this.isGameOver) return
 
-    const angle = this.getAimAngle()
-    const vx = Math.cos(angle) * BUBBLE_SPEED
-    const vy = Math.sin(angle) * BUBBLE_SPEED
+     const angle = this.getAimAngle()
+     const vx = Math.cos(angle) * BUBBLE_SPEED
+     const vy = Math.sin(angle) * BUBBLE_SPEED
 
-    const type = this.currentBubbleType
+     const type = this.currentBubbleType
 
-    // 建立飛行泡泡 Sprite
-    const sprite = this.add.sprite(LAUNCHER_X, this.currentBubbleY, `bubble_${type}`).setOrigin(0.5).setDepth(8)
-    sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
+     // 建立飛行泡泡 Sprite
+     const sprite = this.add.sprite(LAUNCHER_X, this.currentBubbleY, `bubble_${type}`).setOrigin(0.5).setDepth(8)
+     sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
 
-    this.flyingBubble = {
-      sprite: sprite,
-      x: LAUNCHER_X,
-      y: this.currentBubbleY,
-      vx, vy,
-      type
-    }
+     this.flyingBubble = {
+       sprite: sprite,
+       x: LAUNCHER_X,
+       y: this.currentBubbleY,
+       vx, vy,
+       type
+     }
 
-    // 隱藏目前泡泡
-    this.currentBubbleSprite.setVisible(false)
+     // 隱藏目前泡泡
+     this.currentBubbleSprite.setVisible(false)
 
-    // 鎖定發射與交換
-    this.canShoot = false
-    this.canSwap = false
+     // 播放發射音效
+     this.sound.play('shoot', { volume: 1 })
 
-    // 進入下一顆泡泡
-    this.currentBubbleType = this.nextBubbleType
-    this.nextBubbleType = randomType()
-    // （目前泡泡顯示暫時隱藏，飛行完後再更新）
-    this.updateNextBubble()
-  }
+     // 鎖定發射與交換
+     this.canShoot = false
+     this.canSwap = false
+
+     // 進入下一顆泡泡
+     this.currentBubbleType = this.nextBubbleType
+     this.nextBubbleType = randomType()
+     // （目前泡泡顯示暫時隱藏，飛行完後再更新）
+     this.updateNextBubble()
+   }
 
   // ===== 更新飛行泡泡 =====
   updateFlyingBubble(delta) {
@@ -2065,10 +2102,17 @@ class GameScene extends Phaser.Scene {
        // 如果有料理完成，則不需要進行一般三消，直接進入浮空消除
        // 並且在浮空消除後會恢復發射，所以這裡直接返回
        // 浮空消除會再次檢查 Game Over
+       
+       // 播放料理完成音效
+       this.sound.play('dish_complete', { volume: 1 })
+       
        // 2. 浮空消除
        const floatingRemoved = this.removeFloatingBubbles()
+       
+       // 如果有浮空泡泡掉落，播放掉落音效
        if (floatingRemoved > 0) {
          this.addScore(floatingRemoved * 20)
+         this.sound.play('drop', { volume: 1 })
        }
 
        // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
@@ -2092,8 +2136,10 @@ class GameScene extends Phaser.Scene {
      }
 
      // 1. 三消
+     let matchFound = false
      const matched = this.findMatches(col, row)
      if (matched.length >= 3) {
+       matchFound = true
        let normalBubblesRemoved = 0
        for (const m of matched) {
          const bubble = this.getBubbleAt(m.col, m.row)
@@ -2111,10 +2157,23 @@ class GameScene extends Phaser.Scene {
          }
        }
        this.addScore(normalBubblesRemoved * 10)
+       
+       // 播放三消音效
+       this.sound.play('match', { volume: 1 })
      }
 
      // 2. 浮空消除
-     this.removeFloatingBubbles()
+     const floatingRemoved = this.removeFloatingBubbles()
+     
+     // 如果有浮空泡泡，播放掉落音效
+     if (floatingRemoved > 0) {
+       this.sound.play('drop', { volume: 1 })
+     }
+     
+     // 如果沒有三消也沒有浮空，播放泡泡吸附音效
+     if (!matchFound && floatingRemoved === 0) {
+       this.sound.play('bubble_hit', { volume: 1 })
+     }
 
      // 3. Game Over 檢查（吸附後）
      if (this.checkGameOver()) return
@@ -2422,100 +2481,118 @@ class GameScene extends Phaser.Scene {
     return false
   }
 
-  // ===== 觸發 Game Over =====
-  triggerGameOver() {
-    this.isGameOver = true
-    this.canShoot = false
-    this.canSwap = false
-    if (this.customerTimerEvent) {
-      this.customerTimerEvent.remove(false)
-    }
+   // ===== 觸發 Game Over =====
+   triggerGameOver() {
+     // 確保遊戲結束音效只播放一次
+     if (this.hasPlayedGameOverSound) return
+     this.hasPlayedGameOverSound = true
+     
+     this.isGameOver = true
+     this.canShoot = false
+     this.canSwap = false
+     if (this.customerTimerEvent) {
+       this.customerTimerEvent.remove(false)
+     }
 
-    if (this.playTimerEvent) {
-      this.playTimerEvent.remove(false)
-      this.playTimerEvent = null
-    }
+     if (this.playTimerEvent) {
+       this.playTimerEvent.remove(false)
+       this.playTimerEvent = null
+     }
 
-    // 黑色半透明遮罩
-    const overlay = this.add.graphics().setDepth(20)
-    overlay.fillStyle(0x000000, 0.7)
-    overlay.fillRect(0, 0, 800, 600)
+     // 停止背景音樂並播放遊戲結束音效
+     if (this.bgmSound && this.bgmSound.isPlaying) {
+       this.bgmSound.stop()
+     }
+     this.sound.play('game_over', { volume: 1 })
 
-    // 「今日打烊」標題
-    this.add.text(400, 100, '今日打烊', {
-      fontSize: '48px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(21)
+     // 黑色半透明遮罩
+     const overlay = this.add.graphics().setDepth(20)
+     overlay.fillStyle(0x000000, 0.7)
+     overlay.fillRect(0, 0, 800, 600)
 
-    // 「本日業績」副標題
-    this.add.text(400, 160, '本日業績', {
-      fontSize: '28px', color: '#f39c12', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(21)
+     // 「今日打烊」標題
+     this.add.text(400, 100, '今日打烊', {
+       fontSize: '48px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
 
-    // 總分
-    this.add.text(400, 220, `總分：${this.score}`, {
-      fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
-    }).setOrigin(0.5).setDepth(21)
+     // 「本日業績」副標題
+     this.add.text(400, 160, '本日業績', {
+       fontSize: '28px', color: '#f39c12', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
 
-    // 完成顧客
-    this.add.text(400, 270, `完成顧客：${this.customerCount}`, {
-      fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
-    }).setOrigin(0.5).setDepth(21)
+     // 總分
+     this.add.text(400, 220, `總分：${this.score}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
 
-    // 完成料理
-    this.add.text(400, 320, `完成料理：${this.totalCompletedDishCount}`, {
-      fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
-    }).setOrigin(0.5).setDepth(21)
+     // 完成顧客
+     this.add.text(400, 270, `完成顧客：${this.customerCount}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
 
-    // 「重新挑戰」按鈕
-    const buttonWidth = 140
-    const buttonHeight = 45
-    const buttonSpacing = 70
-    const buttonStartY = 400
+     // 完成料理
+     this.add.text(400, 320, `完成料理：${this.totalCompletedDishCount}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
 
-    const retryButtonBg = this.add.graphics().setDepth(21)
-    retryButtonBg.fillStyle(0x2ecc71, 1)
-    retryButtonBg.fillRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
-    retryButtonBg.lineStyle(2, 0xffffff, 1)
-    retryButtonBg.strokeRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
+     // 「重新挑戰」按鈕
+     const buttonWidth = 140
+     const buttonHeight = 45
+     const buttonSpacing = 70
+     const buttonStartY = 400
 
-    const retryButtonText = this.add.text(250, buttonStartY + buttonHeight / 2, '重新挑戰', {
-      fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(21)
+     const retryButtonBg = this.add.graphics().setDepth(21)
+     retryButtonBg.fillStyle(0x2ecc71, 1)
+     retryButtonBg.fillRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
+     retryButtonBg.lineStyle(2, 0xffffff, 1)
+     retryButtonBg.strokeRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
 
-    // 「返回首頁」按鈕
-    const homeButtonBg = this.add.graphics().setDepth(21)
-    homeButtonBg.fillStyle(0x3498db, 1)
-    homeButtonBg.fillRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
-    homeButtonBg.lineStyle(2, 0xffffff, 1)
-    homeButtonBg.strokeRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
+     const retryButtonText = this.add.text(250, buttonStartY + buttonHeight / 2, '重新挑戰', {
+       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
 
-    const homeButtonText = this.add.text(550, buttonStartY + buttonHeight / 2, '返回首頁', {
-      fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5).setDepth(21)
+     // 「返回首頁」按鈕
+     const homeButtonBg = this.add.graphics().setDepth(21)
+     homeButtonBg.fillStyle(0x3498db, 1)
+     homeButtonBg.fillRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
+     homeButtonBg.lineStyle(2, 0xffffff, 1)
+     homeButtonBg.strokeRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
 
-    // 設定按鈕互動
-    const retryHitZone = new Phaser.Geom.Rectangle(180, buttonStartY, buttonWidth, buttonHeight)
-    const homeHitZone = new Phaser.Geom.Rectangle(480, buttonStartY, buttonWidth, buttonHeight)
+     const homeButtonText = this.add.text(550, buttonStartY + buttonHeight / 2, '返回首頁', {
+       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
 
-    retryButtonBg.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
-    retryButtonText.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
-    homeButtonBg.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
-    homeButtonText.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+     // 設定按鈕互動
+     const retryHitZone = new Phaser.Geom.Rectangle(180, buttonStartY, buttonWidth, buttonHeight)
+     const homeHitZone = new Phaser.Geom.Rectangle(480, buttonStartY, buttonWidth, buttonHeight)
 
-    // 綁定按鈕事件
-    const onRetryClick = () => {
-      this.scene.restart()
-    }
+     retryButtonBg.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
+     retryButtonText.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
+     homeButtonBg.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+     homeButtonText.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
 
-    const onHomeClick = () => {
-      this.scene.start('StartScene')
-    }
+     // 綁定按鈕事件
+     const onRetryClick = () => {
+       // 停止背景音樂
+       if (this.bgmSound && this.bgmSound.isPlaying) {
+         this.bgmSound.stop()
+       }
+       this.scene.restart()
+     }
 
-    retryButtonBg.on('pointerdown', onRetryClick)
-    retryButtonText.on('pointerdown', onRetryClick)
-    homeButtonBg.on('pointerdown', onHomeClick)
-    homeButtonText.on('pointerdown', onHomeClick)
-  }
+     const onHomeClick = () => {
+       // 停止背景音樂
+       if (this.bgmSound && this.bgmSound.isPlaying) {
+         this.bgmSound.stop()
+       }
+       this.scene.start('StartScene')
+     }
+
+     retryButtonBg.on('pointerdown', onRetryClick)
+     retryButtonText.on('pointerdown', onRetryClick)
+     homeButtonBg.on('pointerdown', onHomeClick)
+     homeButtonText.on('pointerdown', onHomeClick)
+   }
 
   // ===== 遊戲更新迴圈 =====
   update(time, delta) {
@@ -2582,13 +2659,17 @@ class GameScene extends Phaser.Scene {
     // 這部分由 customerPass 函式處理延遲呼叫 resetCustomerAndOrders() 來確保。
   }
 
-  // 離開 GameScene 時清除遊玩時間計時器
-  shutdown() {
-    if (this.playTimerEvent) {
-      this.playTimerEvent.remove(false);
-      this.playTimerEvent = null;
-    }
-  }
+   // 離開 GameScene 時清除遊玩時間計時器和背景音樂
+   shutdown() {
+     if (this.playTimerEvent) {
+       this.playTimerEvent.remove(false);
+       this.playTimerEvent = null;
+     }
+     // 停止背景音樂
+     if (this.bgmSound && this.bgmSound.isPlaying) {
+       this.bgmSound.stop()
+     }
+   }
 }
 
 // Phaser 遊戲設定
