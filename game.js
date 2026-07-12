@@ -738,7 +738,6 @@ class GameScene extends Phaser.Scene {
        this.lastSettlementResult = null
        this.hasPlayedCountdownWarning = false
        this.hasPlayedCurrentCustomerFailSound = false
-       this.bubbleOverlays = new Map(); // 泡泡覆蓋物管理 Map: key=bubble.id, value=overlaySprite
      }
 
     // ===== 顯示客户通知訊息 =====
@@ -2090,19 +2089,7 @@ class GameScene extends Phaser.Scene {
     sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2) // 調整圖片大小
 
     // 新增 originalX 和 originalY 屬性
-    const bubble = {
-      id: Phaser.Utils.String.UUID(), // 給予每個泡泡一個唯一的 ID
-      type: 'normal',
-      sprite: sprite,
-      col: col,
-      row: row,
-      frozen: false,
-      burned: false,
-      frozenOverlay: null,
-      burnedOverlay: null,
-      originalX: pos.x,
-      originalY: pos.y
-    }
+    const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false, frozenOverlay: null, burnedOverlay: null, originalX: pos.x, originalY: pos.y }
     this.updateBubbleAppearance(bubble) // 更新外觀，包含冷凍燒焦狀態
     return bubble
   }
