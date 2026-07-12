@@ -562,70 +562,68 @@ class GameScene extends Phaser.Scene {
      this.playTimerEvent = null // 遊玩時間計時器引用
    }
 
-   // ===== 顯示客户通知訊息 =====
-   showCustomerNotification(messageType) {
-     // 防止重複通知
-     if (this.isNotificationActive) {
-       this.clearNotification()
-     }
+    // ===== 顯示客户通知訊息 =====
+    showCustomerNotification(messageType) {
+      // 防止重複通知
+      if (this.isNotificationActive) {
+        this.clearNotification()
+      }
 
-     // 獲取隨機訊息
-     const messageList = CUSTOMER_NOTIFICATIONS[messageType]
-     if (!messageList || messageList.length === 0) return
+      // 獲取隨機訊息
+      const messageList = CUSTOMER_NOTIFICATIONS[messageType]
+      if (!messageList || messageList.length === 0) return
 
-     const message = Phaser.Utils.Array.GetRandom(messageList)
+      const message = Phaser.Utils.Array.GetRandom(messageList)
 
-     // 設定通知為活動狀態
-     this.isNotificationActive = true
-     this.notificationTweens = []
+      // 設定通知為活動狀態
+      this.isNotificationActive = true
+      this.notificationTweens = []
 
-     // 建立黑色背景 (初始完全透明)
-     this.notificationBg = this.add.graphics().setDepth(15)
-     this.notificationBg.fillStyle(0x000000, 0) // 初始透明度為 0
-     this.notificationBg.fillRect(0, 250, 800, 100)
+      // 建立黑色背景矩形 (初始完全透明)
+      this.notificationBg = this.add.rectangle(400, 300, 800, 100, 0x000000, 0).setDepth(19)
 
-     // 建立文字 (初始完全透明)
-     this.notificationText = this.add.text(400, 300, message, {
-       fontSize: '26px',
-       fontFamily: '"Noto Sans TC", Arial, sans-serif',
-       fontStyle: 'bold',
-       color: '#f5b53f',
-       stroke: '#221507',
-       strokeThickness: 1,
-       align: 'center',
-       wordWrap: { width: 700 }
-     }).setOrigin(0.5).setAlpha(0).setDepth(16)
+      // 建立文字 (初始完全透明)
+      this.notificationText = this.add.text(400, 300, message, {
+        fontSize: '26px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        fontStyle: 'bold',
+        color: '#f5b53f',
+        stroke: '#221507',
+        strokeThickness: 1,
+        align: 'center',
+        wordWrap: { width: 700 }
+      }).setOrigin(0.5).setAlpha(0).setDepth(20)
 
-     // 暫停遊戲控制
-     this.canShoot = false
-     this.canSwap = false
-     if (this.customerTimerEvent) {
-       this.customerTimerEvent.paused = true
-     }
+      // 暫停遊戲控制
+      this.canShoot = false
+      this.canSwap = false
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = true
+      }
 
-     // 背景淡入 (250ms，不透明度從 0 到 0.7)
-     const bgFadeInTween = this.tweens.add({
-       targets: this.notificationBg,
-       alpha: 0.7,
-       duration: 250,
-       ease: 'Linear'
-     })
-     this.notificationTweens.push(bgFadeInTween)
+      // 背景淡入 (250ms，不透明度從 0 到 0.7)
+      const bgFadeInTween = this.tweens.add({
+        targets: this.notificationBg,
+        alpha: 0.7,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(bgFadeInTween)
 
-     // 文字淡入 (250ms，不透明度從 0 到 1)
-     const textFadeInTween = this.tweens.add({
-       targets: this.notificationText,
-       alpha: 1,
-       duration: 250,
-       ease: 'Linear'
-     })
-     this.notificationTweens.push(textFadeInTween)
+      // 文字淡入 (250ms，不透明度從 0 到 1)
+      const textFadeInTween = this.tweens.add({
+        targets: this.notificationText,
+        alpha: 1,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(textFadeInTween)
 
-     // 停留 1.35 秒
-     const delayTimer = this.time.delayedCall(250 + 1350, () => {
-       this.startNotificationFadeOut()
-     })
-   }
+      // 停留 1.35 秒
+      const delayTimer = this.time.delayedCall(250 + 1350, () => {
+        this.startNotificationFadeOut()
+      })
+    }
 
    // ===== 開始通知淡出 =====
    startNotificationFadeOut() {
