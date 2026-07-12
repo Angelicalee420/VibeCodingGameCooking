@@ -2049,6 +2049,15 @@ class GameScene extends Phaser.Scene {
   playBubbleShakeAnimation(bubble, strength, duration) {
     if (!bubble || !bubble.sprite) return;
 
+    // 收集所有需要抖動的顯示物件
+    const targets = [bubble.sprite];
+    if (bubble.frozenOverlaySprite && bubble.frozenOverlaySprite.visible) {
+      targets.push(bubble.frozenOverlaySprite);
+    }
+    if (bubble.burnedOverlaySprite && bubble.burnedOverlaySprite.visible) {
+      targets.push(bubble.burnedOverlaySprite);
+    }
+
     // 停止所有正在進行的針對此泡泡 sprite 的動畫
     if (bubble.sprite.activeTween) {
       bubble.sprite.activeTween.stop();
@@ -2072,11 +2081,18 @@ class GameScene extends Phaser.Scene {
       yoyo: true,
       repeat: 0, // 不重複，只執行一次完整的來回抖動
       onComplete: () => {
-        bubble.sprite.x = bubble.originalX; // 確保動畫結束後回到正確位置
+        targets.forEach(target => {
+          target.x = bubble.originalX; // 確保動畫結束後回到正確位置
+          target.y = bubble.originalY;
+        });
         bubble.sprite.activeTween = null;
       },
       onStop: () => {
-        bubble.sprite.x = bubble.originalX; // 如果動畫被停止，也要確保回到正確位置
+        // 在動畫停止時，也確保回到正確位置
+        targets.forEach(target => {
+          target.x = bubble.originalX;
+          target.y = bubble.originalY;
+        });
       }
     });
   }
@@ -2758,7 +2774,7 @@ class GameScene extends Phaser.Scene {
 
        // 播放掉落動畫 (向下掉落、輕微旋轉、逐漸淡出)
        this.tweens.add({
-         targets: bubble.sprite,
+      targets: targets,
          y: bubble.sprite.y + 100, // 向下掉落 100 像素
          rotation: 0.5, // 輕微旋轉 (弧度)
          alpha: 0, // 逐漸淡出
