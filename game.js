@@ -52,6 +52,38 @@ const BUBBLE_LABELS = {
   rice: '飯', meat: '肉', fish: '魚', vegetable: '菜', egg: '蛋'
 }
 
+// 客户狀態通知訊息
+const CUSTOMER_NOTIFICATIONS = {
+  arrival: [
+    '今天的業績自己走進來了！',
+    '新的挑戰送上門！',
+    '廚房準備開戰！',
+    '希望鍋子今天給點力！',
+    '又有人來考驗廚藝了！'
+  ],
+  success: [
+    '這次可以開分店了！',
+    '招牌菜再次守住面子！',
+    '老闆今天有兩把刷子！',
+    '今天的鍋子很爭氣！',
+    '廚神模式發動！'
+  ],
+  angry: [
+    '今天 Google 評論危險了…',
+    '鍋子表示：不是我的錯！',
+    '這次真的翻車了…',
+    '速度輸給了肚子…',
+    '訂單先跑一步了！'
+  ],
+  sad: [
+    '今天的鍋子有點難過…',
+    '差一口就是幸福…',
+    '這次留下了一點點遺憾…',
+    '廚房安靜了三秒鐘…',
+    '下次一定能扳回一城！'
+  ]
+}
+
 // 料理食材 Emoji
 const INGREDIENT_EMOJIS = {
   rice: '🍚',
@@ -415,11 +447,17 @@ class GameScene extends Phaser.Scene {
     // 顧客轉換狀態
     this.isCustomerTransitioning = false
 
-    // 盤面頂列交錯方向 (0 或 1)，用於計算六角格座標
-    // 0: 偶數列寬 (15 顆), 奇數列窄 (14 顆)
-    // 1: 偶數列窄 (14 顆), 奇數列寬 (15 顆)
-    this.currentTopRowOffsetDirection = 0
-  }
+     // 盤面頂列交錯方向 (0 或 1)，用於計算六角格座標
+     // 0: 偶數列寬 (15 顆), 奇數列窄 (14 顆)
+     // 1: 偶數列窄 (14 顆), 奇數列寬 (15 顆)
+     this.currentTopRowOffsetDirection = 0
+
+     // 客户通知相關屬性
+     this.notificationBg = null // 通知背景圖形
+     this.notificationText = null // 通知文字
+     this.notificationTweens = [] // 追蹤進行中的動畫
+     this.isNotificationActive = false // 是否有通知在顯示
+   }
 
   preload() {
     // 載入泡泡圖片
@@ -486,43 +524,163 @@ class GameScene extends Phaser.Scene {
     this.load.image('ui_order_card', 'assets/images/ui_order_card.png');
   }
 
-  // ===== 重設所有遊戲狀態 =====
-  resetGameState() {
-    this.currentBubbleType = 'rice'
-    this.nextBubbleType = 'meat'
-    this.canShoot = true
-    this.canSwap = true
-    this.grid = []
-    this.flyingBubble = null
-    this.isGameOver = false
-    this.score = 0
-    this.customerCount = 0
-    this.comboCount = 0
-    this.customerSuccessCount = 0
-    this.lastScoredDish = null
-    this.currentOrders = []
-    this.completedDishes = []
-    this.completedDishNames = []
-    this.totalCompletedDishCount = 0 // 重設整局完成料理份數
-    this.currentCustomer = null
-    this.customerTimer = 30
-    this.customerTimerEvent = null
-    this.shootCount = 0
-    this.isCustomerTransitioning = false
-    this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
+   // ===== 重設所有遊戲狀態 =====
+   resetGameState() {
+     this.currentBubbleType = 'rice'
+     this.nextBubbleType = 'meat'
+     this.canShoot = true
+     this.canSwap = true
+     this.grid = []
+     this.flyingBubble = null
+     this.isGameOver = false
+     this.score = 0
+     this.customerCount = 0
+     this.comboCount = 0
+     this.customerSuccessCount = 0
+     this.lastScoredDish = null
+     this.currentOrders = []
+     this.completedDishes = []
+     this.completedDishNames = []
+     this.totalCompletedDishCount = 0 // 重設整局完成料理份數
+     this.currentCustomer = null
+     this.customerTimer = 30
+     this.customerTimerEvent = null
+     this.shootCount = 0
+     this.isCustomerTransitioning = false
+     this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
 
-    // 本局遊玩時間相關
-    this.sessionSeconds = 0 // 重設為 0
-    if (this.playTimerEvent) {
-      this.playTimerEvent.remove(false)
-      this.playTimerEvent = null
-    }
+     // 本局遊玩時間相關
+     this.sessionSeconds = 0 // 重設為 0
+     if (this.playTimerEvent) {
+       this.playTimerEvent.remove(false)
+       this.playTimerEvent = null
+     }
 
-    // 本局遊玩時間相關
-    this.sessionSeconds = 0 // 本局累計秒數
-    this.hudTimeText = null // HUD 時間文字引用
-    this.playTimerEvent = null // 遊玩時間計時器引用
-  }
+     // 本局遊玩時間相關
+     this.sessionSeconds = 0 // 本局累計秒數
+     this.hudTimeText = null // HUD 時間文字引用
+     this.playTimerEvent = null // 遊玩時間計時器引用
+   }
+
+   // ===== 顯示客户通知訊息 =====
+   showCustomerNotification(messageType) {
+     // 防止重複通知
+     if (this.isNotificationActive) {
+       this.clearNotification()
+     }
+
+     // 獲取隨機訊息
+     const messageList = CUSTOMER_NOTIFICATIONS[messageType]
+     if (!messageList || messageList.length === 0) return
+
+     const message = Phaser.Utils.Array.GetRandom(messageList)
+
+     // 設定通知為活動狀態
+     this.isNotificationActive = true
+     this.notificationTweens = []
+
+     // 建立黑色背景 (初始完全透明)
+     this.notificationBg = this.add.graphics().setDepth(15)
+     this.notificationBg.fillStyle(0x000000, 0) // 初始透明度為 0
+     this.notificationBg.fillRect(0, 250, 800, 100)
+
+     // 建立文字 (初始完全透明)
+     this.notificationText = this.add.text(400, 300, message, {
+       fontSize: '26px',
+       fontFamily: '"Noto Sans TC", Arial, sans-serif',
+       fontStyle: 'bold',
+       color: '#f5b53f',
+       stroke: '#221507',
+       strokeThickness: 1,
+       align: 'center',
+       wordWrap: { width: 700 }
+     }).setOrigin(0.5).setAlpha(0).setDepth(16)
+
+     // 暫停遊戲控制
+     this.canShoot = false
+     this.canSwap = false
+     if (this.customerTimerEvent) {
+       this.customerTimerEvent.paused = true
+     }
+
+     // 背景淡入 (250ms，不透明度從 0 到 0.7)
+     const bgFadeInTween = this.tweens.add({
+       targets: this.notificationBg,
+       alpha: 0.7,
+       duration: 250,
+       ease: 'Linear'
+     })
+     this.notificationTweens.push(bgFadeInTween)
+
+     // 文字淡入 (250ms，不透明度從 0 到 1)
+     const textFadeInTween = this.tweens.add({
+       targets: this.notificationText,
+       alpha: 1,
+       duration: 250,
+       ease: 'Linear'
+     })
+     this.notificationTweens.push(textFadeInTween)
+
+     // 停留 1.35 秒
+     const delayTimer = this.time.delayedCall(250 + 1350, () => {
+       this.startNotificationFadeOut()
+     })
+   }
+
+   // ===== 開始通知淡出 =====
+   startNotificationFadeOut() {
+     if (!this.notificationBg || !this.notificationText) return
+
+     // 背景淡出 (250ms，不透明度從 0.7 到 0)
+     const bgFadeOutTween = this.tweens.add({
+       targets: this.notificationBg,
+       alpha: 0,
+       duration: 250,
+       ease: 'Linear'
+     })
+     this.notificationTweens.push(bgFadeOutTween)
+
+     // 文字淡出 (250ms，不透明度從 1 到 0)
+     const textFadeOutTween = this.tweens.add({
+       targets: this.notificationText,
+       alpha: 0,
+       duration: 250,
+       ease: 'Linear',
+       onComplete: () => {
+         this.clearNotification()
+       }
+     })
+     this.notificationTweens.push(textFadeOutTween)
+   }
+
+   // ===== 清除通知 =====
+   clearNotification() {
+     if (this.notificationBg) {
+       this.notificationBg.destroy()
+       this.notificationBg = null
+     }
+
+     if (this.notificationText) {
+       this.notificationText.destroy()
+       this.notificationText = null
+     }
+
+     // 停止所有進行中的動畫
+     this.notificationTweens.forEach(tween => {
+       if (tween && tween.isPlaying()) {
+         tween.stop()
+       }
+     })
+     this.notificationTweens = []
+
+     // 恢復遊戲控制
+     this.isNotificationActive = false
+     this.canShoot = true
+     this.canSwap = true
+     if (this.customerTimerEvent) {
+       this.customerTimerEvent.paused = false
+     }
+   }
 
 
   // ===== 觸發顧客成功獎勵 =====
@@ -1017,12 +1175,17 @@ class GameScene extends Phaser.Scene {
     // ========== 初始化顧客 ==========
     this.initCustomer()
 
-    // ========== 初始化泡泡盤面 ==========
-    this.initGrid()
+     // ========== 初始化泡泡盤面 ==========
+     this.initGrid()
 
-    // 初始化本局時間計時器
-    this.initPlayTimer()
-  }
+     // 初始化本局時間計時器
+     this.initPlayTimer()
+
+     // 顯示第一位顧客到達的通知
+     this.time.delayedCall(500, () => {
+       this.showCustomerNotification('arrival')
+     })
+   }
 
   // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
   initGrid() {
@@ -1269,92 +1432,111 @@ class GameScene extends Phaser.Scene {
     }
   }
 
-  // ===== 顧客成功處理 =====
-  customerPass() {
-    console.log('進入 customerPass 函式')
-    if (this.isCustomerTransitioning) return
-    this.isCustomerTransitioning = true
-    
-    this.customerCount++
-    this.customerCountText.setText(this.customerCount)
-    this.setEmotion('happy')
-    this.updateCustomerImage(this.currentCustomer.id)
+   // ===== 顧客成功處理 =====
+   customerPass() {
+     console.log('進入 customerPass 函式')
+     if (this.isCustomerTransitioning) return
+     this.isCustomerTransitioning = true
+     
+     this.customerCount++
+     this.customerCountText.setText(this.customerCount)
+     this.setEmotion('happy')
+     this.updateCustomerImage(this.currentCustomer.id)
 
-    // 觸發顧客成功獎勵
-    if (this.currentCustomer) {
-      this.triggerReward(this.currentCustomer.rewardType)
-    }
+     // 觸發顧客成功獎勵
+     if (this.currentCustomer) {
+       this.triggerReward(this.currentCustomer.rewardType)
+     }
 
-    this.time.delayedCall(2000, () => {
-      this.resetCustomerAndOrders()
-      this.isCustomerTransitioning = false
-    }, [], this)
-  }
+     // 顯示成功通知訊息
+     this.showCustomerNotification('success')
 
-  // ===== 顧客失敗處理 =====
-  customerFail() {
-    if (this.isCustomerTransitioning) return
-    this.isCustomerTransitioning = true
+     // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
+     this.time.delayedCall(2100, () => {
+       this.resetCustomerAndOrders()
+       this.isCustomerTransitioning = false
+       
+       // 顯示下一位顧客到達的通知
+       this.time.delayedCall(300, () => {
+         this.showCustomerNotification('arrival')
+       })
+     }, [], this)
+   }
 
-    this.customerCount++
-    this.customerCountText.setText(this.customerCount)
+   // ===== 顧客失敗處理 =====
+   customerFail() {
+     if (this.isCustomerTransitioning) return
+     this.isCustomerTransitioning = true
 
-    // 隨機顯示生氣或傷心情緒
-    const emotion = Phaser.Utils.Array.GetRandom(['angry', 'sad'])
-    this.setEmotion(emotion)
+     this.customerCount++
+     this.customerCountText.setText(this.customerCount)
 
-    this.time.delayedCall(2000, () => {
-      // 50% 機率冷凍事件，50% 機率燒焦事件
-      if (Math.random() < 0.5) {
-        // 冷凍事件
-        const normalBubbles = []
-        for (let r = 0; r < this.grid.length; r++) {
-          if (!this.grid[r]) continue
-          for (let c = 0; c < this.grid[r].length; c++) {
-            const bubble = this.grid[r][c]
-            if (bubble && !bubble.frozen && !bubble.burned) { // 確保只選擇普通、未冷凍、未燒焦的泡泡
-              normalBubbles.push(bubble)
-            }
-          }
-        }
+     // 隨機顯示生氣或傷心情緒
+     const emotion = Phaser.Utils.Array.GetRandom(['angry', 'sad'])
+     this.setEmotion(emotion)
 
-        // 隨機打亂並選取最多 5 顆
-        Phaser.Utils.Array.Shuffle(normalBubbles)
-        const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+     // 顯示對應的失敗通知訊息
+     const notificationType = (emotion === 'angry') ? 'angry' : 'sad'
+     this.showCustomerNotification(notificationType)
 
-        for (const bubble of bubblesToFreeze) {
-          bubble.frozen = true
-          bubble.burned = false // 確保不與燒焦同時存在
-          this.updateBubbleAppearance(bubble) // 使用統一的更新函式
-        }
-      } else {
-        // 燒焦事件
-        const normalBubbles = []
-        for (let r = 0; r < this.grid.length; r++) {
-          if (!this.grid[r]) continue
-          for (let c = 0; c < this.grid[r].length; c++) {
-            const bubble = this.grid[r][c]
-            if (bubble && !bubble.frozen && !bubble.burned) { // 確保只選擇普通、未冷凍、未燒焦的泡泡
-              normalBubbles.push(bubble)
-            }
-          }
-        }
+     // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
+     this.time.delayedCall(2100, () => {
+       // 50% 機率冷凍事件，50% 機率燒焦事件
+       if (Math.random() < 0.5) {
+         // 冷凍事件
+         const normalBubbles = []
+         for (let r = 0; r < this.grid.length; r++) {
+           if (!this.grid[r]) continue
+           for (let c = 0; c < this.grid[r].length; c++) {
+             const bubble = this.grid[r][c]
+             if (bubble && !bubble.frozen && !bubble.burned) { // 確保只選擇普通、未冷凍、未燒焦的泡泡
+               normalBubbles.push(bubble)
+             }
+           }
+         }
 
-        // 隨機打亂並選取最多 5 顆
-        Phaser.Utils.Array.Shuffle(normalBubbles)
-        const bubblesToBurn = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+         // 隨機打亂並選取最多 5 顆
+         Phaser.Utils.Array.Shuffle(normalBubbles)
+         const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
 
-        for (const bubble of bubblesToBurn) {
-          bubble.burned = true
-          bubble.frozen = false // 確保不與冷凍同時存在
-          this.updateBubbleAppearance(bubble) // 使用統一的更新函式
-        }
-      }
+         for (const bubble of bubblesToFreeze) {
+           bubble.frozen = true
+           bubble.burned = false // 確保不與燒焦同時存在
+           this.updateBubbleAppearance(bubble) // 使用統一的更新函式
+         }
+       } else {
+         // 燒焦事件
+         const normalBubbles = []
+         for (let r = 0; r < this.grid.length; r++) {
+           if (!this.grid[r]) continue
+           for (let c = 0; c < this.grid[r].length; c++) {
+             const bubble = this.grid[r][c]
+             if (bubble && !bubble.frozen && !bubble.burned) { // 確保只選擇普通、未冷凍、未燒焦的泡泡
+               normalBubbles.push(bubble)
+             }
+           }
+         }
 
-      this.resetCustomerAndOrders()
-      this.isCustomerTransitioning = false
-    }, [], this)
-  }
+         // 隨機打亂並選取最多 5 顆
+         Phaser.Utils.Array.Shuffle(normalBubbles)
+         const bubblesToBurn = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+         for (const bubble of bubblesToBurn) {
+           bubble.burned = true
+           bubble.frozen = false // 確保不與冷凍同時存在
+           this.updateBubbleAppearance(bubble) // 使用統一的更新函式
+         }
+       }
+
+       this.resetCustomerAndOrders()
+       this.isCustomerTransitioning = false
+
+       // 顯示下一位顧客到達的通知
+       this.time.delayedCall(300, () => {
+         this.showCustomerNotification('arrival')
+       })
+     }, [], this)
+   }
 
   // ===== 更新泡泡外觀（統一處理冷凍和燒焦）=====
   updateBubbleAppearance(bubble) {
