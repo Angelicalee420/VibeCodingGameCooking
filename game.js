@@ -182,12 +182,10 @@ class BootScene extends Phaser.Scene {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 添加介紹圖片，並立即顯示，佔滿整個畫面
-    const intro = this.add.image(400, 300, 'intro');
-    intro.setDisplaySize(800, 600);
-    intro.setDepth(0); // 確保在最底層
+    // 設定背景色 (雖然會被 LoadingScene 的 intro 覆蓋，但保持一致性)
+    this.cameras.main.setBackgroundColor('#1a1a2e');
 
-    // 立即轉換到 LoadingScene
+    // BootScene 載入完成，直接切換到 LoadingScene
     this.scene.start('LoadingScene');
   }
 }
@@ -208,9 +206,7 @@ class LoadingScene extends Phaser.Scene {
     this.introDisplayStartTime = Date.now()
     this.isAssetsLoadingComplete = false
 
-    // 加載一個用於載入動畫的圖片 (例如，一個包含多幀動畫的精靈圖)
-    // 假設我們有一個名為 'loading_anim' 的精靈圖，幀寬度 32，幀高度 32
-    this.load.spritesheet('loading_anim', 'assets/images/loading_anim.png', { frameWidth: 32, frameHeight: 32 });
+
 
     // ===== 加載背景圖片和 Logo =====
     this.load.image('bg_start', 'assets/images/bg_start.png')
@@ -299,21 +295,13 @@ class LoadingScene extends Phaser.Scene {
 
   create() {
     // 設定背景色
-    // 注意：intro.png 在 BootScene 中已載入並顯示，這裡不再重複
-    // 這裡的背景色會被 intro.png 覆蓋
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 創建載入動畫
-    this.anims.create({
-      key: 'loading',
-      frames: this.anims.generateFrameNumbers('loading_anim', { start: 0, end: 7 }), // 假設有 8 幀動畫
-      frameRate: 10,
-      repeat: -1 // 循環播放
-    });
-
-    // 顯示載入動畫
-    this.loadingAnimation = this.add.sprite(400, 520, 'loading_anim').play('loading');
-    this.loadingAnimation.setDepth(2);
+    // 顯示 intro 圖片，確保它從 BootScene 傳遞過來並保持顯示
+    // 因為 intro 圖片在 BootScene 已經載入，可以直接使用
+    const intro = this.add.image(400, 300, 'intro');
+    intro.setDisplaySize(800, 600);
+    intro.setDepth(0); // 確保在最底層
 
     // 顯示「載入中…」文字
     this.loadingText = this.add.text(400, 490, '載入中…', {
@@ -345,9 +333,6 @@ class LoadingScene extends Phaser.Scene {
 
   transitionToStartScene() {
     // 移除 Loading 畫面元素
-    if (this.loadingAnimation) {
-      this.loadingAnimation.destroy()
-    }
     if (this.loadingText) {
       this.loadingText.destroy()
     }
