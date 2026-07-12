@@ -398,36 +398,6 @@ class GameScene extends Phaser.Scene {
     this.customerCount = 0
     this.customerCountText = null
 
-    // 新增顧客狀態提示訊息陣列
-    this.customerEnterMessages = [
-      '今天的業績自己走進來了！',
-      '新的挑戰送上門！',
-      '廚房準備開戰！',
-      '希望鍋子今天給點力！',
-      '又有人來考驗廚藝了！'
-    ]
-    this.customerHappyMessages = [
-      '這次可以開分店了！',
-      '招牌菜再次守住面子！',
-      '老闆今天有兩把刷子！',
-      '今天的鍋子很爭氣！',
-      '廚神模式發動！'
-    ]
-    this.customerAngryMessages = [
-      '今天 Google 評論危險了…',
-      '鍋子表示：不是我的錯！',
-      '這次真的翻車了…',
-      '速度輸給了肚子…',
-      '訂單先跑一步了！'
-    ]
-    this.customerSadMessages = [
-      '今天的鍋子有點難過…',
-      '差一口就是幸福…',
-      '這次留下了一點點遺憾…',
-      '廚房安靜了三秒鐘…',
-      '下次一定能扳回一城！'
-    ]
-
     // 顧客倒數計時
     this.customerTimer = 30 // 初始 30 秒
     this.customerTimerText = null
@@ -444,10 +414,6 @@ class GameScene extends Phaser.Scene {
 
     // 顧客轉換狀態
     this.isCustomerTransitioning = false
-
-    // 顧客狀態訊息提示相關
-    this.messagePanel = null
-    this.messageText = null
 
     // 盤面頂列交錯方向 (0 或 1)，用於計算六角格座標
     // 0: 偶數列寬 (15 顆), 奇數列窄 (14 顆)
@@ -545,16 +511,6 @@ class GameScene extends Phaser.Scene {
     this.isCustomerTransitioning = false
     this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
 
-    // 清除可能殘留的提示面板
-    if (this.messagePanel) {
-      this.messagePanel.destroy()
-      this.messagePanel = null
-    }
-    if (this.messageText) {
-      this.messageText.destroy()
-      this.messageText = null
-    }
-
     // 本局遊玩時間相關
     this.sessionSeconds = 0 // 重設為 0
     if (this.playTimerEvent) {
@@ -568,76 +524,11 @@ class GameScene extends Phaser.Scene {
     this.playTimerEvent = null // 遊玩時間計時器引用
   }
 
-  // ===== 顯示顧客狀態提示訊息 =====
-  showMessagePanel(message, onCompleteCallback) {
-    if (this.messagePanel) {
-      // 如果上一個提示仍存在，先清除它
-      this.messagePanel.destroy()
-      this.messageText.destroy()
-    }
-
-    // 建立提示區塊背景
-    this.messagePanel = this.add.graphics()
-    this.messagePanel.fillStyle(0x000000, 0.7) // 黑色，70% 透明度
-    this.messagePanel.fillRect(0, 250, 800, 100) // 800x100，y = 250 (中心點 y=300)
-    this.messagePanel.setDepth(100) // 高於泡泡、任務卡、顧客圖片、發射器、背景
-    this.messagePanel.setAlpha(0) // 初始透明
-
-    // 建立提示文字
-    this.messageText = this.add.text(400, 300, message, {
-      fontSize: '26px',
-      color: '#f5b53f',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold',
-      stroke: '#221507',
-      strokeThickness: 1,
-      align: 'center'
-    }).setOrigin(0.5)
-    this.messageText.setDepth(101) // 高於提示區塊
-    this.messageText.setAlpha(0) // 初始透明
-
-    // 進場動畫
-    this.tweens.timeline({
-      targets: [this.messagePanel, this.messageText],
-      ease: 'Power1',
-      tweens: [
-        { // 淡入並向上移動
-          alpha: 1,
-          y: '-=10', // 輕微向上移動
-          duration: 250,
-          offset: 0
-        },
-        { // 停留
-          alpha: 1,
-          y: '+=0',
-          duration: 1200,
-          offset: 250 // 在淡入動畫結束後開始
-        },
-        { // 淡出並縮小
-          alpha: 0,
-          y: '+=10', // 輕微向下移動（回到原位或繼續向下）
-          duration: 250,
-          offset: 1450, // 在停留動畫結束後開始
-          onComplete: () => {
-            // 動畫結束後銷毀物件
-            this.messagePanel.destroy()
-            this.messageText.destroy()
-            this.messagePanel = null
-            this.messageText = null
-            if (onCompleteCallback) {
-              onCompleteCallback()
-            }
-          }
-        }
-      ]
-    })
-  }
 
   // ===== 觸發顧客成功獎勵 =====
   triggerReward(rewardType) {
     // 根據獎勵類型觸發相應效果
     console.log(`觸發獎勵：${CUSTOMER_REWARD_TYPES[rewardType]} (${rewardType})`)
-    
     
     if (rewardType === 'unfreezeBubbles') {
       this.unfreezeBubblesReward()
