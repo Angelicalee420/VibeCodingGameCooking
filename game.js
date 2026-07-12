@@ -5,6 +5,13 @@
  */
 
 // ===== 常數定義 =====
+// ===== 泡泡外光暈設定 =====
+const BUBBLE_GLOW_COLOR = 0xfff0c0 // 白色略帶暖光
+const BUBBLE_GLOW_ALPHA = 0.25 // 透明度約 20%～30%
+const BUBBLE_GLOW_DISTANCE = 4 // 光暈寬度約 3～5px，實際效果會略大
+const BUBBLE_GLOW_STRENGTH = 0.5 // 控制光暈的強度，影響漸層自然度
+
+// ===== 常數定義 =====
 const BUBBLE_RADIUS = 18.88
 const GAME_AREA_LEFT = 0
 const GAME_AREA_RIGHT = 580
@@ -2087,6 +2094,16 @@ class GameScene extends Phaser.Scene {
     // 使用圖片而非圖形繪製
     const sprite = this.add.sprite(pos.x, pos.y, `bubble_${type}`).setOrigin(0.5).setDepth(5)
     sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2) // 調整圖片大小
+    // 為泡泡添加外光暈效果
+    sprite.setPipeline('Phaser.Pipelines.PostFX.Glow');
+    const postFxPlugin = this.plugins.get('Phaser.Pipelines.PostFX');
+    const glowFx = postFxPlugin.add(sprite, { 
+        glowColor: BUBBLE_GLOW_COLOR, 
+        alpha: BUBBLE_GLOW_ALPHA, 
+        distance: BUBBLE_GLOW_DISTANCE,
+        outerStrength: BUBBLE_GLOW_STRENGTH
+    });
+    bubble.glowFx = glowFx;
 
     // 新增 originalX 和 originalY 屬性
     const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false, frozenOverlay: null, burnedOverlay: null, originalX: pos.x, originalY: pos.y }
@@ -2117,14 +2134,22 @@ class GameScene extends Phaser.Scene {
 
    // ===== 更新目前泡泡顯示 =====
    updateCurrentBubble() {
-     this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
-     this.currentBubbleSprite.setVisible(true)
+    this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
+    this.currentBubbleSprite.setVisible(true)
+    // 添加外光暈效果
+    if (!this.currentBubbleSprite.postFX.hasPipeline(Phaser.Plugins.PostFX.PostFXPipeline)) {
+      this.currentBubbleSprite.postFX.addGlow(BUBBLE_GLOW_COLOR, BUBBLE_GLOW_ALPHA, BUBBLE_GLOW_DISTANCE, BUBBLE_GLOW_STRENGTH);
+    }
    }
 
    // ===== 更新下一顆泡泡顯示 =====
    updateNextBubble() {
-     this.nextBubbleSprite.setTexture(`bubble_${this.nextBubbleType}`)
-     this.nextBubbleSprite.setVisible(true)
+    this.nextBubbleSprite.setTexture(`bubble_${this.nextBubbleType}`)
+    this.nextBubbleSprite.setVisible(true)
+    // 添加外光暈效果
+    if (!this.nextBubbleSprite.postFX.hasPipeline(Phaser.Plugins.PostFX.PostFXPipeline)) {
+      this.nextBubbleSprite.postFX.addGlow(BUBBLE_GLOW_COLOR, BUBBLE_GLOW_ALPHA, BUBBLE_GLOW_DISTANCE, BUBBLE_GLOW_STRENGTH);
+    }
    }
 
   // ===== 切換顧客情緒圖示 =====
@@ -2277,6 +2302,8 @@ class GameScene extends Phaser.Scene {
      // 建立飛行泡泡 Sprite
      const sprite = this.add.sprite(LAUNCHER_X, this.currentBubbleY, `bubble_${type}`).setOrigin(0.5).setDepth(8)
      sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
+     // 添加外光暈效果
+     sprite.postFX.addGlow(BUBBLE_GLOW_COLOR, BUBBLE_GLOW_ALPHA, BUBBLE_GLOW_DISTANCE, BUBBLE_GLOW_STRENGTH);
 
      this.flyingBubble = {
        sprite: sprite,
@@ -3061,6 +3088,15 @@ const config = {
       gravity: { y: 0 },
       debug: false
     }
+  },
+  plugins: {
+    global: [
+      {
+        key: 'PhaserPostFX',
+        plugin: Phaser.Plugins.PostFX.PostFXPipeline,
+        start: true
+      }
+    ]
   },
   scene: [BootScene, LoadingScene, StartScene, GameScene]
 }
