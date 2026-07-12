@@ -2659,6 +2659,7 @@ class GameScene extends Phaser.Scene {
    // ===== 找浮空泡泡（未連接最頂行）並移除 =====
    removeFloatingBubbles() {
      let removedCount = 0
+     const floatingBubbles = [] // 初始化浮空泡泡清單
      // BFS 從第 0 行所有泡泡出發，標記所有連通格
      const connected = new Set()
      const queue = []
