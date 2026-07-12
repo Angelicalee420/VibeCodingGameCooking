@@ -181,9 +181,14 @@ class BootScene extends Phaser.Scene {
   create() {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
-    
+
+    // 添加介紹圖片，並立即顯示，佔滿整個畫面
+    const intro = this.add.image(400, 300, 'intro');
+    intro.setDisplaySize(800, 600);
+    intro.setDepth(0); // 確保在最底層
+
     // 立即轉換到 LoadingScene
-    this.scene.start('LoadingScene')
+    this.scene.start('LoadingScene');
   }
 }
 
@@ -194,11 +199,18 @@ class LoadingScene extends Phaser.Scene {
     this.introDisplayStartTime = 0
     this.minIntroDisplayDuration = 3000 // 介紹圖片最少顯示 3 秒
     this.isAssetsLoadingComplete = false
+    this.isMinDisplayTimeMet = false // 新增：是否達到最小顯示時間
   }
 
   preload() {
+    // LoadingScene 專注於載入遊戲資源
     // 記錄介紹圖片開始顯示時間
     this.introDisplayStartTime = Date.now()
+    this.isAssetsLoadingComplete = false
+
+    // 加載一個用於載入動畫的圖片 (例如，一個包含多幀動畫的精靈圖)
+    // 假設我們有一個名為 'loading_anim' 的精靈圖，幀寬度 32，幀高度 32
+    this.load.spritesheet('loading_anim', 'assets/images/loading_anim.png', { frameWidth: 32, frameHeight: 32 });
 
     // ===== 加載背景圖片和 Logo =====
     this.load.image('bg_start', 'assets/images/bg_start.png')
@@ -278,11 +290,6 @@ class LoadingScene extends Phaser.Scene {
     this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
     this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
 
-    // 綁定進度事件，實時更新進度條
-    this.load.on('progress', (progress) => {
-      this.updateLoadingBar(progress)
-    })
-
     // 綁定加載完成事件
     this.load.on('complete', () => {
       this.isAssetsLoadingComplete = true
@@ -292,107 +299,57 @@ class LoadingScene extends Phaser.Scene {
 
   create() {
     // 設定背景色
+    // 注意：intro.png 在 BootScene 中已載入並顯示，這裡不再重複
+    // 這裡的背景色會被 intro.png 覆蓋
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 添加介紹圖片（背景）
-    const intro = this.add.sprite(400, 300, 'intro')
-    intro.setDisplaySize(800, 600)
-    intro.setDepth(0)
+    // 創建載入動畫
+    this.anims.create({
+      key: 'loading',
+      frames: this.anims.generateFrameNumbers('loading_anim', { start: 0, end: 7 }), // 假設有 8 幀動畫
+      frameRate: 10,
+      repeat: -1 // 循環播放
+    });
 
-    // 創建進度條背景
-    const progressBgX = 400
-    const progressBgY = 520
-    const progressBgWidth = 400
-    const progressBgHeight = 30
+    // 顯示載入動畫
+    this.loadingAnimation = this.add.sprite(400, 520, 'loading_anim').play('loading');
+    this.loadingAnimation.setDepth(2);
 
-    const progressBg = this.add.graphics()
-    progressBg.fillStyle(0x333333, 1)
-    progressBg.fillRect(progressBgX - progressBgWidth / 2, progressBgY - progressBgHeight / 2, progressBgWidth, progressBgHeight)
-    progressBg.lineStyle(2, 0xffffff, 1)
-    progressBg.strokeRect(progressBgX - progressBgWidth / 2, progressBgY - progressBgHeight / 2, progressBgWidth, progressBgHeight)
-    progressBg.setDepth(2)
-
-    // 創建進度條（內部填充）
-    this.progressBar = this.add.graphics()
-    this.progressBar.setDepth(3)
-
-    // 儲存進度條相關參數
-    this.progressX = progressBgX - progressBgWidth / 2
-    this.progressY = progressBgY - progressBgHeight / 2
-    this.progressWidth = progressBgWidth
-    this.progressHeight = progressBgHeight
-
-    // 百分比文字（「載入中 XX%」格式）
-    this.percentText = this.add.text(400, 490, '載入中 0%', {
+    // 顯示「載入中…」文字
+    this.loadingText = this.add.text(400, 490, '載入中…', {
       fontSize: '18px',
       color: '#ffffff',
       fontFamily: '"Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold'
-    })
-    this.percentText.setOrigin(0.5)
-    this.percentText.setDepth(2)
-
-    // 初始化進度條為 0%
-    this.updateLoadingBar(0)
+    }).setOrigin(0.5);
+    this.loadingText.setDepth(2);
 
     // 檢查是否可以轉換（如果資源已加載完成）
-    this.checkTransitionToStartScene()
-  }
+    this.checkTransitionToStartScene();
 
-  updateLoadingBar(progress) {
-    // 計算實際進度（0 到 1）
-    const displayProgress = Math.min(1, progress)
-
-    // 清除舊的進度條
-    if (this.progressBar) {
-      this.progressBar.clear()
-
-      // 繪製新的進度條
-      this.progressBar.fillStyle(0x2ecc71, 1)
-      const barWidth = this.progressWidth * displayProgress
-      this.progressBar.fillRect(this.progressX, this.progressY, barWidth, this.progressHeight)
-    }
-
-    // 更新百分比文字
-    if (this.percentText) {
-      const percentage = Math.round(displayProgress * 100)
-      this.percentText.setText(`載入中 ${percentage}%`)
-    }
+    // 設置一個定時器，確保 intro 畫面至少顯示 3 秒
+    this.time.delayedCall(this.minIntroDisplayDuration, () => {
+      this.isMinDisplayTimeMet = true;
+      this.checkTransitionToStartScene();
+    });
   }
 
   checkTransitionToStartScene() {
     // 檢查兩個條件：
     // 1. 所有遊戲資源是否已載入完成
     // 2. 介紹圖片是否已顯示滿 3 秒
-
-    // 如果資源還未加載完成，不轉換
-    if (!this.isAssetsLoadingComplete) {
-      return
+    if (this.isAssetsLoadingComplete && this.isMinDisplayTimeMet) {
+      this.transitionToStartScene();
     }
-
-    // 計算介紹圖片顯示時間
-    const elapsedTime = Date.now() - this.introDisplayStartTime
-
-    // 如果顯示時間不足 3 秒，延遲轉換
-    if (elapsedTime < this.minIntroDisplayDuration) {
-      const remainingTime = this.minIntroDisplayDuration - elapsedTime
-      this.time.delayedCall(remainingTime, () => {
-        this.transitionToStartScene()
-      })
-      return
-    }
-
-    // 兩個條件都滿足，立即轉換
-    this.transitionToStartScene()
   }
 
   transitionToStartScene() {
     // 移除 Loading 畫面元素
-    if (this.progressBar) {
-      this.progressBar.destroy()
+    if (this.loadingAnimation) {
+      this.loadingAnimation.destroy()
     }
-    if (this.percentText) {
-      this.percentText.destroy()
+    if (this.loadingText) {
+      this.loadingText.destroy()
     }
     
     // 轉換到 StartScene
