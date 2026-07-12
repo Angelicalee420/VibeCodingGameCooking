@@ -781,36 +781,36 @@ class GameScene extends Phaser.Scene {
     // this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' }) // M11-4: 隱藏發射區文字
 
     // 小廚師圖片 (M11-4)
-    const chefX = 220
-    const chefY = 555
+    const chefX = 210
+    const chefY = 525
     this.add.image(chefX, chefY, 'chef').setDisplaySize(90, 123).setOrigin(0.5).setDepth(1); // 廚師圖片放置於底部
 
     // 鍋子（發射器）圖片 (M11-4)
-    this.add.image(LAUNCHER_X, LAUNCHER_Y, 'pot_launcher').setDisplaySize(142, 90).setOrigin(0.5).setDepth(1);
+    this.add.image(LAUNCHER_X, LAUNCHER_Y - 10, 'pot_launcher').setDisplaySize(112, 70).setOrigin(0.5).setDepth(1);
 
     // 目前泡泡（鍋子正上方）
     this.currentBubbleX = LAUNCHER_X
-    this.currentBubbleY = 525
+    this.currentBubbleY = 520
     this.currentBubbleSprite = this.add.sprite(this.currentBubbleX, this.currentBubbleY, `bubble_${this.currentBubbleType}`).setOrigin(0.5).setDepth(10)
     this.currentBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
     this.currentBubbleLabel = this.add.text(this.currentBubbleX, this.currentBubbleY, '', {
-      fontSize: '13px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+      fontSize: '13px', color: '#ffffff', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateCurrentBubble()
 
     // 下一顆泡泡（鍋子右側）
     this.nextBubbleX = 420
-    this.nextBubbleY = 555
+    this.nextBubbleY = 545
     this.nextBubbleSprite = this.add.sprite(this.nextBubbleX, this.nextBubbleY, `bubble_${this.nextBubbleType}`).setOrigin(0.5).setDepth(10)
-    this.nextBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2 * 0.75, BUBBLE_RADIUS * 2 * 0.75) // 縮小 0.75
+    this.nextBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2 * 0.9, BUBBLE_RADIUS * 2 * 0.9)
     this.nextBubbleLabel = this.add.text(this.nextBubbleX, this.nextBubbleY, '', {
-      fontSize: '11px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+      fontSize: '11px', color: '#ffffff', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateNextBubble()
 
     // 下一顆泡泡提示文字
-    this.swapHintText = this.add.text(this.nextBubbleX, this.nextBubbleY + 20, '按 X 交換', {
-      fontSize: '11px', color: '#f5b53f', fontFamily: 'Arial'
+    this.swapHintText = this.add.text(this.nextBubbleX, this.nextBubbleY + 30, '按 X 交換', {
+      fontSize: '12px', color: '#f5b53f', fontFamily: 'Noto Sans TC, Arial, sans-serif'
     }).setOrigin(0.5)
 
     // 瞄準線圖形（深度低於泡泡）
@@ -850,8 +850,8 @@ class GameScene extends Phaser.Scene {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5).setVisible(false)
 
-    this.customerTimerText = this.add.text(640, 97, '30 秒', {
-      fontSize: '22px', color: '#FF5138', fontFamily: 'Arial', fontStyle: 'bold', stroke: '#1F1902', strokeThickness: 1
+    this.customerTimerText = this.add.text(630, 97, '30 秒', {
+      fontSize: '20px', color: '#FF5138', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold', stroke: '#1F1902', strokeThickness: 1
     }).setOrigin(0.5)
 
     // 初始化顧客倒數計時器
