@@ -919,6 +919,7 @@ class GameScene extends Phaser.Scene {
      for (const bubble of bubblesToUnfreeze) {
        bubble.frozen = false // 解除一層冷凍狀態
        this.updateBubbleAppearance(bubble) // 更新泡泡外觀
+       this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
      }
 
      // 播放一般獎勵音效
@@ -1051,6 +1052,7 @@ class GameScene extends Phaser.Scene {
       if (processedBubbles.length >= 5) break
       bubble.frozen = false // 解凍
       this.updateBubbleAppearance(bubble)
+      this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
       processedBubbles.push(bubble)
     }
 
@@ -1775,6 +1777,7 @@ class GameScene extends Phaser.Scene {
             bubble.frozen = true
             bubble.burned = false
             this.updateBubbleAppearance(bubble)
+            this.playBubbleShakeAnimation(bubble, 3, 350) // 冷凍抖動
           }
 
           // 播放冷凍懲罰音效：先播放 customer_fail_sad，約 0.3 秒後播放 freeze
@@ -1805,6 +1808,7 @@ class GameScene extends Phaser.Scene {
             bubble.burned = true
             bubble.frozen = false
             this.updateBubbleAppearance(bubble)
+            this.playBubbleShakeAnimation(bubble, 3, 350) // 燒焦抖動
           }
 
           // 播放燒焦懲罰音效：先播放 customer_fail_angry，約 0.3 秒後播放 burn
@@ -2000,6 +2004,42 @@ class GameScene extends Phaser.Scene {
     }
   }
 
+  // ===== 泡泡抖動動畫 =====
+  playBubbleShakeAnimation(bubble, strength, duration) {
+    if (!bubble || !bubble.sprite) return;
+
+    // 停止所有正在進行的針對此泡泡 sprite 的動畫
+    if (bubble.sprite.activeTween) {
+      bubble.sprite.activeTween.stop();
+      bubble.sprite.activeTween = null;
+      // 確保抖動結束後回到正確位置
+      bubble.sprite.x = bubble.originalX;
+      bubble.sprite.y = bubble.originalY;
+    }
+
+    // 記錄泡泡當下的正確 X、Y 座標
+    // 在 createGridBubble 或每次泡泡位置更新時設定 originalX, originalY
+    bubble.originalX = bubble.sprite.x;
+    bubble.originalY = bubble.sprite.y;
+
+    // 建立新的抖動動畫
+    bubble.sprite.activeTween = this.tweens.add({
+      targets: bubble.sprite,
+      x: { from: bubble.originalX, to: bubble.originalX + strength }, // 左右抖動
+      ease: 'Sine.easeInOut',
+      duration: duration / 4, // 抖動來回一次算 1/4 時間
+      yoyo: true,
+      repeat: 3, // 重複 3 次，總共抖動 4 次 (來回 8 次移動)
+      onComplete: () => {
+        bubble.sprite.x = bubble.originalX; // 確保動畫結束後回到正確位置
+        bubble.sprite.activeTween = null;
+      },
+      onStop: () => {
+        bubble.sprite.x = bubble.originalX; // 如果動畫被停止，也要確保回到正確位置
+      }
+    });
+  }
+
   // 在盤面座標建立一顆泡泡（繪製並儲存）
   createGridBubble(col, row, type, offsetDirection = 0) {
     const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
@@ -2007,7 +2047,8 @@ class GameScene extends Phaser.Scene {
     const sprite = this.add.sprite(pos.x, pos.y, `bubble_${type}`).setOrigin(0.5).setDepth(5)
     sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2) // 調整圖片大小
 
-    const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false }
+    // 新增 originalX 和 originalY 屬性
+    const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false, originalX: pos.x, originalY: pos.y }
     this.updateBubbleAppearance(bubble) // 更新外觀，包含冷凍燒焦狀態
     return bubble
   }
@@ -2388,11 +2429,12 @@ class GameScene extends Phaser.Scene {
        let normalBubblesRemoved = 0
        for (const m of matched) {
          const bubble = this.getBubbleAt(m.col, m.row)
-         if (bubble && bubble.frozen) {
-           // 冷凍泡泡只解除冰層
-           bubble.frozen = false
-           this.updateBubbleAppearance(bubble)
-         } else if (bubble.burned) {
+          if (bubble && bubble.frozen) {
+            // 冷凍泡泡只解除冰層
+            bubble.frozen = false
+            this.updateBubbleAppearance(bubble)
+            this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
+          } else if (bubble.burned) {
            // 燒焦泡泡不消除，不計分，不解除燒焦狀態
            // 保持原狀並留在盤面
          } else if (bubble) {
