@@ -2692,8 +2692,8 @@ class GameScene extends Phaser.Scene {
        for (let col = 0; col < this.grid[row].length; col++) {
          const key = `${col},${row}`
          if (this.grid[row][col] && !connected.has(key)) {
-           this.removeGridBubble(col, row)
-           removedCount++
+           bubblesToRemove.push(this.grid[row][col])
+           // Note: Actual removal from grid and incrementing removedCount will happen after collecting all floating bubbles.
          }
        }
      }
