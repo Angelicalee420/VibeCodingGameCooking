@@ -921,9 +921,13 @@ class GameScene extends Phaser.Scene {
 
       // 逐一解凍這些冷凍泡泡
       for (const bubble of bubblesToUnfreeze) {
-        bubble.frozen = false // 解除一層冷凍狀態
-        this.updateBubbleAppearance(bubble) // 更新泡泡外觀
-        this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
+        // 播放解凍抖動，並在動畫完成後解除冷凍狀態並隱藏 Overlay
+        this.playBubbleShakeAnimation(bubble, 2.5, 300, () => {
+          bubble.frozen = false; // 解除冷凍狀態
+          this.updateBubbleAppearance(bubble); // 更新泡泡外觀 (會將 frozenOverlay 隱藏)
+        });
+        // 立即更新外觀，確保 frozenOverlay 顯示
+        this.updateBubbleAppearance(bubble); 
       }
 
       // 播放一般獎勵音效
@@ -1099,13 +1103,17 @@ class GameScene extends Phaser.Scene {
        // 1. 優先處理冷凍泡泡 (只解凍，不消除)
        Phaser.Utils.Array.Shuffle(frozenBubbles)
 
-       for (const bubble of frozenBubbles) {
-         if (processedBubbles.length >= 5) break
-         bubble.frozen = false // 解凍
-         this.updateBubbleAppearance(bubble)
-         this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
-         processedBubbles.push(bubble)
-       }
+        for (const bubble of frozenBubbles) {
+          if (processedBubbles.length >= 5) break
+          // 播放解凍抖動，並在動畫完成後解除冷凍狀態並隱藏 Overlay
+          this.playBubbleShakeAnimation(bubble, 2.5, 300, () => {
+            bubble.frozen = false; // 解除冷凍狀態
+            this.updateBubbleAppearance(bubble); // 更新泡泡外觀 (會將 frozenOverlay 隱藏)
+          });
+          // 立即更新外觀，確保 frozenOverlay 顯示
+          this.updateBubbleAppearance(bubble); 
+          processedBubbles.push(bubble)
+        }
 
        // 2. 若冷凍泡泡不足 5 顆，再處理燒焦泡泡 (直接清除)
        if (processedBubbles.length < 5) {
@@ -2116,7 +2124,7 @@ class GameScene extends Phaser.Scene {
 
   // ===== 泡泡抖動動畫 =====
   // 只對冷凍或燒焦的狀態圖片執行抖動，原泡泡保持靜止
-  playBubbleShakeAnimation(bubble, strength, duration) {
+  playBubbleShakeAnimation(bubble, strength, duration, onCompleteCallback = null) {
     if (!bubble) return;
 
     // 決定要抖動的是冷凍還是燒焦的狀態圖片
@@ -2156,14 +2164,8 @@ class GameScene extends Phaser.Scene {
       onComplete: () => {
         overlayToShake.x = overlayToShake.baseX; // 確保動畫結束後回到正確位置
         overlayToShake.shakeActiveTween = null;
-        
-        // 【修正】解凍/解焦抖動完成後，才移除 Overlay
-        if (bubble.frozen && bubble.frozenOverlay === overlayToShake) {
-          bubble.frozenOverlay.destroy();
-          bubble.frozenOverlay = null;
-        } else if (bubble.burned && bubble.burnedOverlay === overlayToShake) {
-          bubble.burnedOverlay.destroy();
-          bubble.burnedOverlay = null;
+        if (onCompleteCallback) {
+          onCompleteCallback();
         }
       },
       onStop: () => {
