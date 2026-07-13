@@ -167,32 +167,25 @@ function hexNeighbors(col, row, offsetDirection = 0) {
   ]
 }
 
-// ===== 開機場景（只載入介紹圖片） =====
+// ===== 開機場景（只載入必要資源） =====
 class BootScene extends Phaser.Scene {
   constructor() {
     super({ key: 'BootScene' })
   }
 
   preload() {
-    // BootScene 只負責載入 Loading 畫面需要的必要資源
-    this.load.image('intro', 'assets/images/intro.png');
-    this.load.on('filecomplete-image-intro', () => {
-      console.log('APNG (intro.png) 載入成功');
-    });
-    this.load.on('fileloaderror-image-intro', (file) => {
-      console.error('APNG (intro.png) 載入失敗:', file.src);
-    });
+    // BootScene 只負責載入 Loading 與 Intro 畫面立即需要的必要資源
+    this.load.image('bg_main', 'assets/images/bg_main.png')
+    this.load.image('chef_run', 'assets/images/chef_run.png')
+    this.load.image('intro', 'assets/images/intro.png')
   }
 
   create() {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 設定背景色 (雖然會被 LoadingScene 的 intro 覆蓋，但保持一致性)
-    this.cameras.main.setBackgroundColor('#1a1a2e');
-
     // BootScene 載入完成，直接切換到 LoadingScene
-    this.scene.start('LoadingScene');
+    this.scene.start('LoadingScene')
   }
 }
 
@@ -200,19 +193,14 @@ class BootScene extends Phaser.Scene {
 class LoadingScene extends Phaser.Scene {
   constructor() {
     super({ key: 'LoadingScene' })
-    this.introDisplayStartTime = 0
-    this.minIntroDisplayDuration = 3000 // 介紹圖片最少顯示 3 秒
-    this.isAssetsLoadingComplete = false
-    this.isMinDisplayTimeMet = false // 新增：是否達到最小顯示時間
+    this.loadingProgress = 0 // 真實載入進度 (0-1)
   }
 
   preload() {
-    // LoadingScene 專注於載入遊戲資源
-    // 記錄介紹圖片開始顯示時間
-    this.introDisplayStartTime = Date.now()
-    this.isAssetsLoadingComplete = false
-
-
+    // 顯示 bg_main 作為背景（已由 BootScene 載入）
+    const bg = this.add.image(400, 300, 'bg_main')
+    bg.setDisplaySize(800, 600)
+    bg.setDepth(0)
 
     // ===== 加載背景圖片和 Logo =====
     this.load.image('bg_start', 'assets/images/bg_start.png')
@@ -231,7 +219,6 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
     this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
     this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
-    this.load.image('bg_main', 'assets/images/bg_main.png')
     
     // ===== 加載狀態列圖示 =====
     this.load.image('icon_score', 'assets/images/icon_score.png')
@@ -294,10 +281,9 @@ class LoadingScene extends Phaser.Scene {
     this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
     this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
 
-    // 綁定加載完成事件
-    this.load.on('complete', () => {
-      this.isAssetsLoadingComplete = true
-      this.checkTransitionToStartScene()
+    // 更新進度
+    this.load.on('progress', (progress) => {
+      this.loadingProgress = progress
     })
   }
 
@@ -305,61 +291,256 @@ class LoadingScene extends Phaser.Scene {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 顯示 intro 圖片，確保它從 BootScene 傳遞過來並保持顯示
-    // 因為 intro 圖片在 BootScene 已經載入，可以直接使用
+    // 顯示 bg_main 背景
+    const bg = this.add.image(400, 300, 'bg_main')
+    bg.setDisplaySize(800, 600)
+    bg.setDepth(0)
 
+    // 進度條參數
+    const progressBarX = 400
+    const progressBarY = 480
+    const progressBarWidth = 440
+    const progressBarHeight = 22
+    const progressBarRadius = 11
 
-    // 使用原生 HTML img 元素顯示 APNG 動畫
-    const introImageElement = document.createElement('img');
-    introImageElement.src = 'assets/images/intro.png';
-    introImageElement.style.width = '800px';
-    introImageElement.style.height = '600px';
-    introImageElement.style.objectFit = 'contain'; // 確保完整覆蓋且不裁切變形
-    introImageElement.style.pointerEvents = 'none'; // 不可接收滑鼠事件
-    introImageElement.style.display = 'block'; // 確保佔滿空間
+    // 進度條背景（外框）- 奶油黃色邊框
+    const progressBarBorder = this.add.graphics()
+    progressBarBorder.fillStyle(0x1a1a2e, 0.8) // 半透明深色底
+    progressBarBorder.fillRoundedRect(
+      progressBarX - progressBarWidth / 2,
+      progressBarY - progressBarHeight / 2,
+      progressBarWidth,
+      progressBarHeight,
+      progressBarRadius
+    )
+    progressBarBorder.lineStyle(3, 0xF5DEB3, 1) // 奶油黃色邊框
+    progressBarBorder.strokeRoundedRect(
+      progressBarX - progressBarWidth / 2,
+      progressBarY - progressBarHeight / 2,
+      progressBarWidth,
+      progressBarHeight,
+      progressBarRadius
+    )
+    progressBarBorder.setDepth(2)
 
-    // 將 HTML img 元素加入 Phaser DOM Element
-    this.introDOM = this.add.dom(400, 300, introImageElement);
-    this.introDOM.setDepth(0); // 確保在最底層
+    // 進度條填滿（暖橘黃色）- 會根據進度動態更新
+    const progressBarFill = this.add.graphics()
+    progressBarFill.setDepth(2)
 
-    // 顯示「載入中…」文字
-    this.loadingText = this.add.text(400, 490, '載入中…', {
+    // 廚師圖片
+    const chefRunner = this.add.sprite(0, progressBarY - 60, 'chef_run')
+    chefRunner.setDisplaySize(60, 80)
+    chefRunner.setDepth(3)
+
+    // 載入百分比文字
+    const percentageText = this.add.text(progressBarX, progressBarY + 50, '0%', {
       fontSize: '18px',
       color: '#ffffff',
       fontFamily: '"Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold'
-    }).setOrigin(0.5);
-    this.loadingText.setDepth(2);
+    })
+    percentageText.setOrigin(0.5)
+    percentageText.setDepth(2)
 
-    // 檢查是否可以轉換（如果資源已加載完成）
-    this.checkTransitionToStartScene();
+    // 載入中文字
+    const loadingText = this.add.text(progressBarX, progressBarY - 80, '料理廚房準備中…', {
+      fontSize: '18px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    })
+    loadingText.setOrigin(0.5)
+    loadingText.setDepth(2)
 
-    // 設置一個定時器，確保 intro 畫面至少顯示 3 秒
-    this.time.delayedCall(this.minIntroDisplayDuration, () => {
-      this.isMinDisplayTimeMet = true;
-      this.checkTransitionToStartScene();
-    });
+    // 在 update() 中更新進度條
+    this.events.on('update', () => {
+      // 更新進度條填滿寬度
+      const filledWidth = (this.loadingProgress) * progressBarWidth
+      const fillX = progressBarX - progressBarWidth / 2
+      const fillY = progressBarY - progressBarHeight / 2
+
+      progressBarFill.clear()
+      progressBarFill.fillStyle(0xFFA500, 1) // 暖橘黃色
+      progressBarFill.fillRoundedRect(
+        fillX,
+        fillY,
+        Math.max(0, filledWidth),
+        progressBarHeight,
+        progressBarRadius
+      )
+
+      // 廚師X位置：從進度條左端到右端
+      const chefMinX = progressBarX - progressBarWidth / 2 + 30
+      const chefMaxX = progressBarX + progressBarWidth / 2 - 30
+      chefRunner.x = Phaser.Math.Interpolation.Linear([chefMinX, chefMaxX], this.loadingProgress)
+
+      // 廚師上下跳動效果（輕微跳動）
+      const jumpAmount = Math.sin(this.time.elapsed * 0.01) * 8
+      chefRunner.y = progressBarY - 60 + jumpAmount
+
+      // 更新百分比
+      const percentage = Math.round(this.loadingProgress * 100)
+      percentageText.setText(percentage + '%')
+
+      // 當載入完成時，停留並轉換場景
+      if (this.loadingProgress >= 1) {
+        // 顯示 100%
+        percentageText.setText('100%')
+
+        // 停留 200ms 後進入 IntroScene
+        this.time.delayedCall(200, () => {
+          // 清除 LoadingScene 的元素
+          progressBarBorder.destroy()
+          progressBarFill.destroy()
+          chefRunner.destroy()
+          percentageText.destroy()
+          loadingText.destroy()
+          bg.destroy()
+
+          // 進入 IntroScene
+          this.scene.start('IntroScene')
+        })
+
+        // 取消 update 事件監聽，防止重複進行
+        this.events.off('update')
+      }
+    })
+  }
+}
+
+// ===== 介紹場景 =====
+class IntroScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'IntroScene' })
+    this.introDOM = null
+    this.skipButton = null
+    this.skipButtonBg = null
+    this.skipButtonText = null
+    this.autoTransitionTimer = null
+    this.isTransitioning = false // 防止重複點擊
   }
 
-  checkTransitionToStartScene() {
-    // 檢查兩個條件：
-    // 1. 所有遊戲資源是否已載入完成
-    // 2. 介紹圖片是否已顯示滿 3 秒
-    if (this.isAssetsLoadingComplete && this.isMinDisplayTimeMet) {
-      this.transitionToStartScene();
+  create() {
+    // 設定背景色
+    this.cameras.main.setBackgroundColor('#1a1a2e')
+
+    // 使用原生 HTML img 元素顯示 APNG 動畫
+    const introImageElement = document.createElement('img')
+    introImageElement.src = 'assets/images/intro.png'
+    introImageElement.style.width = '800px'
+    introImageElement.style.height = '600px'
+    introImageElement.style.objectFit = 'contain'
+    introImageElement.style.pointerEvents = 'none'
+    introImageElement.style.display = 'block'
+
+    // 將 HTML img 元素加入 Phaser DOM Element
+    this.introDOM = this.add.dom(400, 300, introImageElement)
+    this.introDOM.setDepth(0)
+
+    // 建立「跳過動畫」按鈕背景（半透明深色圓角）
+    this.skipButtonBg = this.add.graphics()
+    this.skipButtonBg.fillStyle(0x000000, 0.6)
+    this.skipButtonBg.fillRoundedRect(680, 15, 110, 40, 8)
+    this.skipButtonBg.lineStyle(2, 0xffffff, 1)
+    this.skipButtonBg.strokeRoundedRect(680, 15, 110, 40, 8)
+    this.skipButtonBg.setDepth(2)
+    this.skipButtonBg.setInteractive(
+      new Phaser.Geom.Rectangle(680, 15, 110, 40),
+      Phaser.Geom.Rectangle.Contains
+    )
+
+    // 建立「跳過動畫」按鈕文字
+    this.skipButtonText = this.add.text(735, 35, '跳過動畫', {
+      fontSize: '14px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    })
+    this.skipButtonText.setOrigin(0.5)
+    this.skipButtonText.setDepth(3)
+    this.skipButtonText.setInteractive()
+
+    // 綁定跳過按鈕事件
+    this.skipButtonBg.on('pointerdown', () => this.skipIntro())
+    this.skipButtonText.on('pointerdown', () => this.skipIntro())
+
+    // 設置自動進入 StartScene（3 秒後）
+    this.autoTransitionTimer = this.time.delayedCall(3000, () => {
+      this.transitionToStartScene()
+    })
+  }
+
+  skipIntro() {
+    // 防止重複點擊
+    if (this.isTransitioning) return
+    this.isTransitioning = true
+
+    // 取消自動轉換計時器
+    if (this.autoTransitionTimer) {
+      this.autoTransitionTimer.remove()
+      this.autoTransitionTimer = null
     }
+
+    this.transitionToStartScene()
   }
 
   transitionToStartScene() {
-    // 移除 Loading 畫面元素
-    if (this.loadingText) {
-      this.loadingText.destroy()
+    // 清除計時器
+    if (this.autoTransitionTimer) {
+      this.autoTransitionTimer.remove()
+      this.autoTransitionTimer = null
     }
+
+    // 銷毀 intro DOM Element
     if (this.introDOM) {
-      this.introDOM.destroy(); // 銷毀 DOM 元素
+      this.introDOM.destroy()
+      this.introDOM = null
     }
-    // 轉換到 StartScene
+
+    // 銷毀跳過按鈕
+    if (this.skipButtonBg) {
+      this.skipButtonBg.destroy()
+      this.skipButtonBg = null
+    }
+    if (this.skipButtonText) {
+      this.skipButtonText.destroy()
+      this.skipButtonText = null
+    }
+
+    // 進入 StartScene
     this.scene.start('StartScene')
+  }
+
+  shutdown() {
+    // 場景關閉時清理
+    this.cleanup()
+  }
+
+  destroy() {
+    // 場景銷毀時完全清理
+    this.cleanup()
+  }
+
+  cleanup() {
+    // 清除計時器
+    if (this.autoTransitionTimer) {
+      this.autoTransitionTimer.remove()
+      this.autoTransitionTimer = null
+    }
+
+    // 清除所有元素
+    if (this.introDOM) {
+      this.introDOM.destroy()
+      this.introDOM = null
+    }
+    if (this.skipButtonBg) {
+      this.skipButtonBg.destroy()
+      this.skipButtonBg = null
+    }
+    if (this.skipButtonText) {
+      this.skipButtonText.destroy()
+      this.skipButtonText = null
+    }
   }
 }
 
@@ -4078,7 +4259,7 @@ class GameScene extends Phaser.Scene {
           gravity: { y: 0 }
         }
       },
-      scene: [BootScene, LoadingScene, StartScene, GameScene]
+      scene: [BootScene, LoadingScene, IntroScene, StartScene, GameScene]
     }
 
 // 建立遊戲實例
