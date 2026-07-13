@@ -174,61 +174,26 @@ class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // BootScene 只負責載入 Loading 畫面需要的必要資源 (intro.png 和 chef_run.png)
+    // BootScene 只負責載入 Loading 畫面需要的必要資源
     this.load.image('intro', 'assets/images/intro.png');
-    this.load.image('chef_run', 'assets/images/chef_run.png'); // 載入廚師跑步圖片
-
-    this.load.on('complete', () => {
-      console.log('BootScene 資源載入完成');
-      this.scene.start('LoadingScene');
+    this.load.on('filecomplete-image-intro', () => {
+      console.log('APNG (intro.png) 載入成功');
     });
-
-    this.load.on('loaderror', (file) => {
-      console.error(`BootScene 資源載入失敗: ${file.key}, ${file.src}`);
-      // 即使載入失敗，也切換到 LoadingScene，但可能會導致 LoadingScene 顯示異常
-      this.scene.start('LoadingScene');
+    this.load.on('fileloaderror-image-intro', (file) => {
+      console.error('APNG (intro.png) 載入失敗:', file.src);
     });
-
   }
 
   create() {
-    // 設定深色背景
+    // 設定背景色
+    this.cameras.main.setBackgroundColor('#1a1a2e')
+
+    // 設定背景色 (雖然會被 LoadingScene 的 intro 覆蓋，但保持一致性)
     this.cameras.main.setBackgroundColor('#1a1a2e');
 
-    // 顯示「準備開店中…」文字
-    this.loadingText = this.add.text(400, 200, '準備開店中…', {
-      fontSize: '28px',
-      color: '#ffffff',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold'
-    }).setOrigin(0.5);
-
-    // 載入並顯示 assets/images/chef_run.png
-    this.chefImage = this.add.image(400, 350, 'chef_run');
-    this.chefImage.setScale(0.8); // 稍微縮小廚師圖片
-
-    // 廚師輕微上下跳動與小幅左右擺動動畫
-    this.tweens.add({
-      targets: this.chefImage,
-      y: { from: 350, to: 340 }, // 上下跳動
-      x: { from: 400, to: 405 }, // 小幅左右擺動
-      ease: 'Sine.easeInOut',
-      duration: 300,
-      yoyo: true,
-      repeat: -1
-    });
-
-    this.tweens.add({
-      targets: this.chefImage,
-      x: { from: 405, to: 395 }, // 另一段左右擺動
-      ease: 'Sine.easeInOut',
-      duration: 400,
-      delay: 300, // 在上一個 Tween 結束後開始
-      yoyo: true,
-      repeat: -1
-    });
+    // BootScene 載入完成，直接切換到 LoadingScene
+    this.scene.start('LoadingScene');
   }
-
 }
 
 // ===== 載入場景（進度條顯示） =====
@@ -340,6 +305,23 @@ class LoadingScene extends Phaser.Scene {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
+    // 顯示 intro 圖片，確保它從 BootScene 傳遞過來並保持顯示
+    // 因為 intro 圖片在 BootScene 已經載入，可以直接使用
+
+
+    // 使用原生 HTML img 元素顯示 APNG 動畫
+    const introImageElement = document.createElement('img');
+    introImageElement.src = 'assets/images/intro.png';
+    introImageElement.style.width = '800px';
+    introImageElement.style.height = '600px';
+    introImageElement.style.objectFit = 'contain'; // 確保完整覆蓋且不裁切變形
+    introImageElement.style.pointerEvents = 'none'; // 不可接收滑鼠事件
+    introImageElement.style.display = 'block'; // 確保佔滿空間
+
+    // 將 HTML img 元素加入 Phaser DOM Element
+    this.introDOM = this.add.dom(400, 300, introImageElement);
+    this.introDOM.setDepth(0); // 確保在最底層
+
     // 顯示「載入中…」文字
     this.loadingText = this.add.text(400, 490, '載入中…', {
       fontSize: '18px',
@@ -348,7 +330,6 @@ class LoadingScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setOrigin(0.5);
     this.loadingText.setDepth(2);
-    this.add.image(400, 300, 'intro'); // 這裡直接使用 BootScene 已經載入的 intro 圖片
 
     // 檢查是否可以轉換（如果資源已加載完成）
     this.checkTransitionToStartScene();
@@ -373,6 +354,9 @@ class LoadingScene extends Phaser.Scene {
     // 移除 Loading 畫面元素
     if (this.loadingText) {
       this.loadingText.destroy()
+    }
+    if (this.introDOM) {
+      this.introDOM.destroy(); // 銷毀 DOM 元素
     }
     // 轉換到 StartScene
     this.scene.start('StartScene')
