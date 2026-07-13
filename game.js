@@ -193,20 +193,86 @@ class BootScene extends Phaser.Scene {
 class LoadingScene extends Phaser.Scene {
   constructor() {
     super({ key: 'LoadingScene' })
-    this.loadingProgress = 0 // 真實載入進度 (0-1)
+    this.hasTransitioned = false // 防止重複切換場景
+    // 儲存 UI 元素的引用
+    this.bg = null
+    this.progressBarBorder = null
+    this.progressBarFill = null
+    this.chefRunner = null
+    this.percentageText = null
+    this.loadingText = null
   }
 
   preload() {
-    // 顯示 bg_main 作為背景（已由 BootScene 載入）
-    const bg = this.add.image(400, 300, 'bg_main')
-    bg.setDisplaySize(800, 600)
-    bg.setDepth(0)
+    // 設定背景色 (立即顯示)
+    this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // ===== 加載背景圖片和 Logo =====
+    // 顯示 bg_main 作為背景（已由 BootScene 載入）
+    this.bg = this.add.image(400, 300, 'bg_main')
+    this.bg.setDisplaySize(800, 600)
+    this.bg.setDepth(0)
+
+    // 進度條參數
+    const progressBarX = 400
+    const progressBarY = 480
+    const progressBarWidth = 440
+    const progressBarHeight = 22
+    const progressBarRadius = 11
+
+    // 進度條背景（外框）- 奶油黃色邊框
+    this.progressBarBorder = this.add.graphics()
+    this.progressBarBorder.fillStyle(0x1a1a2e, 0.8) // 半透明深色底
+    this.progressBarBorder.fillRoundedRect(
+      progressBarX - progressBarWidth / 2,
+      progressBarY - progressBarHeight / 2,
+      progressBarWidth,
+      progressBarHeight,
+      progressBarRadius
+    )
+    this.progressBarBorder.lineStyle(3, 0xF5DEB3, 1) // 奶油黃色邊框
+    this.progressBarBorder.strokeRoundedRect(
+      progressBarX - progressBarWidth / 2,
+      progressBarY - progressBarHeight / 2,
+      progressBarWidth,
+      progressBarHeight,
+      progressBarRadius
+    )
+    this.progressBarBorder.setDepth(2)
+
+    // 進度條填滿（暖橘黃色）- 初始為空
+    this.progressBarFill = this.add.graphics()
+    this.progressBarFill.setDepth(2)
+
+    // 廚師圖片
+    this.chefRunner = this.add.sprite(progressBarX - progressBarWidth / 2 + 30, progressBarY - 60, 'chef_run') // 初始位置在進度條左端
+    this.chefRunner.setDisplaySize(60, 80)
+    this.chefRunner.setDepth(3)
+
+    // 載入百分比文字
+    this.percentageText = this.add.text(progressBarX, progressBarY + 50, '0%', {
+      fontSize: '18px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    })
+    this.percentageText.setOrigin(0.5)
+    this.percentageText.setDepth(2)
+
+    // 載入中文字
+    this.loadingText = this.add.text(progressBarX, progressBarY - 80, '料理廚房準備中…', {
+      fontSize: '18px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    })
+    this.loadingText.setOrigin(0.5)
+    this.loadingText.setDepth(2)
+
+
+    // ===== 加載所有遊戲資源 =====
     this.load.image('bg_start', 'assets/images/bg_start.png')
     this.load.image('logo_game', 'assets/images/logo_game.png')
     
-    // ===== 加載泡泡圖片 =====
     this.load.image('bubble_rice', 'assets/images/bubble_rice.png')
     this.load.image('bubble_meat', 'assets/images/bubble_meat.png')
     this.load.image('bubble_fish', 'assets/images/bubble_fish.png')
@@ -215,12 +281,10 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('bubble_burned_overlay', 'assets/images/bubble_burned_overlay.png')
     this.load.image('bubble_frozen_overlay', 'assets/images/bubble_frozen_overlay.png')
 
-    // ===== 加載顧客情緒圖片 =====
     this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
     this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
     this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
     
-    // ===== 加載狀態列圖示 =====
     this.load.image('icon_score', 'assets/images/icon_score.png')
     this.load.image('icon_timer', 'assets/images/icon_timer.png')
     this.load.image('icon_customer', 'assets/images/icon_customer.png')
@@ -228,14 +292,12 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('pot_launcher', 'assets/images/pot_launcher.png')
     this.load.image('chef', 'assets/images/chef.png')
     
-    // ===== 加載顧客圖片 =====
     this.load.image('customer_01', 'assets/images/customer_01.png')
     this.load.image('customer_02', 'assets/images/customer_02.png')
     this.load.image('customer_03', 'assets/images/customer_03.png')
     this.load.image('customer_04', 'assets/images/customer_04.png')
     this.load.image('customer_05', 'assets/images/customer_05.png')
 
-    // ===== 加載料理圖片 - 雙食材料理 =====
     this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
     this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
     this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png')
@@ -247,7 +309,6 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('dish_vegetable_meat', 'assets/images/dish_vegetable_meat.png')
     this.load.image('dish_fish_meat', 'assets/images/dish_fish_meat.png')
 
-    // ===== 加載料理圖片 - 三食材料理 =====
     this.load.image('dish_rice_egg_vegetable', 'assets/images/dish_rice_egg_vegetable.png')
     this.load.image('dish_rice_egg_fish', 'assets/images/dish_rice_egg_fish.png')
     this.load.image('dish_rice_egg_meat', 'assets/images/dish_rice_egg_meat.png')
@@ -259,11 +320,9 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png')
     this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png')
     
-    // ===== 加載 UI 圖片 =====
     this.load.image('ui_order_title', 'assets/images/ui_order_title.png')
     this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
 
-    // ===== 加載音效 =====
     this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
     this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
     this.load.audio('shoot', 'assets/audio/shoot.wav')
@@ -281,87 +340,16 @@ class LoadingScene extends Phaser.Scene {
     this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
     this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
 
-    // 更新進度
+    // 監聽載入進度事件
     this.load.on('progress', (progress) => {
-      this.loadingProgress = progress
-    })
-  }
-
-  create() {
-    // 設定背景色
-    this.cameras.main.setBackgroundColor('#1a1a2e')
-
-    // 顯示 bg_main 背景
-    const bg = this.add.image(400, 300, 'bg_main')
-    bg.setDisplaySize(800, 600)
-    bg.setDepth(0)
-
-    // 進度條參數
-    const progressBarX = 400
-    const progressBarY = 480
-    const progressBarWidth = 440
-    const progressBarHeight = 22
-    const progressBarRadius = 11
-
-    // 進度條背景（外框）- 奶油黃色邊框
-    const progressBarBorder = this.add.graphics()
-    progressBarBorder.fillStyle(0x1a1a2e, 0.8) // 半透明深色底
-    progressBarBorder.fillRoundedRect(
-      progressBarX - progressBarWidth / 2,
-      progressBarY - progressBarHeight / 2,
-      progressBarWidth,
-      progressBarHeight,
-      progressBarRadius
-    )
-    progressBarBorder.lineStyle(3, 0xF5DEB3, 1) // 奶油黃色邊框
-    progressBarBorder.strokeRoundedRect(
-      progressBarX - progressBarWidth / 2,
-      progressBarY - progressBarHeight / 2,
-      progressBarWidth,
-      progressBarHeight,
-      progressBarRadius
-    )
-    progressBarBorder.setDepth(2)
-
-    // 進度條填滿（暖橘黃色）- 會根據進度動態更新
-    const progressBarFill = this.add.graphics()
-    progressBarFill.setDepth(2)
-
-    // 廚師圖片
-    const chefRunner = this.add.sprite(0, progressBarY - 60, 'chef_run')
-    chefRunner.setDisplaySize(60, 80)
-    chefRunner.setDepth(3)
-
-    // 載入百分比文字
-    const percentageText = this.add.text(progressBarX, progressBarY + 50, '0%', {
-      fontSize: '18px',
-      color: '#ffffff',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold'
-    })
-    percentageText.setOrigin(0.5)
-    percentageText.setDepth(2)
-
-    // 載入中文字
-    const loadingText = this.add.text(progressBarX, progressBarY - 80, '料理廚房準備中…', {
-      fontSize: '18px',
-      color: '#ffffff',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold'
-    })
-    loadingText.setOrigin(0.5)
-    loadingText.setDepth(2)
-
-    // 在 update() 中更新進度條
-    this.events.on('update', () => {
       // 更新進度條填滿寬度
-      const filledWidth = (this.loadingProgress) * progressBarWidth
+      const filledWidth = progress * progressBarWidth
       const fillX = progressBarX - progressBarWidth / 2
       const fillY = progressBarY - progressBarHeight / 2
 
-      progressBarFill.clear()
-      progressBarFill.fillStyle(0xFFA500, 1) // 暖橘黃色
-      progressBarFill.fillRoundedRect(
+      this.progressBarFill.clear()
+      this.progressBarFill.fillStyle(0xFFA500, 1) // 暖橘黃色
+      this.progressBarFill.fillRoundedRect(
         fillX,
         fillY,
         Math.max(0, filledWidth),
@@ -372,40 +360,55 @@ class LoadingScene extends Phaser.Scene {
       // 廚師X位置：從進度條左端到右端
       const chefMinX = progressBarX - progressBarWidth / 2 + 30
       const chefMaxX = progressBarX + progressBarWidth / 2 - 30
-      chefRunner.x = Phaser.Math.Interpolation.Linear([chefMinX, chefMaxX], this.loadingProgress)
+      this.chefRunner.x = Phaser.Math.Interpolation.Linear([chefMinX, chefMaxX], progress)
 
       // 廚師上下跳動效果（輕微跳動）
       const jumpAmount = Math.sin(this.time.elapsed * 0.01) * 8
-      chefRunner.y = progressBarY - 60 + jumpAmount
+      this.chefRunner.y = progressBarY - 60 + jumpAmount
 
       // 更新百分比
-      const percentage = Math.round(this.loadingProgress * 100)
-      percentageText.setText(percentage + '%')
+      const percentage = Math.round(progress * 100)
+      this.percentageText.setText(percentage + '%')
+    })
 
-      // 當載入完成時，停留並轉換場景
-      if (this.loadingProgress >= 1) {
-        // 顯示 100%
-        percentageText.setText('100%')
+    // 監聽單一檔案載入失敗事件
+    this.load.on('fileerror', (file) => {
+      console.warn(`資源載入失敗: ${file.src}`)
+    })
 
-        // 停留 200ms 後進入 IntroScene
-        this.time.delayedCall(200, () => {
-          // 清除 LoadingScene 的元素
-          progressBarBorder.destroy()
-          progressBarFill.destroy()
-          chefRunner.destroy()
-          percentageText.destroy()
-          loadingText.destroy()
-          bg.destroy()
+    // 監聽載入完成事件 (取代 update() 中的邏輯)
+    this.load.on('complete', () => {
+      // 防止重複切換場景
+      if (this.hasTransitioned) return
+      this.hasTransitioned = true
 
-          // 進入 IntroScene
-          this.scene.start('IntroScene')
-        })
+      // 強制顯示 100%
+      this.percentageText.setText('100%')
+      const filledWidth = progressBarWidth
+      const fillX = progressBarX - progressBarWidth / 2
+      const fillY = progressBarY - progressBarHeight / 2
+      this.progressBarFill.clear()
+      this.progressBarFill.fillStyle(0xFFA500, 1)
+      this.progressBarFill.fillRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
+      this.chefRunner.x = progressBarX + progressBarWidth / 2 - 30 // 將廚師移動到最右端
 
-        // 取消 update 事件監聽，防止重複進行
-        this.events.off('update')
-      }
+      // 停留 200ms 後進入 IntroScene
+      this.time.delayedCall(200, () => {
+        // 清除 LoadingScene 的元素
+        this.bg.destroy()
+        this.progressBarBorder.destroy()
+        this.progressBarFill.destroy()
+        this.chefRunner.destroy()
+        this.percentageText.destroy()
+        this.loadingText.destroy()
+
+        // 進入 IntroScene
+        this.scene.start('IntroScene')
+      })
     })
   }
+
+
 }
 
 // ===== 介紹場景 =====
