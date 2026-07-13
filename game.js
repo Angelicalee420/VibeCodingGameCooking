@@ -1425,14 +1425,16 @@ class GameScene extends Phaser.Scene {
 
      // 綁定 ESC 鍵暫停
      this.input.keyboard.on('keydown-ESC', () => {
-       // 只在遊戲正常進行且未暫停時開啟暫停菜單
-       // 如果已暫停，則按 ESC 相當於按下「返回遊戲」
-       if (!this.isGameOver && !this.isCustomerTransitioning) {
-         if (!this.isPaused) {
-           this.pauseGame()
-         } else if (this.pauseMenuOpen) {
+       if (this.isGameOver || this.isCustomerTransitioning) return // 遊戲結束或顧客轉換期間不處理 ESC
+
+       if (this.isPaused) {
+         // 如果已暫停，且暫停菜單已開啟，則關閉菜單並恢復遊戲
+         if (this.pauseMenuOpen) {
            this.resumeGame()
          }
+       } else {
+         // 如果遊戲未暫停，則暫停遊戲並顯示暫停菜單
+         this.pauseGame()
        }
      })
 
@@ -3698,11 +3700,18 @@ class GameScene extends Phaser.Scene {
 
    // ===== 暫停遊戲 =====
    pauseGame() {
-     // 不在 Game Over 或顧客轉換時暫停，但允許在通知期間暫停
-     if (this.isPaused || this.isGameOver || this.isCustomerTransitioning) return
+     // 不在 Game Over 或顧客轉換時暫停
+     if (this.isGameOver || this.isCustomerTransitioning) return
+
+     // 如果已經暫停或暫停菜單已經開啟，則不重複執行
+     if (this.isPaused && this.pauseMenuOpen) return
+     
+     // 如果有活動通知，先清除通知以避免顯示衝突
+     if (this.isNotificationActive) {
+       this.clearNotification()
+     }
 
      this.isPaused = true
-     this.pauseMenuOpen = true
 
      // 禁止發射和交換
      this.canShoot = false
@@ -3722,26 +3731,34 @@ class GameScene extends Phaser.Scene {
      if (this.bgmSound && this.bgmSound.isPlaying) {
        this.pausedBgmSound = this.bgmSound
        this.bgmSound.pause()
+     } else {
+       this.pausedBgmSound = null // 如果沒有在播放，確保清除引用
      }
 
      // 暫停所有飛行中的泡泡動畫與聲音
      this.physics.pause()
 
-     // 暫停所有 Tweens（動畫）
-     this.tweens.pauseAll()
+     // 暫停所有 Tweens（動畫），但保留通知相關的 tween
+     this.tweens.getAll().forEach(tween => {
+        // 檢查 tween 的 targets 是否與通知元素相關
+        const isNotificationTween = this.notificationTweens.some(nTween => nTween === tween)
+        if (!isNotificationTween) {
+          tween.pause()
+        }
+     })
 
      // 顯示暫停菜單
      this.showPauseMenu()
+     this.pauseMenuOpen = true // 菜單成功建立後才設定為 true
    }
 
    // ===== 恢復遊戲 =====
    resumeGame() {
-     if (!this.isPaused || !this.pauseMenuOpen) return
+     if (!this.isPaused || !this.pauseMenuOpen) return // 必須在暫停狀態且菜單開啟時才能恢復
 
      this.isPaused = false
-     this.pauseMenuOpen = false
 
-     // 關閉暫停菜單
+     // 關閉暫停菜單 (並將 pauseMenuOpen 設為 false)
      this.closePauseMenu()
 
      // 恢復發射和交換（只在沒有活動通知時恢復）
@@ -3761,7 +3778,7 @@ class GameScene extends Phaser.Scene {
      }
 
      // 恢復背景音樂
-     if (this.pausedBgmSound && !this.pausedBgmSound.isPlaying) {
+     if (this.pausedBgmSound && this.pausedBgmSound.isPaused) {
        this.pausedBgmSound.resume()
        this.pausedBgmSound = null
      }
@@ -3769,8 +3786,10 @@ class GameScene extends Phaser.Scene {
      // 恢復物理引擎
      this.physics.resume()
 
-     // 恢復所有 Tweens
-     this.tweens.resumeAll()
+     // 恢復所有 Tweens (除了通知相關的 tween)
+     this.tweens.getAll().forEach(tween => {
+       tween.resume()
+     })
    }
 
    // ===== 重新開始遊戲 =====
@@ -3805,9 +3824,15 @@ class GameScene extends Phaser.Scene {
        this.bgmSound = null
      }
 
-     // 停止已暫停的音樂實例
-     if (this.pausedBgmSound) {
-       this.pausedBgmSound.stop()
+     // 停止已暫停的音樂實例，避免重複停止或銷毀
+     if (this.pausedBgmSound && this.sound.getAllPlaying().includes(this.pausedBgmSound)) {
+       if (this.pausedBgmSound.isPlaying) {
+         this.pausedBgmSound.stop()
+       }
+       this.pausedBgmSound.destroy()
+       this.pausedBgmSound = null
+     } else if (this.pausedBgmSound) {
+       // 如果不在播放中，但仍有引用，嘗試銷毀以防萬一
        this.pausedBgmSound.destroy()
        this.pausedBgmSound = null
      }
@@ -3844,7 +3869,7 @@ class GameScene extends Phaser.Scene {
 
    // ===== 顯示暫停菜單 =====
    showPauseMenu() {
-     if (this.pauseMenuOpen) return // 防止重複建立
+     if (this.pauseMenuElements.length > 0) return // 如果菜單元素已經存在，則不重複建立
 
      // 建立半透明遮罩
      this.pauseOverlay = this.add.graphics()
@@ -3950,10 +3975,12 @@ class GameScene extends Phaser.Scene {
 
      homeButtonBg.on('pointerdown', () => this.goToStartScene())
      homeButtonText.on('pointerdown', () => this.goToStartScene())
-   }
 
-   // ===== 關閉暫停菜單 =====
-   closePauseMenu() {
+      this.pauseMenuOpen = true // 菜單成功建立後才設定為 true
+    }
+
+    // ===== 關閉暫停菜單 =====
+    closePauseMenu() {
      // 銷毀所有暫停菜單元素
      for (const element of this.pauseMenuElements) {
        if (element && !element.isDestroyed) {
@@ -3962,6 +3989,7 @@ class GameScene extends Phaser.Scene {
      }
      this.pauseMenuElements = []
      this.pauseOverlay = null
+     this.pauseMenuOpen = false // 菜單關閉後設為 false
    }
 
    // ===== 遊戲更新迴圈 =====
