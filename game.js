@@ -717,12 +717,13 @@ class GameScene extends Phaser.Scene {
          // 盤面清空獎勵相關
          this.isBoardClearRewardTriggered = false // 防止重複觸發盤面清空獎勵
 
-         // ===== 暫停相關屬性 =====
+          // ===== 暫停相關屬性 =====
          this.isPaused = false // 布爾值，標記遊戲是否暫停
          this.pauseUI = [] // 儲存暫停選單的所有 UI 元素
          this.pauseOverlay = null // 儲存半透明黑色遮罩的參考
          this.pauseMenuBg = null // 儲存菜單背景的參考
          this.pauseButtons = {} // 儲存三個按鈕的參考
+         this.escKey = null // ESC 鍵的引用
        }
 
     // ===== 重設所有遊戲狀態 =====
@@ -1417,7 +1418,7 @@ class GameScene extends Phaser.Scene {
      // 綁定 ESC 鍵暫停遊戲
      this.input.keyboard.on('keydown-ESC', () => {
        // 檢查遊戲是否已經 Game Over
-       if (this.isGameOver) {
+       if (this.isGameOver || this.isCustomerTransitioning) {
          return // 遊戲已結束，忽略 ESC 按鍵
        }
        
@@ -1651,7 +1652,7 @@ class GameScene extends Phaser.Scene {
         .setDepth(52)
         .setStrokeStyle(2, 0xffffff)
         .setInteractive({ useHandCursor: true })
-      resumeBtn.on('pointerdown', () => this.resumeGame())
+      resumeBtn.on('pointerdown', () => { if (this.isPaused) this.resumeGame(); })
       this.pauseUI.push(resumeBtn)
       this.pauseButtons.resume = resumeBtn
 
@@ -1669,7 +1670,7 @@ class GameScene extends Phaser.Scene {
         .setDepth(52)
         .setStrokeStyle(2, 0xffffff)
         .setInteractive({ useHandCursor: true })
-      restartBtn.on('pointerdown', () => this.restartGame())
+      restartBtn.on('pointerdown', () => { if (this.isPaused) this.restartGame(); })
       this.pauseUI.push(restartBtn)
       this.pauseButtons.restart = restartBtn
 
@@ -1687,7 +1688,7 @@ class GameScene extends Phaser.Scene {
         .setDepth(52)
         .setStrokeStyle(2, 0xffffff)
         .setInteractive({ useHandCursor: true })
-      homeBtn.on('pointerdown', () => this.backToStartScene())
+      homeBtn.on('pointerdown', () => { if (this.isPaused) this.backToStartScene(); })
       this.pauseUI.push(homeBtn)
       this.pauseButtons.home = homeBtn
 
@@ -1808,14 +1809,24 @@ class GameScene extends Phaser.Scene {
     // 完全銷毀暫停菜單的所有 UI 元素
     destroyPauseUI() {
       // 檢查 pauseUI 陣列是否包含元素
-      if (this.pauseUI.length > 0) {
-        for (const element of this.pauseUI) {
-          if (element) {
-            element.destroy()
-          }
-        }
-        this.pauseUI = [] // 清空陣列
-      }
+       if (this.pauseUI.length > 0) {
+         // 使用反向迴圈，確保在移除元素時不會影響到迭代
+         for (let i = this.pauseUI.length - 1; i >= 0; i--) {
+           const element = this.pauseUI[i];
+           if (element) {
+             // 移除事件監聽器（假設是互動式物件）
+             if (element.removeInteractive) {
+               element.removeInteractive();
+             }
+             // 對於按鈕文字或圖形，可能需要額外移除其上的 pointerdown 監聽器
+             // 這裡假設所有在 pauseUI 中的元素都是 Phaser.GameObjects.GameObject 的子類別，並且可能帶有互動性
+             // 如果 element 是一個容器，可能需要遍歷其子元素
+             
+             element.destroy(); // 銷毀物件
+           }
+         }
+         this.pauseUI = []; // 清空陣列
+       }
 
       // 重設所有相關參考
       this.pauseOverlay = null
