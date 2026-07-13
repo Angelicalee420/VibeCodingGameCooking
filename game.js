@@ -2161,31 +2161,51 @@ class GameScene extends Phaser.Scene {
      });
    }
 
-  // ===== 發射泡泡縮放動畫 (80-100ms，輕微縮小再恢復) =====
+  // ===== 發射泡泡縮放動畫 (80-100ms，相對縮放±5-8%) =====
   playShootScaleAnimation(sprite) {
     if (!sprite) return;
     
     const duration = 90; // 80-100ms，取中間值90ms
-    const minScale = 0.85; // 輕微縮小到85%
+    
+    // 取得目前縮放
+    const currentScaleX = sprite.scaleX;
+    const currentScaleY = sprite.scaleY;
+    
+    // 相對縮放：-6%（中間值）
+    const scaleReduction = 0.94; // 原始大小的 94%
+    const targetScaleX = currentScaleX * scaleReduction;
+    const targetScaleY = currentScaleY * scaleReduction;
     
     this.tweens.add({
       targets: sprite,
-      scaleX: minScale,
-      scaleY: minScale,
+      scaleX: targetScaleX,
+      scaleY: targetScaleY,
       ease: 'Sine.easeInOut',
       duration: duration / 2,
       yoyo: true,
-      repeat: 0
+      repeat: 0,
+      onComplete: () => {
+        // 確保回到原本大小
+        sprite.scaleX = currentScaleX;
+        sprite.scaleY = currentScaleY;
+      }
     });
   }
 
-  // ===== 吸附泡泡抖動動畫 (120-150ms，左右位移2-3px，柔和來回一次) =====
+  // ===== 吸附泡泡抖動動畫 (120-150ms，相對縮放±5-8%，柔和來回一次) =====
   playAttachShakeAnimation(bubble) {
     if (!bubble || !bubble.sprite) return;
     
     const duration = 135; // 120-150ms，取中間值135ms
-    const offset = 2.5; // 2-3px位移
-    const baseX = bubble.originalX; // 使用原始位置
+    
+    // 取得目前縮放
+    const currentScaleX = bubble.sprite.scaleX;
+    const currentScaleY = bubble.sprite.scaleY;
+    
+    // 相對縮放：-6%（中間值，±5-8% 的中間値）
+    const scaleReduction = 0.94;
+    const targetScaleX = currentScaleX * scaleReduction;
+    const targetScaleY = currentScaleY * scaleReduction;
     
     // 停止任何正在進行的動畫
     if (bubble.attachShakeTween) {
@@ -2196,7 +2216,8 @@ class GameScene extends Phaser.Scene {
     // 確保 Overlay 也能保持對齊
     bubble.attachShakeTween = this.tweens.add({
       targets: bubble.sprite,
-      x: { from: baseX, to: baseX + offset },
+      scaleX: targetScaleX,
+      scaleY: targetScaleY,
       ease: 'Sine.easeInOut',
       duration: duration / 2,
       yoyo: true,
@@ -2206,15 +2227,16 @@ class GameScene extends Phaser.Scene {
         this.syncBubbleOverlayPosition(bubble);
       },
       onComplete: () => {
-        // 確保回到正確位置
-        bubble.sprite.x = baseX;
+        // 確保回到原本大小
+        bubble.sprite.scaleX = currentScaleX;
+        bubble.sprite.scaleY = currentScaleY;
         this.syncBubbleOverlayPosition(bubble);
         bubble.attachShakeTween = null;
       }
     });
   }
 
-  // ===== 料理合成縮放彈跳 (120-160ms，先放大8-10%，再縮回) =====
+  // ===== 料理合成縮放彈跳 (120-160ms，相對縮放±5-8%，先放大再縮回) =====
   playRecipeBounceAnimation(col, row) {
     if (!this.grid[row] || !this.grid[row][col]) return;
     
@@ -2222,7 +2244,15 @@ class GameScene extends Phaser.Scene {
     if (!bubble || !bubble.sprite) return;
     
     const duration = 140; // 120-160ms，取中間值140ms
-    const maxScale = 1.09; // 放大約9%
+    
+    // 取得目前縮放
+    const currentScaleX = bubble.sprite.scaleX;
+    const currentScaleY = bubble.sprite.scaleY;
+    
+    // 相對縮放：+6%（中間値，±5-8% 的中間値）
+    const scaleIncrease = 1.06;
+    const targetScaleX = currentScaleX * scaleIncrease;
+    const targetScaleY = currentScaleY * scaleIncrease;
     
     // 停止任何正在進行的動畫
     if (bubble.recipeBounce) {
@@ -2232,25 +2262,35 @@ class GameScene extends Phaser.Scene {
     
     bubble.recipeBounce = this.tweens.add({
       targets: bubble.sprite,
-      scaleX: maxScale,
-      scaleY: maxScale,
+      scaleX: targetScaleX,
+      scaleY: targetScaleY,
       ease: 'Sine.easeInOut',
       duration: duration / 2,
       yoyo: true,
       repeat: 0,
       onComplete: () => {
+        // 確保回到原本大小
+        bubble.sprite.scaleX = currentScaleX;
+        bubble.sprite.scaleY = currentScaleY;
         bubble.recipeBounce = null;
       }
     });
   }
 
-  // ===== 三消泡泡抖動/縮放 (140-180ms，抖動幅度約3px) =====
+  // ===== 三消泡泡抖動/縮放 (140-180ms，相對縮放±5-8%) =====
   playMatchShakeAnimation(bubble) {
     if (!bubble || !bubble.sprite) return;
     
     const duration = 160; // 140-180ms，取中間值160ms
-    const offset = 3; // 3px 抖動幅度
-    const baseX = bubble.sprite.x;
+    
+    // 取得目前縮放
+    const currentScaleX = bubble.sprite.scaleX;
+    const currentScaleY = bubble.sprite.scaleY;
+    
+    // 相對縮放：-6%（中間値，±5-8% 的中間値）
+    const scaleReduction = 0.94;
+    const targetScaleX = currentScaleX * scaleReduction;
+    const targetScaleY = currentScaleY * scaleReduction;
     
     // 停止任何正在進行的動畫
     if (bubble.matchShakeTween) {
@@ -2260,13 +2300,16 @@ class GameScene extends Phaser.Scene {
     
     bubble.matchShakeTween = this.tweens.add({
       targets: bubble.sprite,
-      x: { from: baseX, to: baseX + offset },
+      scaleX: targetScaleX,
+      scaleY: targetScaleY,
       ease: 'Sine.easeInOut',
       duration: duration / 2,
       yoyo: true,
       repeat: 0,
       onComplete: () => {
-        bubble.sprite.x = baseX;
+        // 確保回到原本大小
+        bubble.sprite.scaleX = currentScaleX;
+        bubble.sprite.scaleY = currentScaleY;
         bubble.matchShakeTween = null;
       }
     });
@@ -2749,13 +2792,13 @@ class GameScene extends Phaser.Scene {
             this.removeGridBubble(item.col, item.row)
           }
           
-          // 2. 浮空消除
-          const floatingRemoved = this.removeFloatingBubbles()
-          
-          // 如果有浮空泡泡，播放掉落音效
-          if (floatingRemoved > 0) {
-            this.sound.play('drop', { volume: 1 })
-          }
+           // 2. 浮空消除
+           const floatingRemoved = this.removeFloatingBubbles()
+           
+           // 如果有浮空泡泡掉落，分數已在 addScore 中處理
+           if (floatingRemoved > 0) {
+             this.addScore(floatingRemoved * 20)
+           }
           
           // 3. Game Over 檢查（吸附後）
           if (this.checkGameOver()) return
@@ -2787,14 +2830,14 @@ class GameScene extends Phaser.Scene {
         return
       }
       
-      // 如果沒有三消，繼續原來的流程
-      // 2. 浮空消除
-      const floatingRemoved = this.removeFloatingBubbles()
-      
-      // 如果有浮空泡泡，播放掉落音效
-      if (floatingRemoved > 0) {
-        this.sound.play('drop', { volume: 1 })
-      }
+       // 如果沒有三消，繼續原來的流程
+       // 2. 浮空消除
+       const floatingRemoved = this.removeFloatingBubbles()
+       
+       // 如果有浮空泡泡掉落，分數已在 addScore 中處理
+       if (floatingRemoved > 0) {
+         this.addScore(floatingRemoved * 20)
+       }
       
       // 如果沒有三消也沒有浮空，播放泡泡吸附音效
       if (!matchFound && floatingRemoved === 0) {
