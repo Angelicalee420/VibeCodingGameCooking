@@ -178,30 +178,17 @@ class BootScene extends Phaser.Scene {
     this.load.image('intro', 'assets/images/intro.png');
     this.load.image('chef_run', 'assets/images/chef_run.png'); // 載入廚師跑步圖片
 
-    // 監聽 intro.png 的載入完成事件，載入完成後立即切換場景
-    this.load.on('filecomplete-image-intro', () => {
-      console.log('intro.png 載入成功，切換至 LoadingScene');
-      // 清除 BootScene 的顯示元素
-      if (this.chefImage) {
-        this.chefImage.destroy();
-      }
-      if (this.loadingText) {
-        this.loadingText.destroy();
-      }
+    this.load.on('complete', () => {
+      console.log('BootScene 資源載入完成');
       this.scene.start('LoadingScene');
     });
 
-    this.load.on('fileloaderror-image-intro', (file) => {
-      console.error('intro.png 載入失敗:', file.src);
+    this.load.on('loaderror', (file) => {
+      console.error(`BootScene 資源載入失敗: ${file.key}, ${file.src}`);
       // 即使載入失敗，也切換到 LoadingScene，但可能會導致 LoadingScene 顯示異常
-      if (this.chefImage) {
-        this.chefImage.destroy();
-      }
-      if (this.loadingText) {
-        this.loadingText.destroy();
-      }
       this.scene.start('LoadingScene');
     });
+
   }
 
   create() {
@@ -353,23 +340,6 @@ class LoadingScene extends Phaser.Scene {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 顯示 intro 圖片，確保它從 BootScene 傳遞過來並保持顯示
-    // 因為 intro 圖片在 BootScene 已經載入，可以直接使用
-
-
-    // 使用原生 HTML img 元素顯示 APNG 動畫
-    const introImageElement = document.createElement('img');
-    introImageElement.src = 'assets/images/intro.png';
-    introImageElement.style.width = '800px';
-    introImageElement.style.height = '600px';
-    introImageElement.style.objectFit = 'contain'; // 確保完整覆蓋且不裁切變形
-    introImageElement.style.pointerEvents = 'none'; // 不可接收滑鼠事件
-    introImageElement.style.display = 'block'; // 確保佔滿空間
-
-    // 將 HTML img 元素加入 Phaser DOM Element
-    this.introDOM = this.add.dom(400, 300, introImageElement);
-    this.introDOM.setDepth(0); // 確保在最底層
-
     // 顯示「載入中…」文字
     this.loadingText = this.add.text(400, 490, '載入中…', {
       fontSize: '18px',
@@ -378,6 +348,7 @@ class LoadingScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setOrigin(0.5);
     this.loadingText.setDepth(2);
+    this.add.image(400, 300, 'intro'); // 這裡直接使用 BootScene 已經載入的 intro 圖片
 
     // 檢查是否可以轉換（如果資源已加載完成）
     this.checkTransitionToStartScene();
@@ -402,9 +373,6 @@ class LoadingScene extends Phaser.Scene {
     // 移除 Loading 畫面元素
     if (this.loadingText) {
       this.loadingText.destroy()
-    }
-    if (this.introDOM) {
-      this.introDOM.destroy(); // 銷毀 DOM 元素
     }
     // 轉換到 StartScene
     this.scene.start('StartScene')
