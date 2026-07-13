@@ -175,7 +175,13 @@ class BootScene extends Phaser.Scene {
 
   preload() {
     // BootScene 只負責載入 Loading 畫面需要的必要資源
-    this.load.image('intro', 'assets/images/intro.png')
+    this.load.image('intro', 'assets/images/intro.png');
+    this.load.on('filecomplete-image-intro', () => {
+      console.log('APNG (intro.png) 載入成功');
+    });
+    this.load.on('fileloaderror-image-intro', (file) => {
+      console.error('APNG (intro.png) 載入失敗:', file.src);
+    });
   }
 
   create() {
@@ -3777,22 +3783,24 @@ class GameScene extends Phaser.Scene {
 // ===== 加載場景 =====
 
 
-// Phaser 遊戲設定
-const config = {
-  type: Phaser.AUTO,
-  parent: 'game-container',
-  width: 800,
-  height: 600,
-  backgroundColor: '#2d3436',
-  physics: {
-    default: 'arcade',
-    arcade: {
-      gravity: { y: 0 },
-      debug: false
+    // Phaser 遊戲設定
+    const config = {
+      type: Phaser.AUTO,
+      width: 800,
+      height: 600,
+      parent: 'game-container',
+      dom: {
+        createContainer: true
+      },
+      physics: {
+        default: 'arcade',
+        arcade: {
+          // debug: true,
+          gravity: { y: 0 }
+        }
+      },
+      scene: [BootScene, LoadingScene, StartScene, GameScene]
     }
-  },
-  scene: [BootScene, LoadingScene, StartScene, GameScene]
-}
 
 // 建立遊戲實例
 const game = new Phaser.Game(config)
