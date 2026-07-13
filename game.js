@@ -174,26 +174,74 @@ class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // BootScene 只負責載入 Loading 畫面需要的必要資源
+    // BootScene 只負責載入 Loading 畫面需要的必要資源 (intro.png 和 chef_run.png)
     this.load.image('intro', 'assets/images/intro.png');
+    this.load.image('chef_run', 'assets/images/chef_run.png'); // 載入廚師跑步圖片
+
+    // 監聽 intro.png 的載入完成事件，載入完成後立即切換場景
     this.load.on('filecomplete-image-intro', () => {
-      console.log('APNG (intro.png) 載入成功');
+      console.log('intro.png 載入成功，切換至 LoadingScene');
+      // 清除 BootScene 的顯示元素
+      if (this.chefImage) {
+        this.chefImage.destroy();
+      }
+      if (this.loadingText) {
+        this.loadingText.destroy();
+      }
+      this.scene.start('LoadingScene');
     });
+
     this.load.on('fileloaderror-image-intro', (file) => {
-      console.error('APNG (intro.png) 載入失敗:', file.src);
+      console.error('intro.png 載入失敗:', file.src);
+      // 即使載入失敗，也切換到 LoadingScene，但可能會導致 LoadingScene 顯示異常
+      if (this.chefImage) {
+        this.chefImage.destroy();
+      }
+      if (this.loadingText) {
+        this.loadingText.destroy();
+      }
+      this.scene.start('LoadingScene');
     });
   }
 
   create() {
-    // 設定背景色
-    this.cameras.main.setBackgroundColor('#1a1a2e')
-
-    // 設定背景色 (雖然會被 LoadingScene 的 intro 覆蓋，但保持一致性)
+    // 設定深色背景
     this.cameras.main.setBackgroundColor('#1a1a2e');
 
-    // BootScene 載入完成，直接切換到 LoadingScene
-    this.scene.start('LoadingScene');
+    // 顯示「準備開店中…」文字
+    this.loadingText = this.add.text(400, 200, '準備開店中…', {
+      fontSize: '28px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+
+    // 載入並顯示 assets/images/chef_run.png
+    this.chefImage = this.add.image(400, 350, 'chef_run');
+    this.chefImage.setScale(0.8); // 稍微縮小廚師圖片
+
+    // 廚師輕微上下跳動與小幅左右擺動動畫
+    this.tweens.add({
+      targets: this.chefImage,
+      y: { from: 350, to: 340 }, // 上下跳動
+      x: { from: 400, to: 405 }, // 小幅左右擺動
+      ease: 'Sine.easeInOut',
+      duration: 300,
+      yoyo: true,
+      repeat: -1
+    });
+
+    this.tweens.add({
+      targets: this.chefImage,
+      x: { from: 405, to: 395 }, // 另一段左右擺動
+      ease: 'Sine.easeInOut',
+      duration: 400,
+      delay: 300, // 在上一個 Tween 結束後開始
+      yoyo: true,
+      repeat: -1
+    });
   }
+
 }
 
 // ===== 載入場景（進度條顯示） =====
