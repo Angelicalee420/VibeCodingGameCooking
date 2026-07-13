@@ -301,9 +301,20 @@ class LoadingScene extends Phaser.Scene {
 
     // 顯示 intro 圖片，確保它從 BootScene 傳遞過來並保持顯示
     // 因為 intro 圖片在 BootScene 已經載入，可以直接使用
-    const intro = this.add.image(400, 300, 'intro');
-    intro.setDisplaySize(800, 600);
-    intro.setDepth(0); // 確保在最底層
+
+
+    // 使用原生 HTML img 元素顯示 APNG 動畫
+    const introImageElement = document.createElement('img');
+    introImageElement.src = 'assets/images/intro.png';
+    introImageElement.style.width = '800px';
+    introImageElement.style.height = '600px';
+    introImageElement.style.objectFit = 'contain'; // 確保完整覆蓋且不裁切變形
+    introImageElement.style.pointerEvents = 'none'; // 不可接收滑鼠事件
+    introImageElement.style.display = 'block'; // 確保佔滿空間
+
+    // 將 HTML img 元素加入 Phaser DOM Element
+    this.introDOM = this.add.dom(400, 300, introImageElement);
+    this.introDOM.setDepth(0); // 確保在最底層
 
     // 顯示「載入中…」文字
     this.loadingText = this.add.text(400, 490, '載入中…', {
@@ -338,7 +349,9 @@ class LoadingScene extends Phaser.Scene {
     if (this.loadingText) {
       this.loadingText.destroy()
     }
-    
+    if (this.introDOM) {
+      this.introDOM.destroy(); // 銷毀 DOM 元素
+    }
     // 轉換到 StartScene
     this.scene.start('StartScene')
   }
