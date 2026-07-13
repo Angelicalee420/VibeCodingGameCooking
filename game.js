@@ -2121,6 +2121,8 @@ class GameScene extends Phaser.Scene {
 
     // 決定要抖動的是冷凍還是燒焦的狀態圖片
     let overlayToShake = null;
+    let wasRemoveOverlay = false; // 追蹤是否需要在動畫完成後移除 Overlay
+    
     if (bubble.frozen && bubble.frozenOverlay && bubble.frozenOverlay.active) {
       overlayToShake = bubble.frozenOverlay;
     } else if (bubble.burned && bubble.burnedOverlay && bubble.burnedOverlay.active) {
@@ -2154,6 +2156,15 @@ class GameScene extends Phaser.Scene {
       onComplete: () => {
         overlayToShake.x = overlayToShake.baseX; // 確保動畫結束後回到正確位置
         overlayToShake.shakeActiveTween = null;
+        
+        // 【修正】解凍/解焦抖動完成後，才移除 Overlay
+        if (bubble.frozen && bubble.frozenOverlay === overlayToShake) {
+          bubble.frozenOverlay.destroy();
+          bubble.frozenOverlay = null;
+        } else if (bubble.burned && bubble.burnedOverlay === overlayToShake) {
+          bubble.burnedOverlay.destroy();
+          bubble.burnedOverlay = null;
+        }
       },
       onStop: () => {
         overlayToShake.x = overlayToShake.baseX; // 如果動畫被停止，也要確保回到正確位置
@@ -2192,128 +2203,169 @@ class GameScene extends Phaser.Scene {
     });
   }
 
-  // ===== 吸附泡泡抖動動畫 (120-150ms，相對縮放±5-8%，柔和來回一次) =====
-  playAttachShakeAnimation(bubble) {
-    if (!bubble || !bubble.sprite) return;
-    
-    const duration = 135; // 120-150ms，取中間值135ms
-    
-    // 取得目前縮放
-    const currentScaleX = bubble.sprite.scaleX;
-    const currentScaleY = bubble.sprite.scaleY;
-    
-    // 相對縮放：-6%（中間值，±5-8% 的中間値）
-    const scaleReduction = 0.94;
-    const targetScaleX = currentScaleX * scaleReduction;
-    const targetScaleY = currentScaleY * scaleReduction;
-    
-    // 停止任何正在進行的動畫
-    if (bubble.attachShakeTween) {
-      bubble.attachShakeTween.stop();
-      bubble.attachShakeTween = null;
-    }
-    
-    // 確保 Overlay 也能保持對齊
-    bubble.attachShakeTween = this.tweens.add({
-      targets: bubble.sprite,
-      scaleX: targetScaleX,
-      scaleY: targetScaleY,
-      ease: 'Sine.easeInOut',
-      duration: duration / 2,
-      yoyo: true,
-      repeat: 0,
-      onUpdate: () => {
-        // 同步 Overlay 位置
-        this.syncBubbleOverlayPosition(bubble);
-      },
-      onComplete: () => {
-        // 確保回到原本大小
-        bubble.sprite.scaleX = currentScaleX;
-        bubble.sprite.scaleY = currentScaleY;
-        this.syncBubbleOverlayPosition(bubble);
-        bubble.attachShakeTween = null;
-      }
-    });
-  }
+   // ===== 吸附泡泡抖動動畫 (120-150ms，相對縮放±5-8%，柔和來回一次) =====
+   playAttachShakeAnimation(bubble) {
+     if (!bubble || !bubble.sprite) return;
+     
+     const duration = 135; // 120-150ms，取中間值135ms
+     
+     // 取得目前縮放
+     const currentScaleX = bubble.sprite.scaleX;
+     const currentScaleY = bubble.sprite.scaleY;
+     
+     // 相對縮放：-6%（中間值，±5-8% 的中間値）
+     const scaleReduction = 0.94;
+     const targetScaleX = currentScaleX * scaleReduction;
+     const targetScaleY = currentScaleY * scaleReduction;
+     
+     // 【修正】停止所有其他縮放動畫，確保同時只有一個縮放動畫在進行
+     if (bubble.attachShakeTween) {
+       bubble.attachShakeTween.stop();
+       bubble.attachShakeTween = null;
+     }
+     if (bubble.recipeBounce) {
+       bubble.recipeBounce.stop();
+       bubble.recipeBounce = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     if (bubble.matchShakeTween) {
+       bubble.matchShakeTween.stop();
+       bubble.matchShakeTween = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     
+     // 確保 Overlay 也能保持對齊
+     bubble.attachShakeTween = this.tweens.add({
+       targets: bubble.sprite,
+       scaleX: targetScaleX,
+       scaleY: targetScaleY,
+       ease: 'Sine.easeInOut',
+       duration: duration / 2,
+       yoyo: true,
+       repeat: 0,
+       onUpdate: () => {
+         // 同步 Overlay 位置
+         this.syncBubbleOverlayPosition(bubble);
+       },
+       onComplete: () => {
+         // 確保回到原本大小
+         bubble.sprite.scaleX = currentScaleX;
+         bubble.sprite.scaleY = currentScaleY;
+         this.syncBubbleOverlayPosition(bubble);
+         bubble.attachShakeTween = null;
+       }
+     });
+   }
 
-  // ===== 料理合成縮放彈跳 (120-160ms，相對縮放±5-8%，先放大再縮回) =====
-  playRecipeBounceAnimation(col, row) {
-    if (!this.grid[row] || !this.grid[row][col]) return;
-    
-    const bubble = this.grid[row][col];
-    if (!bubble || !bubble.sprite) return;
-    
-    const duration = 140; // 120-160ms，取中間值140ms
-    
-    // 取得目前縮放
-    const currentScaleX = bubble.sprite.scaleX;
-    const currentScaleY = bubble.sprite.scaleY;
-    
-    // 相對縮放：+6%（中間値，±5-8% 的中間値）
-    const scaleIncrease = 1.06;
-    const targetScaleX = currentScaleX * scaleIncrease;
-    const targetScaleY = currentScaleY * scaleIncrease;
-    
-    // 停止任何正在進行的動畫
-    if (bubble.recipeBounce) {
-      bubble.recipeBounce.stop();
-      bubble.recipeBounce = null;
-    }
-    
-    bubble.recipeBounce = this.tweens.add({
-      targets: bubble.sprite,
-      scaleX: targetScaleX,
-      scaleY: targetScaleY,
-      ease: 'Sine.easeInOut',
-      duration: duration / 2,
-      yoyo: true,
-      repeat: 0,
-      onComplete: () => {
-        // 確保回到原本大小
-        bubble.sprite.scaleX = currentScaleX;
-        bubble.sprite.scaleY = currentScaleY;
-        bubble.recipeBounce = null;
-      }
-    });
-  }
+   // ===== 料理合成縮放彈跳 (120-160ms，相對縮放±5-8%，先放大再縮回) =====
+   playRecipeBounceAnimation(col, row) {
+     if (!this.grid[row] || !this.grid[row][col]) return;
+     
+     const bubble = this.grid[row][col];
+     if (!bubble || !bubble.sprite) return;
+     
+     const duration = 140; // 120-160ms，取中間值140ms
+     
+     // 取得目前縮放
+     const currentScaleX = bubble.sprite.scaleX;
+     const currentScaleY = bubble.sprite.scaleY;
+     
+     // 相對縮放：+6%（中間値，±5-8% 的中間値）
+     const scaleIncrease = 1.06;
+     const targetScaleX = currentScaleX * scaleIncrease;
+     const targetScaleY = currentScaleY * scaleIncrease;
+     
+     // 【修正】停止所有其他縮放動畫，優先級：料理完成動畫 > 其他動畫
+     if (bubble.attachShakeTween) {
+       bubble.attachShakeTween.stop();
+       bubble.attachShakeTween = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     if (bubble.recipeBounce) {
+       bubble.recipeBounce.stop();
+       bubble.recipeBounce = null;
+     }
+     if (bubble.matchShakeTween) {
+       bubble.matchShakeTween.stop();
+       bubble.matchShakeTween = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     
+     bubble.recipeBounce = this.tweens.add({
+       targets: bubble.sprite,
+       scaleX: targetScaleX,
+       scaleY: targetScaleY,
+       ease: 'Sine.easeInOut',
+       duration: duration / 2,
+       yoyo: true,
+       repeat: 0,
+       onComplete: () => {
+         // 確保回到原本大小
+         bubble.sprite.scaleX = currentScaleX;
+         bubble.sprite.scaleY = currentScaleY;
+         bubble.recipeBounce = null;
+       }
+     });
+   }
 
-  // ===== 三消泡泡抖動/縮放 (140-180ms，相對縮放±5-8%) =====
-  playMatchShakeAnimation(bubble) {
-    if (!bubble || !bubble.sprite) return;
-    
-    const duration = 160; // 140-180ms，取中間值160ms
-    
-    // 取得目前縮放
-    const currentScaleX = bubble.sprite.scaleX;
-    const currentScaleY = bubble.sprite.scaleY;
-    
-    // 相對縮放：-6%（中間値，±5-8% 的中間値）
-    const scaleReduction = 0.94;
-    const targetScaleX = currentScaleX * scaleReduction;
-    const targetScaleY = currentScaleY * scaleReduction;
-    
-    // 停止任何正在進行的動畫
-    if (bubble.matchShakeTween) {
-      bubble.matchShakeTween.stop();
-      bubble.matchShakeTween = null;
-    }
-    
-    bubble.matchShakeTween = this.tweens.add({
-      targets: bubble.sprite,
-      scaleX: targetScaleX,
-      scaleY: targetScaleY,
-      ease: 'Sine.easeInOut',
-      duration: duration / 2,
-      yoyo: true,
-      repeat: 0,
-      onComplete: () => {
-        // 確保回到原本大小
-        bubble.sprite.scaleX = currentScaleX;
-        bubble.sprite.scaleY = currentScaleY;
-        bubble.matchShakeTween = null;
-      }
-    });
-  }
+   // ===== 三消泡泡抖動/縮放 (140-180ms，相對縮放±5-8%) =====
+   playMatchShakeAnimation(bubble) {
+     if (!bubble || !bubble.sprite) return;
+     
+     const duration = 160; // 140-180ms，取中間值160ms
+     
+     // 取得目前縮放
+     const currentScaleX = bubble.sprite.scaleX;
+     const currentScaleY = bubble.sprite.scaleY;
+     
+     // 相對縮放：-6%（中間値，±5-8% 的中間値）
+     const scaleReduction = 0.94;
+     const targetScaleX = currentScaleX * scaleReduction;
+     const targetScaleY = currentScaleY * scaleReduction;
+     
+     // 【修正】停止所有其他縮放動畫，優先級：三消動畫高於吸附動畫
+     if (bubble.attachShakeTween) {
+       bubble.attachShakeTween.stop();
+       bubble.attachShakeTween = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     if (bubble.matchShakeTween) {
+       bubble.matchShakeTween.stop();
+       bubble.matchShakeTween = null;
+     }
+     if (bubble.recipeBounce) {
+       // 料理動畫優先級更高，不中斷料理動畫
+       // 只停止其他的三消抖動
+       bubble.matchShakeTween = null;
+       return;
+     }
+     
+     bubble.matchShakeTween = this.tweens.add({
+       targets: bubble.sprite,
+       scaleX: targetScaleX,
+       scaleY: targetScaleY,
+       ease: 'Sine.easeInOut',
+       duration: duration / 2,
+       yoyo: true,
+       repeat: 0,
+       onComplete: () => {
+         // 確保回到原本大小
+         bubble.sprite.scaleX = currentScaleX;
+         bubble.sprite.scaleY = currentScaleY;
+         bubble.matchShakeTween = null;
+       }
+     });
+   }
 
    // 在盤面座標建立一顆泡泡（繪製並儲存）
   createGridBubble(col, row, type, offsetDirection = 0) {
@@ -2709,30 +2761,108 @@ class GameScene extends Phaser.Scene {
     return false
   }
 
-   // ===== 結算：三消 → 浮空消除 → 下壓檢查 → 允許發射 =====
-   settleBubble(col, row) {
-     // 0. 料理判定
-     const recipeCompleted = this.checkAndCompleteRecipe(col, row)
-     if (recipeCompleted) {
-       // 如果有料理完成，則不需要進行一般三消，直接進入浮空消除
-       // 並且在浮空消除後會恢復發射，所以這裡直接返回
-       // 浮空消除會再次檢查 Game Over
+    // ===== 結算：三消 → 浮空消除 → 下壓檢查 → 允許發射 =====
+    settleBubble(col, row) {
+      // 0. 料理判定
+      const recipeCompleted = this.checkAndCompleteRecipe(col, row)
+      if (recipeCompleted) {
+        // 【修正】如果有料理完成，checkAndCompleteRecipe 已經處理了所有後續流程
+        // 包括：動畫完成 → 泡泡移除 → 浮空判定 → 下壓 → 恢復發射
+        // 這裡直接返回，不需要再執行額外操作
+        return
+      }
+
+       // 1. 三消
+       let matchFound = false
+       const matched = this.findMatches(col, row)
+       if (matched.length >= 3) {
+         matchFound = true
+         let normalBubblesRemoved = 0
+         const bubblesWithAnimation = []
+         
+         // 首先播放動畫
+         for (const m of matched) {
+           const bubble = this.getBubbleAt(m.col, m.row)
+            if (bubble && bubble.frozen) {
+              // 冷凍泡泡只解除冰層
+              bubble.frozen = false
+              this.updateBubbleAppearance(bubble)
+              this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
+            } else if (bubble && !bubble.burned) {
+             // 普通泡泡播放三消抖動動畫
+             this.playMatchShakeAnimation(bubble)
+             bubblesWithAnimation.push({ col: m.col, row: m.row })
+             normalBubblesRemoved++
+            }
+         }
+         
+         this.addScore(normalBubblesRemoved * 10)
+         
+         // 播放三消音效
+         this.sound.play('match', { volume: 1 })
+         
+         // 延遲移除泡泡，讓動畫播放（約160ms）
+         this.time.delayedCall(170, () => {
+           for (const item of bubblesWithAnimation) {
+             this.removeGridBubble(item.col, item.row)
+           }
+           
+            // 2. 浮空消除
+            const floatingRemoved = this.removeFloatingBubbles()
+            
+            // 如果有浮空泡泡掉落，分數已在 addScore 中處理
+            if (floatingRemoved > 0) {
+              this.addScore(floatingRemoved * 20)
+            }
+           
+           // 3. Game Over 檢查（吸附後）
+           if (this.checkGameOver()) return
+
+           // 4. 記錄有效發射計數並檢查下壓
+           this.shootCount++
+           if (this.shootCount >= this.SHOOTS_PER_PRESS) {
+             this.shootCount = 0
+             this.pressDownBubbles()
+             // 下壓完成後檢查 Game Over
+             if (this.checkGameOver()) return
+           }
+
+           // 5. 允許再次發射
+           this.currentBubbleSprite.setVisible(true)
+           this.updateCurrentBubble()
+           this.canShoot = true
+           this.canSwap = true
+           
+           // 檢查盤面清空獎勵（所有動畫結束後）
+           this.time.delayedCall(100, () => {
+             if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
+               console.log('盤面已清空，觸發盤面清空獎勵！')
+               this.triggerBoardClearReward()
+             }
+           }, [], this)
+         }, [], this)
+         
+         return
+       }
        
-       // 播放料理完成音效
-       this.sound.play('dish_complete', { volume: 1 })
+        // 如果沒有三消，繼續原來的流程
+        // 2. 浮空消除
+        const floatingRemoved = this.removeFloatingBubbles()
+        
+        // 如果有浮空泡泡掉落，分數已在 addScore 中處理
+        if (floatingRemoved > 0) {
+          this.addScore(floatingRemoved * 20)
+        }
        
-       // 2. 浮空消除
-       const floatingRemoved = this.removeFloatingBubbles()
-       
-       // 如果有浮空泡泡掉落，播放掉落音效
-       if (floatingRemoved > 0) {
-         this.addScore(floatingRemoved * 20)
+       // 如果沒有三消也沒有浮空，播放泡泡吸附音效
+       if (!matchFound && floatingRemoved === 0) {
+         this.sound.play('bubble_hit', { volume: 1 })
        }
 
-       // 檢查 Game Over (可能因為浮空消除導致更多泡泡落下)
+       // 3. Game Over 檢查（吸附後）
        if (this.checkGameOver()) return
 
-       // 記錄有效發射計數並檢查下壓
+       // 4. 記錄有效發射計數並檢查下壓
        this.shootCount++
        if (this.shootCount >= this.SHOOTS_PER_PRESS) {
          this.shootCount = 0
@@ -2741,7 +2871,7 @@ class GameScene extends Phaser.Scene {
          if (this.checkGameOver()) return
        }
 
-        // 恢復發射與交換 (料理完成後的特殊處理)
+        // 5. 允許再次發射
         this.currentBubbleSprite.setVisible(true)
         this.updateCurrentBubble()
         this.canShoot = true
@@ -2754,180 +2884,67 @@ class GameScene extends Phaser.Scene {
             this.triggerBoardClearReward()
           }
         }, [], this)
-        return
      }
 
-      // 1. 三消
-      let matchFound = false
-      const matched = this.findMatches(col, row)
-      if (matched.length >= 3) {
-        matchFound = true
-        let normalBubblesRemoved = 0
-        const bubblesWithAnimation = []
-        
-        // 首先播放動畫
-        for (const m of matched) {
-          const bubble = this.getBubbleAt(m.col, m.row)
-           if (bubble && bubble.frozen) {
-             // 冷凍泡泡只解除冰層
-             bubble.frozen = false
-             this.updateBubbleAppearance(bubble)
-             this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
-           } else if (bubble && !bubble.burned) {
-            // 普通泡泡播放三消抖動動畫
-            this.playMatchShakeAnimation(bubble)
-            bubblesWithAnimation.push({ col: m.col, row: m.row })
-            normalBubblesRemoved++
+   // ===== 料理配方判定與完成 =====
+   checkAndCompleteRecipe(centerCol, centerRow) {
+     const centerBubble = this.getBubbleAt(centerCol, centerRow)
+     if (!centerBubble) return false
+
+     // 取得新泡泡的相鄰格
+     const neighbors = hexNeighbors(centerCol, centerRow, this.currentTopRowOffsetDirection)
+
+       // 優先進行三食材判定
+       let threeIngredientRecipeCompleted = false
+       // 取得中心泡泡的六個鄰居
+       for (let j = 0; j < neighbors.length; j++) {
+         for (let k = j + 1; k < neighbors.length; k++) { // 確保選擇兩個不同的鄰居
+           const neighbor1 = neighbors[j]
+           const neighbor2 = neighbors[k]
+
+           const bubble1 = this.getBubbleAt(neighbor1.col, neighbor1.row)
+           const bubble2 = this.getBubbleAt(neighbor2.col, neighbor2.row)
+
+           if (!bubble1 || !bubble2) continue
+
+           // 檢查泡泡是否為冷凍或燒焦
+           if (centerBubble.frozen || centerBubble.burned ||
+               bubble1.frozen || bubble1.burned ||
+               bubble2.frozen || bubble2.burned) {
+             continue
            }
-        }
-        
-        this.addScore(normalBubblesRemoved * 10)
-        
-        // 播放三消音效
-        this.sound.play('match', { volume: 1 })
-        
-        // 延遲移除泡泡，讓動畫播放（約160ms）
-        this.time.delayedCall(170, () => {
-          for (const item of bubblesWithAnimation) {
-            this.removeGridBubble(item.col, item.row)
-          }
-          
-           // 2. 浮空消除
-           const floatingRemoved = this.removeFloatingBubbles()
-           
-           // 如果有浮空泡泡掉落，分數已在 addScore 中處理
-           if (floatingRemoved > 0) {
-             this.addScore(floatingRemoved * 20)
-           }
-          
-          // 3. Game Over 檢查（吸附後）
-          if (this.checkGameOver()) return
 
-          // 4. 記錄有效發射計數並檢查下壓
-          this.shootCount++
-          if (this.shootCount >= this.SHOOTS_PER_PRESS) {
-            this.shootCount = 0
-            this.pressDownBubbles()
-            // 下壓完成後檢查 Game Over
-            if (this.checkGameOver()) return
-          }
+           const ingredients = [centerBubble.type, bubble1.type, bubble2.type]
+           ingredients.sort()
 
-          // 5. 允許再次發射
-          this.currentBubbleSprite.setVisible(true)
-          this.updateCurrentBubble()
-          this.canShoot = true
-          this.canSwap = true
-          
-          // 檢查盤面清空獎勵（所有動畫結束後）
-          this.time.delayedCall(100, () => {
-            if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
-              console.log('盤面已清空，觸發盤面清空獎勵！')
-              this.triggerBoardClearReward()
-            }
-          }, [], this)
-        }, [], this)
-        
-        return
-      }
-      
-       // 如果沒有三消，繼續原來的流程
-       // 2. 浮空消除
-       const floatingRemoved = this.removeFloatingBubbles()
-       
-       // 如果有浮空泡泡掉落，分數已在 addScore 中處理
-       if (floatingRemoved > 0) {
-         this.addScore(floatingRemoved * 20)
-       }
-      
-      // 如果沒有三消也沒有浮空，播放泡泡吸附音效
-      if (!matchFound && floatingRemoved === 0) {
-        this.sound.play('bubble_hit', { volume: 1 })
-      }
+           for (let i = 0; i < this.currentOrders.length; i++) {
+             const order = this.currentOrders[i]
+             if (order.progress >= order.required) continue
 
-      // 3. Game Over 檢查（吸附後）
-      if (this.checkGameOver()) return
+             const orderIngredients = [...order.ingredients].sort()
 
-      // 4. 記錄有效發射計數並檢查下壓
-      this.shootCount++
-      if (this.shootCount >= this.SHOOTS_PER_PRESS) {
-        this.shootCount = 0
-        this.pressDownBubbles()
-        // 下壓完成後檢查 Game Over
-        if (this.checkGameOver()) return
-      }
+              // 判斷是否為三食材配方
+              if (orderIngredients.length === 3 &&
+                  ingredients[0] === orderIngredients[0] &&
+                  ingredients[1] === orderIngredients[1] &&
+                  ingredients[2] === orderIngredients[2]) {
 
-       // 5. 允許再次發射
-       this.currentBubbleSprite.setVisible(true)
-       this.updateCurrentBubble()
-       this.canShoot = true
-       this.canSwap = true
-       
-       // 檢查盤面清空獎勵（所有動畫結束後）
-       this.time.delayedCall(100, () => {
-         if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
-           console.log('盤面已清空，觸發盤面清空獎勵！')
-           this.triggerBoardClearReward()
-         }
-       }, [], this)
-    }
-
-  // ===== 料理配方判定與完成 =====
-  checkAndCompleteRecipe(centerCol, centerRow) {
-    const centerBubble = this.getBubbleAt(centerCol, centerRow)
-    if (!centerBubble) return false
-
-    // 取得新泡泡的相鄰格
-    const neighbors = hexNeighbors(centerCol, centerRow, this.currentTopRowOffsetDirection)
-
-      // 優先進行三食材判定
-      let threeIngredientRecipeCompleted = false
-      // 取得中心泡泡的六個鄰居
-      for (let j = 0; j < neighbors.length; j++) {
-        for (let k = j + 1; k < neighbors.length; k++) { // 確保選擇兩個不同的鄰居
-          const neighbor1 = neighbors[j]
-          const neighbor2 = neighbors[k]
-
-          const bubble1 = this.getBubbleAt(neighbor1.col, neighbor1.row)
-          const bubble2 = this.getBubbleAt(neighbor2.col, neighbor2.row)
-
-          if (!bubble1 || !bubble2) continue
-
-          // 檢查泡泡是否為冷凍或燒焦
-          if (centerBubble.frozen || centerBubble.burned ||
-              bubble1.frozen || bubble1.burned ||
-              bubble2.frozen || bubble2.burned) {
-            continue
-          }
-
-          const ingredients = [centerBubble.type, bubble1.type, bubble2.type]
-          ingredients.sort()
-
-          for (let i = 0; i < this.currentOrders.length; i++) {
-            const order = this.currentOrders[i]
-            if (order.progress >= order.required) continue
-
-            const orderIngredients = [...order.ingredients].sort()
-
-             // 判斷是否為三食材配方
-             if (orderIngredients.length === 3 &&
-                 ingredients[0] === orderIngredients[0] &&
-                 ingredients[1] === orderIngredients[1] &&
-                 ingredients[2] === orderIngredients[2]) {
-
-               // 料理成功！播放泡泡縮放彈跳動畫後再移除
-               this.playRecipeBounceAnimation(centerCol, centerRow)
-               this.playRecipeBounceAnimation(neighbor1.col, neighbor1.row)
-               this.playRecipeBounceAnimation(neighbor2.col, neighbor2.row)
-               
-               // 延遲移除泡泡，等動畫完成（約140ms）
+                // 【修正】料理成功！先播放泡泡縮放彈跳動畫
+                this.playRecipeBounceAnimation(centerCol, centerRow)
+                this.playRecipeBounceAnimation(neighbor1.col, neighbor1.row)
+                this.playRecipeBounceAnimation(neighbor2.col, neighbor2.row)
+                
+                // 【修正】延遲移除泡泡，等動畫完成（約140ms），然後執行結算
                 this.time.delayedCall(150, () => {
+                  // 確保本次參與料理的泡泡真正被移除
                   this.removeGridBubble(centerCol, centerRow)
                   this.removeGridBubble(neighbor1.col, neighbor1.row)
                   this.removeGridBubble(neighbor2.col, neighbor2.row)
 
+                  // 【修正】泡泡全部移除完成後，再更新
                   if (order.progress < order.required) {
                     order.progress += 1
-                    this.totalCompletedDishCount += 1 // 新增，累計完成料理份數
+                    this.totalCompletedDishCount += 1
                     this.addScore(100)
                   }
 
@@ -2944,75 +2961,127 @@ class GameScene extends Phaser.Scene {
                     this.customerPass()
                     this.currentCustomer.rewardTriggered = true
                   }
+                  
+                  // 【修正】泡泡移除完成後才執行後續遊戲流程
+                  this.completeRecipeAndSettle()
                 }, [], this)
 
-               threeIngredientRecipeCompleted = true
-               return true // 一次發射最多完成一份料理
-            }
-          }
-        }
-      }
+                threeIngredientRecipeCompleted = true
+                return true // 一次發射最多完成一份料理
+             }
+           }
+         }
+       }
 
-      // 如果沒有三食材料理完成，才進行雙食材判定
-      if (!threeIngredientRecipeCompleted) {
-        // 雙食材判定 (保留原流程)
-        for (const n of neighbors) {
-          const neighborBubble = this.getBubbleAt(n.col, n.row)
-          if (!neighborBubble) continue
+       // 如果沒有三食材料理完成，才進行雙食材判定
+       if (!threeIngredientRecipeCompleted) {
+         // 雙食材判定 (保留原流程)
+         for (const n of neighbors) {
+           const neighborBubble = this.getBubbleAt(n.col, n.row)
+           if (!neighborBubble) continue
 
-          const ingredients = [centerBubble.type, neighborBubble.type]
-          ingredients.sort()
+           const ingredients = [centerBubble.type, neighborBubble.type]
+           ingredients.sort()
 
-          // 如果配方中的任一顆泡泡為冷凍或燒焦狀態，則不得完成料理
-          if (centerBubble.frozen || neighborBubble.frozen || centerBubble.burned || neighborBubble.burned) {
-            continue
-          }
+           // 如果配方中的任一顆泡泡為冷凍或燒焦狀態，則不得完成料理
+           if (centerBubble.frozen || neighborBubble.frozen || centerBubble.burned || neighborBubble.burned) {
+             continue
+           }
 
-          for (let i = 0; i < this.currentOrders.length; i++) {
-            const order = this.currentOrders[i]
-            if (order.progress >= order.required) continue
+           for (let i = 0; i < this.currentOrders.length; i++) {
+             const order = this.currentOrders[i]
+             if (order.progress >= order.required) continue
 
-            const orderIngredients = [...order.ingredients].sort()
+             const orderIngredients = [...order.ingredients].sort()
 
-             // 判斷是否為雙食材配方
-             if (orderIngredients.length === 2 && ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
-               // 料理成功！播放泡泡縮放彈跳動畫後再移除
-               this.playRecipeBounceAnimation(centerCol, centerRow)
-               this.playRecipeBounceAnimation(n.col, n.row)
-               
-               // 延遲移除泡泡，等動畫完成（約140ms）
-               this.time.delayedCall(150, () => {
-                 this.removeGridBubble(centerCol, centerRow)
-                 this.removeGridBubble(n.col, n.row)
+              // 判斷是否為雙食材配方
+              if (orderIngredients.length === 2 && ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
+                // 【修正】料理成功！先播放泡泡縮放彈跳動畫
+                this.playRecipeBounceAnimation(centerCol, centerRow)
+                this.playRecipeBounceAnimation(n.col, n.row)
+                
+                // 【修正】延遲移除泡泡，等動畫完成（約140ms），然後執行結算
+                this.time.delayedCall(150, () => {
+                  // 確保本次參與料理的泡泡真正被移除
+                  this.removeGridBubble(centerCol, centerRow)
+                  this.removeGridBubble(n.col, n.row)
 
-                 if (order.progress < order.required) {
-                   order.progress += 1
-                   this.totalCompletedDishCount += 1 // 新增，累計完成料理份數
-                   this.addScore(100)
-                 }
+                  // 【修正】泡泡全部移除完成後，再更新
+                  if (order.progress < order.required) {
+                    order.progress += 1
+                    this.totalCompletedDishCount += 1
+                    this.addScore(100)
+                  }
 
-                 this.updateTaskCards()
-                 if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
-                   this.completedDishNames.push(order.id)
-                   this.updateCompletedDishes()
-                 }
+                  this.updateTaskCards()
+                  if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
+                    this.completedDishNames.push(order.id)
+                    this.updateCompletedDishes()
+                  }
 
-                 const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
-                 if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
-                   console.log('所有訂單完成，觸發顧客成功流程！')
-                   this.customerTimerEvent.remove(false)
-                   this.customerPass()
-                   this.currentCustomer.rewardTriggered = true
-                 }
-               }, [], this)
-               
-               return true
-            }
-          }
-        }
-      }
-    return false
-  }
+                  const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+                  if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
+                    console.log('所有訂單完成，觸發顧客成功流程！')
+                    this.customerTimerEvent.remove(false)
+                    this.customerPass()
+                    this.currentCustomer.rewardTriggered = true
+                  }
+                  
+                  // 【修正】泡泡移除完成後才執行後續遊戲流程
+                  this.completeRecipeAndSettle()
+                }, [], this)
+                
+                return true
+             }
+           }
+         }
+       }
+     return false
+   }
+
+   // 【新增】料理完成後的結算流程（確保料理泡泡完全移除後才執行）
+   completeRecipeAndSettle() {
+     // 播放料理完成音效
+     this.sound.play('dish_complete', { volume: 1 })
+     
+     // 【修正】在浮空消除開始前，料理動畫尚未完成前：
+     // 不可執行浮空判定、下壓、恢復發射等後續流程
+     // 直到此函式被呼叫，才開始執行這些操作
+     
+     // 1. 浮空消除
+     const floatingRemoved = this.removeFloatingBubbles()
+     
+     // 如果有浮空泡泡掉落
+     if (floatingRemoved > 0) {
+       this.addScore(floatingRemoved * 20)
+     }
+
+     // 2. Game Over 檢查
+     if (this.checkGameOver()) return
+
+     // 3. 記錄有效發射計數並檢查下壓
+     this.shootCount++
+     if (this.shootCount >= this.SHOOTS_PER_PRESS) {
+       this.shootCount = 0
+       this.pressDownBubbles()
+       // 下壓完成後檢查 Game Over
+       if (this.checkGameOver()) return
+     }
+
+     // 4. 恢復發射與交換
+     this.currentBubbleSprite.setVisible(true)
+     this.updateCurrentBubble()
+     this.canShoot = true
+     this.canSwap = true
+     
+     // 5. 檢查盤面清空獎勵
+     this.time.delayedCall(100, () => {
+       if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
+         console.log('盤面已清空，觸發盤面清空獎勵！')
+         this.triggerBoardClearReward()
+       }
+     }, [], this)
+   }
 
   // ===== BFS 找同色連通泡泡 =====
   findMatches(col, row) {
