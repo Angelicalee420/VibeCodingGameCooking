@@ -233,7 +233,7 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('icon_customer', 'assets/images/icon_customer.png')
     this.load.image('icon_level', 'assets/images/icon_level.png')
     this.load.image('pot_launcher', 'assets/images/pot_launcher.png')
-    this.load.image('chef', 'assets/images/chef.gif')
+    this.load.image('chef', 'assets/images/chef.png')
     
     // ===== 加載顧客圖片 =====
     this.load.image('customer_01', 'assets/images/customer_01.png')
