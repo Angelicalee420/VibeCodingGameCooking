@@ -714,9 +714,16 @@ class GameScene extends Phaser.Scene {
         this.hasPlayedCountdownWarning = false // 倒數警告音旗標
         this.hasPlayedCurrentCustomerFailSound = false // 當前顧客失敗音旗標，防止重複播放
 
-        // 盤面清空獎勵相關
-        this.isBoardClearRewardTriggered = false // 防止重複觸發盤面清空獎勵
-      }
+         // 盤面清空獎勵相關
+         this.isBoardClearRewardTriggered = false // 防止重複觸發盤面清空獎勵
+
+         // ===== 暫停相關屬性 =====
+         this.isPaused = false // 布爾值，標記遊戲是否暫停
+         this.pauseUI = [] // 儲存暫停選單的所有 UI 元素
+         this.pauseOverlay = null // 儲存半透明黑色遮罩的參考
+         this.pauseMenuBg = null // 儲存菜單背景的參考
+         this.pauseButtons = {} // 儲存三個按鈕的參考
+       }
 
     // ===== 重設所有遊戲狀態 =====
    resetGameState() {
@@ -1407,6 +1414,20 @@ class GameScene extends Phaser.Scene {
          }
        })
 
+     // 綁定 ESC 鍵暫停遊戲
+     this.input.keyboard.on('keydown-ESC', () => {
+       // 檢查遊戲是否已經 Game Over
+       if (this.isGameOver) {
+         return // 遊戲已結束，忽略 ESC 按鍵
+       }
+       
+       // 檢查目前是否暫停
+       if (this.isPaused) {
+         this.resumeGame() // 已暫停，執行恢復
+       } else {
+         this.pauseGame() // 未暫停，執行暫停
+       }
+     })
 
 
 
@@ -1553,6 +1574,253 @@ class GameScene extends Phaser.Scene {
       this.time.delayedCall(500, () => {
         this.showCustomerNotification('arrival')
       })
+    }
+
+    // ===== 暫停功能相關函數 =====
+
+    // 暫停遊戲並顯示暫停菜單
+    pauseGame() {
+      // 檢查是否已經暫停
+      if (this.isPaused) {
+        return
+      }
+
+      // 設定暫停狀態
+      this.isPaused = true
+
+      // 暫停計時器
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = true
+      }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.paused = true
+      }
+
+      // 暫停所有 Tween 動畫
+      this.tweens.pauseAll()
+
+      // 暫停背景音樂
+      if (this.bgmSound && this.bgmSound.isPlaying) {
+        this.bgmSound.pause()
+      }
+
+      // 禁止玩家操作
+      this.canShoot = false
+      this.canSwap = false
+
+      // 建立暫停 UI
+      this.createPauseUI()
+    }
+
+    // 建立暫停選單的完整視覺介面
+    createPauseUI() {
+      // 檢查是否已經建立過
+      if (this.pauseUI.length > 0) {
+        return
+      }
+
+      // 元素 1：半透明黑色遮罩
+      this.pauseOverlay = this.add.rectangle(400, 300, 800, 600, 0x000000, 0.7)
+        .setOrigin(0.5)
+        .setDepth(50)
+        .setInteractive() // 阻止玩家點擊穿透
+      this.pauseUI.push(this.pauseOverlay)
+
+      // 元素 2：菜單背景
+      this.pauseMenuBg = this.add.rectangle(400, 300, 400, 350, 0x444444)
+        .setOrigin(0.5)
+        .setDepth(51)
+        .setStrokeStyle(3, 0x0066cc)
+      this.pauseUI.push(this.pauseMenuBg)
+
+      // 元素 3：標題文字
+      const titleText = this.add.text(400, 150, '遊戲暫停', {
+        fontSize: '32px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(52)
+      this.pauseUI.push(titleText)
+
+      // 初始化 pauseButtons 物件
+      this.pauseButtons = {}
+
+      // 元素 4：返回遊戲按鈕（綠色）
+      const resumeBtn = this.add.rectangle(400, 240, 200, 50, 0x00aa00)
+        .setOrigin(0.5)
+        .setDepth(52)
+        .setStrokeStyle(2, 0xffffff)
+        .setInteractive({ useHandCursor: true })
+      resumeBtn.on('pointerdown', () => this.resumeGame())
+      this.pauseUI.push(resumeBtn)
+      this.pauseButtons.resume = resumeBtn
+
+      const resumeText = this.add.text(400, 240, '返回遊戲', {
+        fontSize: '18px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(52)
+      this.pauseUI.push(resumeText)
+
+      // 元素 5：重新開始按鈕（橙色）
+      const restartBtn = this.add.rectangle(400, 310, 200, 50, 0xff8800)
+        .setOrigin(0.5)
+        .setDepth(52)
+        .setStrokeStyle(2, 0xffffff)
+        .setInteractive({ useHandCursor: true })
+      restartBtn.on('pointerdown', () => this.restartGame())
+      this.pauseUI.push(restartBtn)
+      this.pauseButtons.restart = restartBtn
+
+      const restartText = this.add.text(400, 310, '重新開始', {
+        fontSize: '18px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(52)
+      this.pauseUI.push(restartText)
+
+      // 元素 6：返回首頁按鈕（紅色）
+      const homeBtn = this.add.rectangle(400, 380, 200, 50, 0xcc0000)
+        .setOrigin(0.5)
+        .setDepth(52)
+        .setStrokeStyle(2, 0xffffff)
+        .setInteractive({ useHandCursor: true })
+      homeBtn.on('pointerdown', () => this.backToStartScene())
+      this.pauseUI.push(homeBtn)
+      this.pauseButtons.home = homeBtn
+
+      const homeText = this.add.text(400, 380, '返回首頁', {
+        fontSize: '18px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(52)
+      this.pauseUI.push(homeText)
+    }
+
+    // 恢復遊戲
+    resumeGame() {
+      // 檢查是否未暫停
+      if (!this.isPaused) {
+        return
+      }
+
+      // 設定為非暫停狀態
+      this.isPaused = false
+
+      // 銷毀暫停 UI
+      this.destroyPauseUI()
+
+      // 恢復計時器
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = false
+      }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.paused = false
+      }
+
+      // 恢復所有 Tween 動畫
+      this.tweens.resumeAll()
+
+      // 恢復背景音樂
+      if (this.bgmSound && !this.bgmSound.isPlaying) {
+        this.bgmSound.resume()
+      }
+
+      // 允許玩家操作
+      this.canShoot = true
+      this.canSwap = true
+    }
+
+    // 完全重新開始遊戲
+    restartGame() {
+      // 設定為非暫停狀態
+      this.isPaused = false
+
+      // 停止並完全清除所有計時器
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.remove()
+        this.customerTimerEvent = null
+      }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.remove()
+        this.playTimerEvent = null
+      }
+
+      // 停止並殺死所有 Tween 動畫
+      this.tweens.killAll()
+
+      // 停止所有音效並銷毀背景音樂
+      this.sound.stopAll()
+      if (this.bgmSound) {
+        this.bgmSound.destroy()
+        this.bgmSound = null
+      }
+
+      // 銷毀暫停 UI
+      this.destroyPauseUI()
+
+      // 移除 ESC 鍵盤監聽
+      this.input.keyboard.off('keydown-ESC')
+
+      // 重新啟動場景
+      this.scene.restart()
+    }
+
+    // 完全清除遊戲並返回首頁
+    backToStartScene() {
+      // 設定為非暫停狀態
+      this.isPaused = false
+
+      // 停止並完全清除所有計時器
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.remove()
+        this.customerTimerEvent = null
+      }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.remove()
+        this.playTimerEvent = null
+      }
+
+      // 停止並殺死所有 Tween 動畫
+      this.tweens.killAll()
+
+      // 停止所有音效並銷毀背景音樂
+      this.sound.stopAll()
+      if (this.bgmSound) {
+        this.bgmSound.destroy()
+        this.bgmSound = null
+      }
+
+      // 銷毀暫停 UI
+      this.destroyPauseUI()
+
+      // 移除 ESC 鍵盤監聽
+      this.input.keyboard.off('keydown-ESC')
+
+      // 停止當前場景後啟動首頁場景
+      this.scene.stop()
+      this.scene.start('StartScene')
+    }
+
+    // 完全銷毀暫停菜單的所有 UI 元素
+    destroyPauseUI() {
+      // 檢查 pauseUI 陣列是否包含元素
+      if (this.pauseUI.length > 0) {
+        for (const element of this.pauseUI) {
+          if (element) {
+            element.destroy()
+          }
+        }
+        this.pauseUI = [] // 清空陣列
+      }
+
+      // 重設所有相關參考
+      this.pauseOverlay = null
+      this.pauseMenuBg = null
+      this.pauseButtons = {}
     }
 
   // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
