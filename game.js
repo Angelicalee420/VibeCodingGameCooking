@@ -716,54 +716,68 @@ class GameScene extends Phaser.Scene {
 
         // 盤面清空獎勵相關
         this.isBoardClearRewardTriggered = false // 防止重複觸發盤面清空獎勵
-      }
+
+        // 暫停相關屬性
+        this.isPaused = false // 遊戲是否已暫停
+        this.pauseMenuOpen = false // 暫停菜單是否開啟
+        this.pauseOverlay = null // 暫停時的半透明遮罩
+        this.pauseMenuElements = [] // 暫停菜單的所有元素
+        this.pausedBgmSound = null // 記錄暫停前播放的背景音樂
+       }
 
     // ===== 重設所有遊戲狀態 =====
-   resetGameState() {
-     this.currentBubbleType = 'rice'
-     this.nextBubbleType = 'meat'
-     this.canShoot = true
-     this.canSwap = true
-     this.grid = []
-     this.flyingBubble = null
-     this.isGameOver = false
-     this.score = 0
-     this.customerCount = 0
-     this.comboCount = 0
-     this.customerSuccessCount = 0
-     this.lastScoredDish = null
-     this.currentOrders = []
-     this.completedDishes = []
-     this.completedDishNames = []
-     this.totalCompletedDishCount = 0 // 重設整局完成料理份數
-     this.currentCustomer = null
-     this.customerTimer = 30
-     this.customerTimerEvent = null
-     this.shootCount = 0
-     this.isCustomerTransitioning = false
-     this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
-
-     // 本局遊玩時間相關
-     this.sessionSeconds = 0 // 重設為 0
-     if (this.playTimerEvent) {
-       this.playTimerEvent.remove(false)
-       this.playTimerEvent = null
-     }
+    resetGameState() {
+      this.currentBubbleType = 'rice'
+      this.nextBubbleType = 'meat'
+      this.canShoot = true
+      this.canSwap = true
+      this.grid = []
+      this.flyingBubble = null
+      this.isGameOver = false
+      this.score = 0
+      this.customerCount = 0
+      this.comboCount = 0
+      this.customerSuccessCount = 0
+      this.lastScoredDish = null
+      this.currentOrders = []
+      this.completedDishes = []
+      this.completedDishNames = []
+      this.totalCompletedDishCount = 0 // 重設整局完成料理份數
+      this.currentCustomer = null
+      this.customerTimer = 30
+      this.customerTimerEvent = null
+      this.shootCount = 0
+      this.isCustomerTransitioning = false
+      this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
 
       // 本局遊玩時間相關
-      this.sessionSeconds = 0 // 本局累計秒數
-      this.hudTimeText = null // HUD 時間文字引用
-      this.playTimerEvent = null // 遊玩時間計時器引用
-
-       // 重設音效相關狀態
-        this.hasPlayedGameOverSound = false
-        this.lastSettlementResult = null
-        this.hasPlayedCountdownWarning = false
-        this.hasPlayedCurrentCustomerFailSound = false
-        
-        // 重設盤面清空獎勵狀態
-        this.isBoardClearRewardTriggered = false
+      this.sessionSeconds = 0 // 重設為 0
+      if (this.playTimerEvent) {
+        this.playTimerEvent.remove(false)
+        this.playTimerEvent = null
       }
+
+       // 本局遊玩時間相關
+       this.sessionSeconds = 0 // 本局累計秒數
+       this.hudTimeText = null // HUD 時間文字引用
+       this.playTimerEvent = null // 遊玩時間計時器引用
+
+        // 重設音效相關狀態
+         this.hasPlayedGameOverSound = false
+         this.lastSettlementResult = null
+         this.hasPlayedCountdownWarning = false
+         this.hasPlayedCurrentCustomerFailSound = false
+         
+         // 重設盤面清空獎勵狀態
+         this.isBoardClearRewardTriggered = false
+
+         // 重設暫停相關狀態
+         this.isPaused = false
+         this.pauseMenuOpen = false
+         this.pauseOverlay = null
+         this.pauseMenuElements = []
+         this.pausedBgmSound = null
+       }
 
     // ===== 顯示客户通知訊息 =====
     showCustomerNotification(messageType) {
@@ -863,37 +877,39 @@ class GameScene extends Phaser.Scene {
     }
 
     // ===== 清除通知 =====
-    clearNotification() {
-      // 停止所有進行中的動畫
-      this.notificationTweens.forEach(tween => {
-        if (tween && tween.isPlaying()) {
-          tween.stop()
-        }
-      })
-      this.notificationTweens = []
+     clearNotification() {
+       // 停止所有進行中的動畫
+       this.notificationTweens.forEach(tween => {
+         if (tween && tween.isPlaying()) {
+           tween.stop()
+         }
+       })
+       this.notificationTweens = []
 
-      // 完全銷毀背景矩形
-      if (this.notificationBg) {
-        this.notificationBg.destroy()
-        this.notificationBg = null
-      }
+       // 完全銷毀背景矩形
+       if (this.notificationBg) {
+         this.notificationBg.destroy()
+         this.notificationBg = null
+       }
 
-      // 完全銷毀文字
-      if (this.notificationText) {
-        this.notificationText.destroy()
-        this.notificationText = null
-      }
+       // 完全銷毀文字
+       if (this.notificationText) {
+         this.notificationText.destroy()
+         this.notificationText = null
+       }
 
-      // 重設通知活動狀態
-      this.isNotificationActive = false
+       // 重設通知活動狀態
+       this.isNotificationActive = false
 
-      // 恢復遊戲控制
-      this.canShoot = true
-      this.canSwap = true
-      if (this.customerTimerEvent) {
-        this.customerTimerEvent.paused = false
-      }
-    }
+       // 恢復遊戲控制（只在未暫停時恢復）
+       if (!this.isPaused) {
+         this.canShoot = true
+         this.canSwap = true
+         if (this.customerTimerEvent) {
+           this.customerTimerEvent.paused = false
+         }
+       }
+     }
 
 
   // ===== 觸發顧客成功獎勵 =====
@@ -1407,10 +1423,20 @@ class GameScene extends Phaser.Scene {
          }
        })
 
+     // 綁定 ESC 鍵暫停
+     this.input.keyboard.on('keydown-ESC', () => {
+       // 只在遊戲正常進行且未暫停時開啟暫停菜單
+       // 如果已暫停，則按 ESC 相當於按下「返回遊戲」
+       if (!this.isGameOver && !this.isCustomerTransitioning) {
+         if (!this.isPaused) {
+           this.pauseGame()
+         } else if (this.pauseMenuOpen) {
+           this.resumeGame()
+         }
+       }
+     })
 
-
-
-    this.customerImageContainer = this.add.container(695, 97)
+     this.customerImageContainer = this.add.container(695, 97)
 
     this.customerNameText = this.add.text(700, 215, '', {
       fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
@@ -3670,16 +3696,285 @@ class GameScene extends Phaser.Scene {
      homeButtonText.on('pointerdown', onHomeClick)
    }
 
-  // ===== 遊戲更新迴圈 =====
-  update(time, delta) {
-    if (this.isGameOver) return
-    if (this.isCustomerTransitioning) return
+   // ===== 暫停遊戲 =====
+   pauseGame() {
+     // 不在 Game Over 或顧客轉換時暫停，但允許在通知期間暫停
+     if (this.isPaused || this.isGameOver || this.isCustomerTransitioning) return
 
-    // 更新飛行泡泡
-    this.updateFlyingBubble(delta)
+     this.isPaused = true
+     this.pauseMenuOpen = true
 
-     // 繪製瞄準線（僅在可射擊且無飛行泡泡時）
-     this.drawAimLine()
+     // 禁止發射和交換
+     this.canShoot = false
+     this.canSwap = false
+
+     // 暫停顧客倒數計時
+     if (this.customerTimerEvent) {
+       this.customerTimerEvent.paused = true
+     }
+
+     // 暫停遊玩時間計時
+     if (this.playTimerEvent) {
+       this.playTimerEvent.paused = true
+     }
+
+     // 暫停背景音樂（不銷毀）
+     if (this.bgmSound && this.bgmSound.isPlaying) {
+       this.pausedBgmSound = this.bgmSound
+       this.bgmSound.pause()
+     }
+
+     // 暫停所有飛行中的泡泡動畫與聲音
+     this.physics.pause()
+
+     // 暫停所有 Tweens（動畫）
+     this.tweens.pauseAll()
+
+     // 顯示暫停菜單
+     this.showPauseMenu()
+   }
+
+   // ===== 恢復遊戲 =====
+   resumeGame() {
+     if (!this.isPaused || !this.pauseMenuOpen) return
+
+     this.isPaused = false
+     this.pauseMenuOpen = false
+
+     // 關閉暫停菜單
+     this.closePauseMenu()
+
+     // 恢復發射和交換（只在沒有活動通知時恢復）
+     if (!this.isNotificationActive) {
+       this.canShoot = true
+       this.canSwap = true
+     }
+
+     // 恢復顧客倒數計時
+     if (this.customerTimerEvent) {
+       this.customerTimerEvent.paused = false
+     }
+
+     // 恢復遊玩時間計時
+     if (this.playTimerEvent) {
+       this.playTimerEvent.paused = false
+     }
+
+     // 恢復背景音樂
+     if (this.pausedBgmSound && !this.pausedBgmSound.isPlaying) {
+       this.pausedBgmSound.resume()
+       this.pausedBgmSound = null
+     }
+
+     // 恢復物理引擎
+     this.physics.resume()
+
+     // 恢復所有 Tweens
+     this.tweens.resumeAll()
+   }
+
+   // ===== 重新開始遊戲 =====
+   restartGame() {
+     // 停止所有音效和計時器
+     this.cleanupGameScene()
+
+     // 重新啟動場景
+     this.scene.restart()
+   }
+
+   // ===== 返回首頁 =====
+   goToStartScene() {
+     // 停止所有音效和計時器
+     this.cleanupGameScene()
+
+     // 切換到 StartScene
+     this.scene.start('StartScene')
+   }
+
+   // ===== 清理遊戲場景的資源 =====
+   cleanupGameScene() {
+     // 清除通知
+     this.clearNotification()
+
+     // 停止背景音樂
+     if (this.bgmSound) {
+       if (this.bgmSound.isPlaying) {
+         this.bgmSound.stop()
+       }
+       this.bgmSound.destroy()
+       this.bgmSound = null
+     }
+
+     // 停止已暫停的音樂實例
+     if (this.pausedBgmSound) {
+       this.pausedBgmSound.stop()
+       this.pausedBgmSound.destroy()
+       this.pausedBgmSound = null
+     }
+
+     // 停止所有其他音效
+     const allSounds = this.sound.sounds
+     for (let i = allSounds.length - 1; i >= 0; i--) {
+       const sound = allSounds[i]
+       if (sound && sound.isPlaying) {
+         sound.stop()
+       }
+     }
+
+     // 清除所有計時器
+     if (this.customerTimerEvent) {
+       this.customerTimerEvent.remove(false)
+       this.customerTimerEvent = null
+     }
+     if (this.playTimerEvent) {
+       this.playTimerEvent.remove(false)
+       this.playTimerEvent = null
+     }
+
+     // 清除所有動畫
+     this.tweens.killAll()
+
+     // 清除暫停菜單
+     this.closePauseMenu()
+
+     // 取消暫停狀態
+     this.physics.resume()
+     this.tweens.resumeAll()
+   }
+
+   // ===== 顯示暫停菜單 =====
+   showPauseMenu() {
+     if (this.pauseMenuOpen) return // 防止重複建立
+
+     // 建立半透明遮罩
+     this.pauseOverlay = this.add.graphics()
+     this.pauseOverlay.fillStyle(0x000000, 0.6)
+     this.pauseOverlay.fillRect(0, 0, 800, 600)
+     this.pauseOverlay.setDepth(30)
+     this.pauseMenuElements.push(this.pauseOverlay)
+
+     // 建立菜單背景（中央白框）
+     const menuBg = this.add.graphics()
+     menuBg.fillStyle(0x2c3e50, 1)
+     menuBg.fillRoundedRect(200, 150, 400, 300, 16)
+     menuBg.lineStyle(2, 0x3498db, 1)
+     menuBg.strokeRoundedRect(200, 150, 400, 300, 16)
+     menuBg.setDepth(31)
+     this.pauseMenuElements.push(menuBg)
+
+     // 標題「遊戲暫停」
+     const titleText = this.add.text(400, 190, '遊戲暫停', {
+       fontSize: '32px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(32)
+     this.pauseMenuElements.push(titleText)
+
+     // 三個按鈕設定
+     const buttonWidth = 200
+     const buttonHeight = 45
+     const buttonX = 400
+     const buttonStartY = 260
+
+     // 按鈕文字樣式
+     const buttonTextStyle = {
+       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+     }
+
+     // 「返回遊戲」按鈕
+     const resumeButtonBg = this.add.graphics()
+     resumeButtonBg.fillStyle(0x3498db, 1)
+     resumeButtonBg.fillRoundedRect(buttonX - buttonWidth / 2, buttonStartY, buttonWidth, buttonHeight, 8)
+     resumeButtonBg.lineStyle(2, 0xffffff, 1)
+     resumeButtonBg.strokeRoundedRect(buttonX - buttonWidth / 2, buttonStartY, buttonWidth, buttonHeight, 8)
+     resumeButtonBg.setDepth(31)
+     resumeButtonBg.setInteractive(
+       new Phaser.Geom.Rectangle(buttonX - buttonWidth / 2, buttonStartY, buttonWidth, buttonHeight),
+       Phaser.Geom.Rectangle.Contains
+     )
+     this.pauseMenuElements.push(resumeButtonBg)
+
+     const resumeButtonText = this.add.text(buttonX, buttonStartY + buttonHeight / 2, '返回遊戲', buttonTextStyle)
+       .setOrigin(0.5).setDepth(32)
+     resumeButtonText.setInteractive(
+       new Phaser.Geom.Rectangle(buttonX - buttonWidth / 2, buttonStartY, buttonWidth, buttonHeight),
+       Phaser.Geom.Rectangle.Contains
+     )
+     this.pauseMenuElements.push(resumeButtonText)
+
+     resumeButtonBg.on('pointerdown', () => this.resumeGame())
+     resumeButtonText.on('pointerdown', () => this.resumeGame())
+
+     // 「重新開始」按鈕
+     const restartButtonBg = this.add.graphics()
+     restartButtonBg.fillStyle(0xe67e22, 1)
+     restartButtonBg.fillRoundedRect(buttonX - buttonWidth / 2, buttonStartY + 60, buttonWidth, buttonHeight, 8)
+     restartButtonBg.lineStyle(2, 0xffffff, 1)
+     restartButtonBg.strokeRoundedRect(buttonX - buttonWidth / 2, buttonStartY + 60, buttonWidth, buttonHeight, 8)
+     restartButtonBg.setDepth(31)
+     restartButtonBg.setInteractive(
+       new Phaser.Geom.Rectangle(buttonX - buttonWidth / 2, buttonStartY + 60, buttonWidth, buttonHeight),
+       Phaser.Geom.Rectangle.Contains
+     )
+     this.pauseMenuElements.push(restartButtonBg)
+
+     const restartButtonText = this.add.text(buttonX, buttonStartY + 60 + buttonHeight / 2, '重新開始', buttonTextStyle)
+       .setOrigin(0.5).setDepth(32)
+     restartButtonText.setInteractive(
+       new Phaser.Geom.Rectangle(buttonX - buttonWidth / 2, buttonStartY + 60, buttonWidth, buttonHeight),
+       Phaser.Geom.Rectangle.Contains
+     )
+     this.pauseMenuElements.push(restartButtonText)
+
+     restartButtonBg.on('pointerdown', () => this.restartGame())
+     restartButtonText.on('pointerdown', () => this.restartGame())
+
+     // 「返回首頁」按鈕
+     const homeButtonBg = this.add.graphics()
+     homeButtonBg.fillStyle(0xe74c3c, 1)
+     homeButtonBg.fillRoundedRect(buttonX - buttonWidth / 2, buttonStartY + 120, buttonWidth, buttonHeight, 8)
+     homeButtonBg.lineStyle(2, 0xffffff, 1)
+     homeButtonBg.strokeRoundedRect(buttonX - buttonWidth / 2, buttonStartY + 120, buttonWidth, buttonHeight, 8)
+     homeButtonBg.setDepth(31)
+     homeButtonBg.setInteractive(
+       new Phaser.Geom.Rectangle(buttonX - buttonWidth / 2, buttonStartY + 120, buttonWidth, buttonHeight),
+       Phaser.Geom.Rectangle.Contains
+     )
+     this.pauseMenuElements.push(homeButtonBg)
+
+     const homeButtonText = this.add.text(buttonX, buttonStartY + 120 + buttonHeight / 2, '返回首頁', buttonTextStyle)
+       .setOrigin(0.5).setDepth(32)
+     homeButtonText.setInteractive(
+       new Phaser.Geom.Rectangle(buttonX - buttonWidth / 2, buttonStartY + 120, buttonWidth, buttonHeight),
+       Phaser.Geom.Rectangle.Contains
+     )
+     this.pauseMenuElements.push(homeButtonText)
+
+     homeButtonBg.on('pointerdown', () => this.goToStartScene())
+     homeButtonText.on('pointerdown', () => this.goToStartScene())
+   }
+
+   // ===== 關閉暫停菜單 =====
+   closePauseMenu() {
+     // 銷毀所有暫停菜單元素
+     for (const element of this.pauseMenuElements) {
+       if (element && !element.isDestroyed) {
+         element.destroy()
+       }
+     }
+     this.pauseMenuElements = []
+     this.pauseOverlay = null
+   }
+
+   // ===== 遊戲更新迴圈 =====
+   update(time, delta) {
+     if (this.isGameOver) return
+     if (this.isCustomerTransitioning) return
+     if (this.isPaused) return // 暫停時不更新遊戲
+
+     // 更新飛行泡泡
+     this.updateFlyingBubble(delta)
+
+      // 繪製瞄準線（僅在可射擊且無飛行泡泡時）
+      this.drawAimLine()
    }
 
   // ===== 隨機清除最多 5 個燒焦泡泡獎勵 (小朋友) =====
