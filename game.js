@@ -1,302 +1,4269 @@
 /**
- * 料理泡泡龍遊戲骨架
+ * 料理泡泡龍遊戲
  * 包含狀態列、泡泡區、顧客點餐區、發射區
+ * 完整泡泡龍核心玩法：六角盤面、發射、三消、浮空消除、Game Over
  */
+
+// ===== 常數定義 =====
+const BUBBLE_RADIUS = 18.88
+const GAME_AREA_LEFT = 0
+const GAME_AREA_RIGHT = 580
+const GAME_AREA_TOP = 60
+const GAME_AREA_BOTTOM = 520
+const FAIL_LINE_Y = 460
+const LAUNCHER_X = 300
+const LAUNCHER_Y = 565
+const BUBBLE_SPEED = 700
+
+// 六角格水平間距 = 直徑；垂直間距 = 半徑 * √3
+// ===== 顧客資料 =====
+const CUSTOMERS = [
+  { id: 'customer_01', name: '上班族', image: '🧑‍💼', rewardType: 'unfreezeBubbles' },
+  { id: 'customer_02', name: '女學生', image: '👩‍🎓', rewardType: 'clearBottomBubbles' },
+  { id: 'customer_03', name: '老爺爺', image: '👴', rewardType: 'smallExplosion' },
+  { id: 'customer_04', name: '運動員', image: '⛹️', rewardType: 'prioritizeFrozenBurned' },
+  { id: 'customer_05', name: '小朋友', image: '🧒', rewardType: 'clearRandomBurnedBubbles' } // 保留，暫不設定效果
+]
+
+// 顧客獎勵類型定義
+const CUSTOMER_REWARD_TYPES = {
+  unfreezeBubbles: '解凍冷凍泡泡',
+  clearBottomBubbles: '清除最底部泡泡',
+  smallExplosion: '小範圍爆炸',
+  prioritizeFrozenBurned: '優先清除冷凍或燒焦泡泡',
+  clearRandomBurnedBubbles: '隨機清除最多 5 個燒焦泡泡，不足不補'
+}
+
+const HEX_COL_W = BUBBLE_RADIUS * 2
+const HEX_ROW_H = BUBBLE_RADIUS * Math.sqrt(3)
+
+let globalGridOffsetX = 0 // 將 globalGridOffsetX 宣告為全域變數，並在 initGrid 中初始化
+
+// 泡泡種類
+const BUBBLE_TYPES = ['rice', 'meat', 'fish', 'vegetable', 'egg']
+const BUBBLE_COLORS = {
+  rice:      0xf5e642,   // 黃（飯）
+  meat:      0xe74c3c,   // 紅（肉）
+  fish:      0x3498db,   // 藍（魚）
+  vegetable: 0x2ecc71,   // 綠（菜）
+  egg:       0xf39c12    // 橙（蛋）
+}
+const BUBBLE_LABELS = {
+  rice: '飯', meat: '肉', fish: '魚', vegetable: '菜', egg: '蛋'
+}
+
+// 客户狀態通知訊息
+const CUSTOMER_NOTIFICATIONS = {
+  arrival: [
+    '今天的業績自己走進來了！',
+    '新的挑戰送上門！',
+    '廚房準備開戰！',
+    '希望鍋子今天給點力！',
+    '又有人來考驗廚藝了！'
+  ],
+  success: [
+    '這次可以開分店了！',
+    '招牌菜再次守住面子！',
+    '老闆今天有兩把刷子！',
+    '今天的鍋子很爭氣！',
+    '廚神模式發動！'
+  ],
+  angry: [
+    '今天 Google 評論危險了…',
+    '鍋子表示：不是我的錯！',
+    '這次真的翻車了…',
+    '速度輸給了肚子…',
+    '訂單先跑一步了！'
+  ],
+  sad: [
+    '今天的鍋子有點難過…',
+    '差一口就是幸福…',
+    '這次留下了一點點遺憾…',
+    '廚房安靜了三秒鐘…',
+    '下次一定能扳回一城！'
+  ]
+}
+
+// 料理食材 Emoji
+const INGREDIENT_EMOJIS = {
+  rice: '🍚',
+  meat: '🥩',
+  fish: '🐟',
+  vegetable: '🥬',
+  egg: '🥚'
+}
+
+// 料理資料
+const RECIPES_BASIC = [
+  { id: 'dish_rice_egg', name: '蛋炒飯', ingredients: ['rice', 'egg'], image: 'dish_rice_egg.png' },
+  { id: 'dish_rice_vegetable', name: '上海菜飯', ingredients: ['rice', 'vegetable'], image: 'dish_rice_vegetable.png' },
+  { id: 'dish_rice_fish', name: '鮮魚粥', ingredients: ['rice', 'fish'], image: 'dish_rice_fish.png' },
+  { id: 'dish_rice_meat', name: '滷肉飯', ingredients: ['rice', 'meat'], image: 'dish_rice_meat.png' },
+  { id: 'dish_egg_vegetable', name: '茶碗蒸', ingredients: ['egg', 'vegetable'], image: 'dish_egg_vegetable.png' },
+  { id: 'dish_egg_fish', name: '玉子燒', ingredients: ['egg', 'fish'], image: 'dish_egg_fish.png' },
+  { id: 'dish_egg_meat', name: '滑蛋牛肉', ingredients: ['egg', 'meat'], image: 'dish_egg_meat.png' },
+  { id: 'dish_vegetable_fish', name: '酸菜魚', ingredients: ['vegetable', 'fish'], image: 'dish_vegetable_fish.png' },
+  { id: 'dish_vegetable_meat', name: '青椒炒肉', ingredients: ['vegetable', 'meat'], image: 'dish_vegetable_meat.png' },
+  { id: 'dish_fish_meat', name: '培根魚捲', ingredients: ['fish', 'meat'], image: 'dish_fish_meat.png' }
+]
+
+const RECIPES_ADVANCED = [
+  { id: 'dish_rice_egg_vegetable', name: '石鍋拌飯', ingredients: ['rice', 'egg', 'vegetable'], image: 'dish_rice_egg_vegetable.png' },
+  { id: 'dish_rice_egg_fish', name: '蛋包魚飯', ingredients: ['rice', 'egg', 'fish'], image: 'dish_rice_egg_fish.png' },
+  { id: 'dish_rice_egg_meat', name: '豬排丼', ingredients: ['rice', 'egg', 'meat'], image: 'dish_rice_egg_meat.png' },
+  { id: 'dish_rice_vegetable_fish', name: '米漢堡', ingredients: ['rice', 'vegetable', 'fish'], image: 'dish_rice_vegetable_fish.png' },
+  { id: 'dish_rice_vegetable_meat', name: '生菜包肉', ingredients: ['rice', 'vegetable', 'meat'], image: 'dish_rice_vegetable_meat.png' },
+  { id: 'dish_rice_fish_meat', name: '海陸燉飯', ingredients: ['rice', 'fish', 'meat'], image: 'dish_rice_fish_meat.png' },
+  { id: 'dish_egg_vegetable_fish', name: '魚肉鹹派', ingredients: ['egg', 'vegetable', 'fish'], image: 'dish_egg_vegetable_fish.png' },
+  { id: 'dish_egg_vegetable_meat', name: '漢堡排', ingredients: ['egg', 'vegetable', 'meat'], image: 'dish_egg_vegetable_meat.png' },
+  { id: 'dish_egg_fish_meat', name: '大阪燒', ingredients: ['egg', 'fish', 'meat'], image: 'dish_egg_fish_meat.png' },
+  { id: 'dish_vegetable_fish_meat', name: '海陸涼拌', ingredients: ['vegetable', 'fish', 'meat'], image: 'dish_vegetable_fish_meat.png' }
+]
+
+// ===== 輔助函式 =====
+function randomType() {
+  return BUBBLE_TYPES[Math.floor(Math.random() * BUBBLE_TYPES.length)]
+}
+
+// 六角格中心座標（row=0 為最頂列）
+// globalGridOffsetX 會在 initGrid 中根據遊戲區域寬度動態計算
+function hexToWorld(col, row, offsetDirection = 0) {
+  const adjustedRow = row + offsetDirection;
+  const offsetX = (adjustedRow % 2 === 1) ? HEX_COL_W / 2 : 0
+  const x = globalGridOffsetX + BUBBLE_RADIUS + col * HEX_COL_W + offsetX
+  const y = GAME_AREA_TOP + BUBBLE_RADIUS + row * HEX_ROW_H
+  return { x, y }
+}
+
+// 世界座標 → 最近六角格（col, row）
+function worldToHex(wx, wy, offsetDirection = 0) {
+  const row = Math.round((wy - GAME_AREA_TOP - BUBBLE_RADIUS) / HEX_ROW_H);
+  const adjustedRow = row + offsetDirection;
+  const offsetX = (adjustedRow % 2 === 1) ? HEX_COL_W / 2 : 0
+  // 注意這裡也要用 globalGridOffsetX
+  const col = Math.round((wx - globalGridOffsetX - BUBBLE_RADIUS - offsetX) / HEX_COL_W)
+  return { col, row }
+}
+
+// 某列最大欄數
+// 某列最大欄數 (根據交錯方向決定 14 或 15 顆)
+function maxColsForRow(row, offsetDirection = 0) {
+  const adjustedRow = row + offsetDirection;
+  return (adjustedRow % 2 === 0) ? 15 : 14;
+}
+
+// 六角鄰居（6 方向）
+function hexNeighbors(col, row, offsetDirection = 0) {
+  const adjustedRow = row + offsetDirection;
+  const isOdd = adjustedRow % 2 === 1
+
+  return [
+    { col: col - 1, row },
+    { col: col + 1, row },
+    { col, row: row - 1 },
+    { col, row: row + 1 },
+    { col: col + (isOdd ? 1 : -1), row: row - 1 },
+    { col: col + (isOdd ? 1 : -1), row: row + 1 }
+  ]
+}
+
+// ===== 開機場景（只載入必要資源） =====
+class BootScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'BootScene' })
+  }
+
+  preload() {
+    // BootScene 只負責載入 Loading 與 Intro 畫面立即需要的必要資源
+    this.load.image('bg_main', 'assets/images/bg_main.png')
+    this.load.image('chef_run', 'assets/images/chef_run.png')
+    this.load.image('intro', 'assets/images/intro.png')
+  }
+
+  create() {
+    // 設定背景色
+    this.cameras.main.setBackgroundColor('#1a1a2e')
+
+    // BootScene 載入完成，直接切換到 LoadingScene
+    this.scene.start('LoadingScene')
+  }
+}
+
+// ===== 載入場景（進度條顯示） =====
+class LoadingScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'LoadingScene' })
+    this.hasTransitioned = false // 防止重複切換場景
+    // 儲存 UI 元素的引用
+    this.bg = null
+    this.progressBarBorder = null
+    this.progressBarFill = null
+    this.chefRunner = null
+    this.percentageText = null
+    this.loadingText = null
+  }
+
+  preload() {
+    // 設定背景色 (立即顯示)
+    this.cameras.main.setBackgroundColor('#1a1a2e')
+
+    // 顯示 bg_main 作為背景（已由 BootScene 載入）
+    this.bg = this.add.image(400, 300, 'bg_main')
+    this.bg.setDisplaySize(800, 600)
+    this.bg.setDepth(0)
+
+    // 進度條參數
+    const progressBarX = 400
+    const progressBarY = 480
+    const progressBarWidth = 440
+    const progressBarHeight = 22
+    const progressBarRadius = 11
+
+    // 進度條背景（外框）- 奶油黃色邊框
+    this.progressBarBorder = this.add.graphics()
+    this.progressBarBorder.fillStyle(0x1a1a2e, 0.8) // 半透明深色底
+    this.progressBarBorder.fillRoundedRect(
+      progressBarX - progressBarWidth / 2,
+      progressBarY - progressBarHeight / 2,
+      progressBarWidth,
+      progressBarHeight,
+      progressBarRadius
+    )
+    this.progressBarBorder.lineStyle(3, 0xF5DEB3, 1) // 奶油黃色邊框
+    this.progressBarBorder.strokeRoundedRect(
+      progressBarX - progressBarWidth / 2,
+      progressBarY - progressBarHeight / 2,
+      progressBarWidth,
+      progressBarHeight,
+      progressBarRadius
+    )
+    this.progressBarBorder.setDepth(2)
+
+    // 進度條填滿（暖橘黃色）- 初始為空
+    this.progressBarFill = this.add.graphics()
+    this.progressBarFill.setDepth(2)
+
+    // 廚師圖片
+    this.chefRunner = this.add.sprite(progressBarX - progressBarWidth / 2 + 30, progressBarY - 60, 'chef_run') // 初始位置在進度條左端
+    this.chefRunner.setDisplaySize(60, 80)
+    this.chefRunner.setDepth(3)
+
+    // 載入百分比文字
+    this.percentageText = this.add.text(progressBarX, progressBarY + 50, '0%', {
+      fontSize: '18px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    })
+    this.percentageText.setOrigin(0.5)
+    this.percentageText.setDepth(2)
+
+    // 載入中文字
+    this.loadingText = this.add.text(progressBarX, progressBarY - 80, '料理廚房準備中…', {
+      fontSize: '18px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    })
+    this.loadingText.setOrigin(0.5)
+    this.loadingText.setDepth(2)
+
+
+    // ===== 加載所有遊戲資源 =====
+    this.load.image('bg_start', 'assets/images/bg_start.png')
+    this.load.image('logo_game', 'assets/images/logo_game.png')
+    
+    this.load.image('bubble_rice', 'assets/images/bubble_rice.png')
+    this.load.image('bubble_meat', 'assets/images/bubble_meat.png')
+    this.load.image('bubble_fish', 'assets/images/bubble_fish.png')
+    this.load.image('bubble_vegetable', 'assets/images/bubble_vegetable.png')
+    this.load.image('bubble_egg', 'assets/images/bubble_egg.png')
+    this.load.image('bubble_burned_overlay', 'assets/images/bubble_burned_overlay.png')
+    this.load.image('bubble_frozen_overlay', 'assets/images/bubble_frozen_overlay.png')
+
+    this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
+    this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
+    this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
+    
+    this.load.image('icon_score', 'assets/images/icon_score.png')
+    this.load.image('icon_timer', 'assets/images/icon_timer.png')
+    this.load.image('icon_customer', 'assets/images/icon_customer.png')
+    this.load.image('icon_level', 'assets/images/icon_level.png')
+    this.load.image('pot_launcher', 'assets/images/pot_launcher.png')
+    this.load.image('chef', 'assets/images/chef.png')
+    
+    this.load.image('customer_01', 'assets/images/customer_01.png')
+    this.load.image('customer_02', 'assets/images/customer_02.png')
+    this.load.image('customer_03', 'assets/images/customer_03.png')
+    this.load.image('customer_04', 'assets/images/customer_04.png')
+    this.load.image('customer_05', 'assets/images/customer_05.png')
+
+    this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
+    this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
+    this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png')
+    this.load.image('dish_rice_meat', 'assets/images/dish_rice_meat.png')
+    this.load.image('dish_egg_vegetable', 'assets/images/dish_egg_vegetable.png')
+    this.load.image('dish_egg_fish', 'assets/images/dish_egg_fish.png')
+    this.load.image('dish_egg_meat', 'assets/images/dish_egg_meat.png')
+    this.load.image('dish_vegetable_fish', 'assets/images/dish_vegetable_fish.png')
+    this.load.image('dish_vegetable_meat', 'assets/images/dish_vegetable_meat.png')
+    this.load.image('dish_fish_meat', 'assets/images/dish_fish_meat.png')
+
+    this.load.image('dish_rice_egg_vegetable', 'assets/images/dish_rice_egg_vegetable.png')
+    this.load.image('dish_rice_egg_fish', 'assets/images/dish_rice_egg_fish.png')
+    this.load.image('dish_rice_egg_meat', 'assets/images/dish_rice_egg_meat.png')
+    this.load.image('dish_rice_vegetable_fish', 'assets/images/dish_rice_vegetable_fish.png')
+    this.load.image('dish_rice_vegetable_meat', 'assets/images/dish_rice_vegetable_meat.png')
+    this.load.image('dish_rice_fish_meat', 'assets/images/dish_rice_fish_meat.png')
+    this.load.image('dish_egg_vegetable_fish', 'assets/images/dish_egg_vegetable_fish.png')
+    this.load.image('dish_egg_vegetable_meat', 'assets/images/dish_egg_vegetable_meat.png')
+    this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png')
+    this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png')
+    
+    this.load.image('ui_order_title', 'assets/images/ui_order_title.png')
+    this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
+
+    this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
+    this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
+    this.load.audio('shoot', 'assets/audio/shoot.wav')
+    this.load.audio('bubble_hit', 'assets/audio/bubble_hit.wav')
+    this.load.audio('match', 'assets/audio/match.wav')
+    this.load.audio('drop', 'assets/audio/drop.wav')
+    this.load.audio('dish_complete', 'assets/audio/dish_complete.wav')
+    this.load.audio('customer_success', 'assets/audio/customer_success.wav')
+    this.load.audio('game_over', 'assets/audio/game_over.wav')
+    this.load.audio('countdown_warning', 'assets/audio/countdown_warning.wav')
+    this.load.audio('customer_fail_angry', 'assets/audio/customer_fail_angry.wav')
+    this.load.audio('customer_fail_sad', 'assets/audio/customer_fail_sad.wav')
+    this.load.audio('burn', 'assets/audio/burn.wav')
+    this.load.audio('freeze', 'assets/audio/freeze.wav')
+    this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
+    this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
+
+    // 監聽載入進度事件
+    this.load.on('progress', (progress) => {
+      // 更新進度條填滿寬度
+      const filledWidth = progress * progressBarWidth
+      const fillX = progressBarX - progressBarWidth / 2
+      const fillY = progressBarY - progressBarHeight / 2
+
+      this.progressBarFill.clear()
+      this.progressBarFill.fillStyle(0xFFA500, 1) // 暖橘黃色
+      this.progressBarFill.fillRoundedRect(
+        fillX,
+        fillY,
+        Math.max(0, filledWidth),
+        progressBarHeight,
+        progressBarRadius
+      )
+
+      // 廚師X位置：從進度條左端到右端
+      const chefMinX = progressBarX - progressBarWidth / 2 + 30
+      const chefMaxX = progressBarX + progressBarWidth / 2 - 30
+      this.chefRunner.x = Phaser.Math.Interpolation.Linear([chefMinX, chefMaxX], progress)
+
+      // 廚師上下跳動效果（輕微跳動）
+      const jumpAmount = Math.sin(this.time.elapsed * 0.01) * 8
+      this.chefRunner.y = progressBarY - 60 + jumpAmount
+
+      // 更新百分比
+      const percentage = Math.round(progress * 100)
+      this.percentageText.setText(percentage + '%')
+    })
+
+    // 監聽單一檔案載入失敗事件
+    this.load.on('fileerror', (file) => {
+      console.warn(`資源載入失敗: ${file.src}`)
+    })
+
+    // 監聽載入完成事件 (取代 update() 中的邏輯)
+    this.load.on('complete', () => {
+      // 防止重複切換場景
+      if (this.hasTransitioned) return
+      this.hasTransitioned = true
+
+      // 強制顯示 100%
+      this.percentageText.setText('100%')
+      const filledWidth = progressBarWidth
+      const fillX = progressBarX - progressBarWidth / 2
+      const fillY = progressBarY - progressBarHeight / 2
+      this.progressBarFill.clear()
+      this.progressBarFill.fillStyle(0xFFA500, 1)
+      this.progressBarFill.fillRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
+      this.chefRunner.x = progressBarX + progressBarWidth / 2 - 30 // 將廚師移動到最右端
+
+      // 停留 200ms 後進入 IntroScene
+      this.time.delayedCall(200, () => {
+        // 清除 LoadingScene 的元素
+        this.bg.destroy()
+        this.progressBarBorder.destroy()
+        this.progressBarFill.destroy()
+        this.chefRunner.destroy()
+        this.percentageText.destroy()
+        this.loadingText.destroy()
+
+        // 進入 IntroScene
+        this.scene.start('IntroScene')
+      })
+    })
+  }
+
+
+}
+
+// ===== 介紹場景 =====
+class IntroScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'IntroScene' })
+    this.introDOM = null
+    this.skipButton = null
+    this.skipButtonBg = null
+    this.skipButtonText = null
+    this.autoTransitionTimer = null
+    this.isTransitioning = false // 防止重複點擊
+  }
+
+  create() {
+    // 設定背景色
+    this.cameras.main.setBackgroundColor('#1a1a2e')
+
+    // 使用原生 HTML img 元素顯示 APNG 動畫
+    const introImageElement = document.createElement('img')
+    introImageElement.src = 'assets/images/intro.png'
+    introImageElement.style.width = '800px'
+    introImageElement.style.height = '600px'
+    introImageElement.style.objectFit = 'contain'
+    introImageElement.style.pointerEvents = 'none'
+    introImageElement.style.display = 'block'
+
+    // 將 HTML img 元素加入 Phaser DOM Element
+    this.introDOM = this.add.dom(400, 300, introImageElement)
+    this.introDOM.setDepth(0)
+
+    // 建立「跳過動畫」按鈕背景（半透明深色圓角）
+    this.skipButtonBg = this.add.graphics()
+    this.skipButtonBg.fillStyle(0x000000, 0.6)
+    this.skipButtonBg.fillRoundedRect(680, 15, 110, 40, 8)
+    this.skipButtonBg.lineStyle(2, 0xffffff, 1)
+    this.skipButtonBg.strokeRoundedRect(680, 15, 110, 40, 8)
+    this.skipButtonBg.setDepth(2)
+    this.skipButtonBg.setInteractive(
+      new Phaser.Geom.Rectangle(680, 15, 110, 40),
+      Phaser.Geom.Rectangle.Contains
+    )
+
+    // 建立「跳過動畫」按鈕文字
+    this.skipButtonText = this.add.text(735, 35, '跳過動畫', {
+      fontSize: '14px',
+      color: '#ffffff',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold'
+    })
+    this.skipButtonText.setOrigin(0.5)
+    this.skipButtonText.setDepth(3)
+    this.skipButtonText.setInteractive()
+
+    // 綁定跳過按鈕事件
+    this.skipButtonBg.on('pointerdown', () => this.skipIntro())
+    this.skipButtonText.on('pointerdown', () => this.skipIntro())
+
+    // 設置自動進入 StartScene（3 秒後）
+    this.autoTransitionTimer = this.time.delayedCall(3000, () => {
+      this.transitionToStartScene()
+    })
+  }
+
+  skipIntro() {
+    // 防止重複點擊
+    if (this.isTransitioning) return
+    this.isTransitioning = true
+
+    // 取消自動轉換計時器
+    if (this.autoTransitionTimer) {
+      this.autoTransitionTimer.remove()
+      this.autoTransitionTimer = null
+    }
+
+    this.transitionToStartScene()
+  }
+
+  transitionToStartScene() {
+    // 清除計時器
+    if (this.autoTransitionTimer) {
+      this.autoTransitionTimer.remove()
+      this.autoTransitionTimer = null
+    }
+
+    // 銷毀 intro DOM Element
+    if (this.introDOM) {
+      this.introDOM.destroy()
+      this.introDOM = null
+    }
+
+    // 銷毀跳過按鈕
+    if (this.skipButtonBg) {
+      this.skipButtonBg.destroy()
+      this.skipButtonBg = null
+    }
+    if (this.skipButtonText) {
+      this.skipButtonText.destroy()
+      this.skipButtonText = null
+    }
+
+    // 進入 StartScene
+    this.scene.start('StartScene')
+  }
+
+  shutdown() {
+    // 場景關閉時清理
+    this.cleanup()
+  }
+
+  destroy() {
+    // 場景銷毀時完全清理
+    this.cleanup()
+  }
+
+  cleanup() {
+    // 清除計時器
+    if (this.autoTransitionTimer) {
+      this.autoTransitionTimer.remove()
+      this.autoTransitionTimer = null
+    }
+
+    // 清除所有元素
+    if (this.introDOM) {
+      this.introDOM.destroy()
+      this.introDOM = null
+    }
+    if (this.skipButtonBg) {
+      this.skipButtonBg.destroy()
+      this.skipButtonBg = null
+    }
+    if (this.skipButtonText) {
+      this.skipButtonText.destroy()
+      this.skipButtonText = null
+    }
+  }
+}
+
+// ===== 啟動場景 =====
+class StartScene extends Phaser.Scene {
+   constructor() {
+     super({ key: 'StartScene' })
+     this.isPopupOpen = false
+     this.mainButtons = [] // 用於儲存主介面按鈕的引用
+     this.bgmTitleSound = null // 開始場景背景音樂
+   }
+
+    create() {
+       // 停止並移除所有遊戲場景的 bgm_game_normal 實例
+       const allSounds = this.sound.sounds
+       for (let i = allSounds.length - 1; i >= 0; i--) {
+         const sound = allSounds[i]
+         if (sound && sound.key === 'bgm_game_normal') {
+           if (sound.isPlaying) {
+             sound.stop()
+           }
+           sound.destroy()
+         }
+       }
+
+       // 停止並移除所有舊的 bgm_title 實例，避免疊音
+       for (let i = allSounds.length - 1; i >= 0; i--) {
+         const sound = allSounds[i]
+         if (sound && sound.key === 'bgm_title' && sound !== this.bgmTitleSound) {
+           if (sound.isPlaying) {
+             sound.stop()
+           }
+           sound.destroy()
+         }
+       }
+
+       // 創建新的 bgm_title 實例（每次進入開始場景都創建新實例）
+       this.bgmTitleSound = this.sound.add('bgm_title', {
+         volume: 0.4, // 背景音樂音量為 40%
+         loop: true
+       })
+       this.bgmTitleSound.play()
+       console.log('StartScene: bgm_title 新建並開始播放')
+
+     // 設定背景色
+     this.cameras.main.setBackgroundColor('#1a1a2e')
+
+    // 添加背景圖片
+    const bg = this.add.sprite(400, 300, 'bg_start')
+    bg.setDisplaySize(800, 600)
+    bg.setDepth(0)
+
+    // 添加 Logo（置中顯示於畫面上半部）
+    const logo = this.add.sprite(400, 150, 'logo_game')
+    logo.setDisplaySize(200, 100)
+    logo.setDepth(1)
+
+    // 按鈕設定
+    const buttonWidth = 140
+    const buttonHeight = 45
+    const buttonSpacing = 60
+    const startY = 320
+    const startX = 400
+
+    // 按鈕文字樣式
+    const buttonTextStyle = {
+      fontSize: '16px',
+      color: '#ffffff',
+      fontFamily: 'Arial',
+      fontStyle: 'bold'
+    }
+
+    // 「開始遊戲」按鈕
+    const startGameButton = this.add.graphics()
+    startGameButton.fillStyle(0x2ecc71, 1)
+    startGameButton.fillRoundedRect(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    startGameButton.lineStyle(2, 0xffffff, 1)
+    startGameButton.strokeRoundedRect(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    startGameButton.setDepth(2)
+
+    const startGameText = this.add.text(startX, startY, '開始遊戲', buttonTextStyle)
+    startGameText.setOrigin(0.5)
+    startGameText.setDepth(3)
+
+    // 「排行榜」按鈕
+    const leaderboardButton = this.add.graphics()
+    leaderboardButton.fillStyle(0x3498db, 1)
+    leaderboardButton.fillRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    leaderboardButton.lineStyle(2, 0xffffff, 1)
+    leaderboardButton.strokeRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    leaderboardButton.setDepth(2)
+
+    const leaderboardText = this.add.text(startX, startY + buttonSpacing, '排行榜', buttonTextStyle)
+    leaderboardText.setOrigin(0.5)
+    leaderboardText.setDepth(3)
+
+    // 「操作說明」按鈕
+    const instructionsButton = this.add.graphics()
+    instructionsButton.fillStyle(0xe74c3c, 1)
+    instructionsButton.fillRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    instructionsButton.lineStyle(2, 0xffffff, 1)
+    instructionsButton.strokeRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    instructionsButton.setDepth(2)
+
+    const instructionsText = this.add.text(startX, startY + buttonSpacing * 2, '操作說明', buttonTextStyle)
+    instructionsText.setOrigin(0.5)
+    instructionsText.setDepth(3)
+
+    // 按鈕互動區域設定
+    const hitZoneStart = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight)
+    const hitZoneLeaderboard = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight)
+    const hitZoneInstructions = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight)
+
+
+    this.startGameButton = { graphics: startGameButton, text: startGameText, hitZone: hitZoneStart };
+    this.leaderboardButton = { graphics: leaderboardButton, text: leaderboardText, hitZone: hitZoneLeaderboard };
+    this.instructionsButton = { graphics: instructionsButton, text: instructionsText, hitZone: hitZoneInstructions };
+
+    this.mainButtons.push(this.startGameButton, this.leaderboardButton, this.instructionsButton);
+
+    // 設定按鈕的互動區域
+    startGameButton.setInteractive(hitZoneStart, Phaser.Geom.Rectangle.Contains);
+    startGameText.setInteractive(hitZoneStart, Phaser.Geom.Rectangle.Contains);
+
+    leaderboardButton.setInteractive(hitZoneLeaderboard, Phaser.Geom.Rectangle.Contains);
+    leaderboardText.setInteractive(hitZoneLeaderboard, Phaser.Geom.Rectangle.Contains);
+
+    instructionsButton.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
+    instructionsText.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
+
+     // 綁定事件
+     startGameButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
+     startGameText.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
+
+     leaderboardButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
+     leaderboardText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
+
+     instructionsButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+     instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+
+     // 監聽 StartScene 的 shutdown 與 destroy 事件
+     this.events.on('shutdown', () => {
+       // 場景關閉時清理
+       if (this.bgmTitleSound) {
+         if (this.bgmTitleSound.isPlaying) {
+           this.bgmTitleSound.stop()
+         }
+         this.bgmTitleSound.destroy()
+         this.bgmTitleSound = null
+       }
+       console.log('StartScene shutdown: bgm_title 已停止並移除')
+     })
+
+     this.events.on('destroy', () => {
+       // 場景銷毀時完全清理
+       if (this.bgmTitleSound) {
+         if (this.bgmTitleSound.isPlaying) {
+           this.bgmTitleSound.stop()
+         }
+         this.bgmTitleSound.destroy()
+         this.bgmTitleSound = null
+       }
+       console.log('StartScene destroy: bgm_title 已完全移除')
+     })
+  }
+
+  // 禁用主介面按鈕
+  disableMainButtons() {
+    this.mainButtons.forEach(button => {
+      button.graphics.disableInteractive();
+      button.text.disableInteractive();
+    });
+  }
+
+  // 啟用主介面按鈕
+  enableMainButtons() {
+    this.mainButtons.forEach(button => {
+      button.graphics.setInteractive(button.hitZone, Phaser.Geom.Rectangle.Contains);
+      button.text.setInteractive(button.hitZone, Phaser.Geom.Rectangle.Contains);
+    });
+  }
+
+  // 顯示提示訊息
+  showAlert(title, message) {
+    if (this.isPopupOpen) return // 如果已有彈窗開啟，則不重複建立
+
+    // 建立半透明遮罩
+    const overlay = this.add.graphics()
+    overlay.fillStyle(0x000000, 0.5)
+    overlay.fillRect(0, 0, 800, 600)
+    overlay.setDepth(10)
+
+    // 建立彈窗背景
+    const dialog = this.add.graphics()
+    dialog.fillStyle(0x2c3e50, 1)
+    dialog.fillRoundedRect(200, 200, 400, 200, 16)
+    dialog.lineStyle(2, 0x3498db, 1)
+    dialog.strokeRoundedRect(200, 200, 400, 200, 16)
+    dialog.setDepth(11)
+
+    // 標題
+    const titleText = this.add.text(400, 240, title, {
+      fontSize: '24px',
+      color: '#ffffff',
+      fontFamily: 'Arial',
+      fontStyle: 'bold'
+    })
+    titleText.setOrigin(0.5)
+    titleText.setDepth(12)
+
+    // 訊息
+    const messageText = this.add.text(400, 300, message, {
+      fontSize: '18px',
+      color: '#e0e0e0',
+      fontFamily: 'Arial'
+    })
+    messageText.setOrigin(0.5)
+    messageText.setDepth(12)
+
+    // 關閉按鈕
+    const buttonBg = this.add.graphics()
+    buttonBg.fillStyle(0x3498db, 1)
+    buttonBg.fillRoundedRect(325, 350, 150, 40, 8)
+    buttonBg.lineStyle(2, 0xffffff, 1)
+    buttonBg.strokeRoundedRect(325, 350, 150, 40, 8)
+    buttonBg.setDepth(11)
+
+    const buttonText = this.add.text(400, 370, '關閉', {
+      fontSize: '16px',
+      color: '#ffffff',
+      fontFamily: 'Arial',
+      fontStyle: 'bold'
+    })
+    buttonText.setOrigin(0.5)
+    buttonText.setDepth(12)
+
+    // 將所有彈窗元素儲存起來，方便管理
+    this.popupElements = [overlay, dialog, titleText, messageText, buttonBg, buttonText]
+
+    // 關閉按鈕互動設定
+    buttonBg.setInteractive(new Phaser.Geom.Rectangle(325, 350, 150, 40), Phaser.Geom.Rectangle.Contains)
+    buttonText.disableInteractive()
+
+    buttonBg.on('pointerdown', () => this.closeAlert())
+    buttonText.on('pointerdown', () => this.closeAlert())
+
+    this.isPopupOpen = true // 設定彈窗開啟狀態
+    this.disableMainButtons() // 禁用主介面按鈕
+  }
+
+  // 關閉提示訊息
+  closeAlert() {
+     if (!this.isPopupOpen) return // 防止重複關閉
+
+     this.popupElements.forEach(element => element.destroy())
+     this.isPopupOpen = false
+     this.enableMainButtons() // 啟用主介面按鈕
+   }
+
+
+}
 
 // 遊戲場景類別
 class GameScene extends Phaser.Scene {
   constructor() {
     super({ key: 'GameScene' })
-    // 目前泡泡與下一顆泡泡的顏色
-    this.currentBubbleColor = 0x3498db
-    this.nextBubbleColor = 0x2ecc71
-    // 是否允許交換（發射後鎖定）
+
+    // 目前泡泡與下一顆泡泡的種類
+    this.currentBubbleType = 'rice'
+    this.nextBubbleType = 'meat'
+
+    // 舊版顏色（保留相容性）
+    // 是否允許發射/交換
+    this.canShoot = true
     this.canSwap = true
+
     // 泡泡圖形物件引用
-    this.currentBubbleGraphics = null
-    this.nextBubbleGraphics = null
+    this.currentBubbleSprite = null
+    this.nextBubbleSprite = null
     this.swapHintText = null
+
     // 情緒圖示相關
     this.emotionImage = null
     this.emotionText = null
     this.currentEmotion = 'happy'
+
+    // 泡泡盤面：grid[row][col] = { type, sprite, col, row, frozen, burned } | null
+    this.grid = []
+
+    // 飛行中的泡泡
+    this.flyingBubble = null  // { sprite, x, y, vx, vy, type }
+
+    // 瞄準線圖形
+    this.aimGraphics = null
+
+    // Game Over 狀態
+    this.isGameOver = false
+
+    // 分數
+    this.score = 0
+    this.scoreText = null
+    this.customerCount = 0
+
+    // 新增分數和連擊相關屬性
+    this.comboCount = 0 // 連擊數
+    this.customerSuccessCount = 0 // 成功服務的顧客數，用於計算連擊
+    this.lastScoredDish = null // 新增，用於追蹤最後一個已加分的料理，防止重複加分
+
+    // 任務資料
+    this.currentOrders = []
+    this.completedDishes = []
+    this.completedDishNames = [] // 新增，用於儲存已完成料理的名稱
+    this.totalCompletedDishCount = 0 // 新增，用於追蹤整局完成的料理總份數
+
+    // 顧客資料
+    this.currentCustomer = null
+    this.customerCount = 0
+    this.customerCountText = null
+
+    // 顧客倒數計時
+    this.customerTimer = 30 // 初始 30 秒
+    this.customerTimerText = null
+    this.customerTimerEvent = null // 計時器事件
+
+    this.customerImage = null // 用於顯示顧客圖片
+
+    // 顧客圖片容器，用於縮放
+    this.customerImageContainer = null
+
+    // 下壓機制
+    this.shootCount = 0 // 有效發射計數（每完成 8 次下壓一次）
+    this.SHOOTS_PER_PRESS = 8 // 每 8 次有效發射下壓一次
+
+    // 顧客轉換狀態
+    this.isCustomerTransitioning = false
+
+     // 盤面頂列交錯方向 (0 或 1)，用於計算六角格座標
+     // 0: 偶數列寬 (15 顆), 奇數列窄 (14 顆)
+     // 1: 偶數列窄 (14 顆), 奇數列寬 (15 顆)
+     this.currentTopRowOffsetDirection = 0
+
+      // 客户通知相關屬性
+      this.notificationBg = null // 通知背景圖形
+      this.notificationText = null // 通知文字
+      this.notificationTweens = [] // 追蹤進行中的動畫
+      this.isNotificationActive = false // 是否有通知在顯示
+
+        // 音效相關屬性
+        this.bgmSound = null // 背景音樂
+        this.hasPlayedGameOverSound = false // 遊戲結束音效旗標，確保不重複播放
+        this.lastSettlementResult = null // 記錄上次結算結果，用於區分播放的音效
+        this.hasPlayedCountdownWarning = false // 倒數警告音旗標
+        this.hasPlayedCurrentCustomerFailSound = false // 當前顧客失敗音旗標，防止重複播放
+
+         // 盤面清空獎勵相關
+         this.isBoardClearRewardTriggered = false // 防止重複觸發盤面清空獎勵
+
+          // ===== 暫停相關屬性 =====
+         this.isPaused = false // 布爾值，標記遊戲是否暫停
+         this.pauseUI = [] // 儲存暫停選單的所有 UI 元素
+         this.pauseOverlay = null // 儲存半透明黑色遮罩的參考
+         this.pauseMenuBg = null // 儲存菜單背景的參考
+         this.pauseButtons = {} // 儲存三個按鈕的參考
+         this.escKey = null // ESC 鍵的引用
+       }
+
+    // ===== 重設所有遊戲狀態 =====
+   resetGameState() {
+     this.currentBubbleType = 'rice'
+     this.nextBubbleType = 'meat'
+     this.canShoot = true
+     this.canSwap = true
+     this.grid = []
+     this.flyingBubble = null
+     this.isGameOver = false
+     this.score = 0
+     this.customerCount = 0
+     this.comboCount = 0
+     this.customerSuccessCount = 0
+     this.lastScoredDish = null
+     this.currentOrders = []
+     this.completedDishes = []
+     this.completedDishNames = []
+     this.totalCompletedDishCount = 0 // 重設整局完成料理份數
+     this.currentCustomer = null
+     this.customerTimer = 30
+     this.customerTimerEvent = null
+     this.shootCount = 0
+     this.isCustomerTransitioning = false
+     this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
+
+     // 本局遊玩時間相關
+     this.sessionSeconds = 0 // 重設為 0
+     if (this.playTimerEvent) {
+       this.playTimerEvent.remove(false)
+       this.playTimerEvent = null
+     }
+
+      // 本局遊玩時間相關
+      this.sessionSeconds = 0 // 本局累計秒數
+      this.hudTimeText = null // HUD 時間文字引用
+      this.playTimerEvent = null // 遊玩時間計時器引用
+
+       // 重設音效相關狀態
+        this.hasPlayedGameOverSound = false
+        this.lastSettlementResult = null
+        this.hasPlayedCountdownWarning = false
+        this.hasPlayedCurrentCustomerFailSound = false
+        
+        // 重設盤面清空獎勵狀態
+        this.isBoardClearRewardTriggered = false
+      }
+
+    // ===== 顯示客户通知訊息 =====
+    showCustomerNotification(messageType) {
+      // 防止重複通知
+      if (this.isNotificationActive) {
+        this.clearNotification()
+      }
+
+      // 獲取隨機訊息
+      const messageList = CUSTOMER_NOTIFICATIONS[messageType]
+      if (!messageList || messageList.length === 0) return
+
+      const message = Phaser.Utils.Array.GetRandom(messageList)
+
+      // 設定通知為活動狀態
+      this.isNotificationActive = true
+      this.notificationTweens = []
+
+      // 建立黑色背景矩形 (初始完全透明，並設定原點為中心)
+      this.notificationBg = this.add.rectangle(400, 300, 800, 100, 0x000000).setOrigin(0.5).setAlpha(0).setDepth(19)
+
+      // 建立文字 (初始完全透明)
+      this.notificationText = this.add.text(400, 300, message, {
+        fontSize: '26px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        fontStyle: 'bold',
+        color: '#f5b53f',
+        stroke: '#221507',
+        strokeThickness: 1,
+        align: 'center',
+        wordWrap: { width: 700 }
+      }).setOrigin(0.5).setAlpha(0).setDepth(20)
+
+      // 暫停遊戲控制
+      this.canShoot = false
+      this.canSwap = false
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = true
+      }
+
+      // 背景淡入 (250ms，不透明度從 0 到 0.7)
+      const bgFadeInTween = this.tweens.add({
+        targets: this.notificationBg,
+        alpha: 0.7,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(bgFadeInTween)
+
+      // 文字淡入 (250ms，不透明度從 0 到 1)
+      const textFadeInTween = this.tweens.add({
+        targets: this.notificationText,
+        alpha: 1,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(textFadeInTween)
+
+      // 停留 1350 毫秒（進場 250ms 後開始計時）
+      const delayTimer = this.time.delayedCall(250 + 1350, () => {
+        this.startNotificationFadeOut()
+      })
+    }
+
+    // ===== 開始通知淡出 =====
+    startNotificationFadeOut() {
+      if (!this.notificationBg || !this.notificationText) return
+
+      // 停止進行中的動畫，避免與淡出動畫衝突
+      this.notificationTweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+      this.notificationTweens = []
+
+      // 背景淡出 (250ms，不透明度從 0.7 到 0)
+      const bgFadeOutTween = this.tweens.add({
+        targets: this.notificationBg,
+        alpha: 0,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(bgFadeOutTween)
+
+      // 文字淡出 (250ms，不透明度從 1 到 0)
+      const textFadeOutTween = this.tweens.add({
+        targets: this.notificationText,
+        alpha: 0,
+        duration: 250,
+        ease: 'Linear',
+        onComplete: () => {
+          this.clearNotification()
+        }
+      })
+      this.notificationTweens.push(textFadeOutTween)
+    }
+
+    // ===== 清除通知 =====
+    clearNotification() {
+      // 停止所有進行中的動畫
+      this.notificationTweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+      this.notificationTweens = []
+
+      // 完全銷毀背景矩形
+      if (this.notificationBg) {
+        this.notificationBg.destroy()
+        this.notificationBg = null
+      }
+
+      // 完全銷毀文字
+      if (this.notificationText) {
+        this.notificationText.destroy()
+        this.notificationText = null
+      }
+
+      // 重設通知活動狀態
+      this.isNotificationActive = false
+
+      // 恢復遊戲控制
+      this.canShoot = true
+      this.canSwap = true
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = false
+      }
+    }
+
+
+  // ===== 觸發顧客成功獎勵 =====
+  triggerReward(rewardType) {
+    // 根據獎勵類型觸發相應效果
+    console.log(`觸發獎勵：${CUSTOMER_REWARD_TYPES[rewardType]} (${rewardType})`)
+    
+    if (rewardType === 'unfreezeBubbles') {
+      this.unfreezeBubblesReward()
+    } else if (rewardType === 'clearBottomBubbles') {
+      this.clearBottomBubblesReward()
+    } else if (rewardType === 'smallExplosion') {
+      this.smallExplosionReward()
+    } else if (rewardType === 'prioritizeFrozenBurned') {
+      this.prioritizeFrozenBurnedReward()
+    } else if (rewardType === 'clearRandomBurnedBubbles') {
+      this.clearRandomBurnedBubblesReward()
+    }
   }
 
-  // 預載入資源
-  preload() {
-    // 載入情緒圖片（若檔案不存在則自動忽略，create 時改用 emoji）
-    this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
-    this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
-    this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
-  }
+  // ===== 解凍冷凍泡泡獎勵 (上班族) =====
+  unfreezeBubblesReward() {
+    // 收集盤面上所有的冷凍泡泡
+    const frozenBubbles = []
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const bubble = this.grid[row][col]
+        if (bubble && bubble.frozen) {
+          frozenBubbles.push(bubble)
+        }
+      }
+    }
 
-  // 建立遊戲物件
-  create() {
-    // 建立深色背景
-    this.cameras.main.setBackgroundColor('#1a1a2e')
+    // 盤面存在冷凍泡泡時，維持目前規則
+    if (frozenBubbles.length > 0) {
+      // 隨機打亂冷凍泡泡陣列
+      Phaser.Utils.Array.Shuffle(frozenBubbles)
 
-    const graphics = this.add.graphics()
+      // 選取最多 5 顆冷凍泡泡進行解凍
+      const bubblesToUnfreeze = frozenBubbles.slice(0, Math.min(5, frozenBubbles.length))
 
-    // ========== 上方 HUD 區 (800x60) ==========
-    graphics.fillStyle(0x16213e, 1)
-    graphics.fillRect(0, 0, 800, 60)
-    graphics.lineStyle(1, 0x4a90d9, 1)
-    graphics.strokeRect(0, 0, 800, 60)
+      console.log(`解凍 ${bubblesToUnfreeze.length} 顆冷凍泡泡`)
 
-    // HUD 文字：分數、時間、顧客、階段
-    const statusStyle = { fontSize: '14px', color: '#e0e0e0', fontFamily: 'Arial' }
+      // 逐一解凍這些冷凍泡泡
+      for (const bubble of bubblesToUnfreeze) {
+        // 播放解凍抖動，並在動畫完成後解除冷凍狀態並隱藏 Overlay
+        this.playBubbleShakeAnimation(bubble, 2.5, 300, () => {
+          bubble.frozen = false; // 解除冷凍狀態
+          this.updateBubbleAppearance(bubble); // 更新泡泡外觀 (會將 frozenOverlay 隱藏)
+        });
+        // 立即更新外觀，確保 frozenOverlay 顯示
+        this.updateBubbleAppearance(bubble); 
+      }
 
-    this.add.text(20, 22, '分數 0', statusStyle)
-    this.add.text(200, 22, '時間 00:00', statusStyle)
-    this.add.text(400, 22, '顧客 0', statusStyle)
-    this.add.text(580, 22, '階段 Lv1', statusStyle)
+      // 播放一般獎勵音效
+      this.sound.play('reward_effect', { volume: 1 })
 
-    // ========== 左側泡泡遊戲區 (600x460, y=60~520) ==========
-    graphics.fillStyle(0x0f3460, 0.4)
-    graphics.fillRect(0, 60, 600, 460)
-    graphics.lineStyle(2, 0x4a90d9, 1)
-    graphics.strokeRect(0, 60, 600, 460)
+      // 此獎勵不執行浮空判定
+      // 此獎勵不增加任何分數
+    } else {
+      // 如果盤面完全沒有冷凍泡泡，進行保底清除效果
+      console.log('盤面上沒有冷凍泡泡，執行保底隨機清除效果')
 
-    // 泡泡區標籤
-    this.add.text(10, 68, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' })
+      // 收集盤面上所有現有泡泡
+      const allBubbles = []
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const bubble = this.grid[row][col]
+          if (bubble) {
+            allBubbles.push({ bubble: bubble, col: col, row: row })
+          }
+        }
+      }
 
-    // ========== 下方發射區 (600x80, y=520~600) ==========
-    graphics.fillStyle(0x16213e, 0.9)
-    graphics.fillRect(0, 520, 600, 80)
-    graphics.lineStyle(2, 0xe74c3c, 1)
-    graphics.strokeRect(0, 520, 600, 80)
+      // 如果盤面完全沒有泡泡，則不進行隨機清除，交由既有的盤面清空獎勵流程處理
+      if (allBubbles.length === 0) {
+        console.log('盤面完全沒有泡泡，不進行隨機清除')
+        return
+      }
 
-    // 發射區標籤
-    this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' })
+      // 隨機選取最多 5 顆泡泡進行清除
+      Phaser.Utils.Array.Shuffle(allBubbles)
+      const bubblesToClear = allBubbles.slice(0, Math.min(5, allBubbles.length))
 
-    // 小廚師 placeholder（鍋子左側）
-    const chefX = 220
-    const chefY = 555
-    graphics.fillStyle(0x2c3e50, 0.8)
-    graphics.fillRect(chefX - 27, chefY - 35, 55, 70)
-    graphics.lineStyle(2, 0xf39c12, 0.6)
-    graphics.strokeRect(chefX - 27, chefY - 35, 55, 70)
-    this.add.text(chefX, chefY, '廚師', {
-      fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
-    }).setOrigin(0.5)
+      console.log(`保底清除 ${bubblesToClear.length} 顆泡泡`)
 
-    // 鍋子（發射器）- 橢圓形 90x55
-    const cauldronX = 300
-    const cauldronY = 565
-    graphics.fillStyle(0x1a252f, 0.8)
-    graphics.fillEllipse(cauldronX, cauldronY, 90, 55)
-    graphics.lineStyle(3, 0xe67e22, 1)
-    graphics.strokeEllipse(cauldronX, cauldronY, 90, 55)
-    graphics.lineStyle(1, 0xf39c12, 0.6)
-    graphics.strokeEllipse(cauldronX, cauldronY, 60, 35)
-    this.add.text(cauldronX, cauldronY, '鍋', {
-      fontSize: '16px', color: '#e67e22', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5)
+      // 清除選中的泡泡
+      for (const item of bubblesToClear) {
+        this.removeGridBubble(item.col, item.row)
+      }
 
-    // 目前泡泡（鍋子正上方中心）
-    this.currentBubbleX = 300
-    this.currentBubbleY = 525
-    this.currentBubbleGraphics = this.add.graphics()
+      // 清除完成後執行浮空泡泡判定
+      const floatingRemoved = this.removeFloatingBubbles()
+      if (floatingRemoved > 0) {
+        this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+        console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+      }
+
+      // 播放一般獎勵音效
+      this.sound.play('reward_effect', { volume: 1 })
+    }
+   }
+
+
+
+  // ===== 清除最底部泡泡獎勵 (女學生) =====
+  clearBottomBubblesReward() {
+    // 1. 從盤面最底部開始往上尋找
+    let rowToClear = -1
+    for (let r = this.grid.length - 1; r >= 0; r--) {
+      // 2. 找到第一個仍有泡泡的列
+      if (this.grid[r] && this.grid[r].some(bubble => bubble !== null)) {
+        rowToClear = r
+        break
+      }
+    }
+
+    // 4. 如果盤面沒有任何泡泡，則不發生效果。
+    if (rowToClear === -1) {
+      console.log('盤面沒有泡泡可清除，獎勵無效')
+      return
+    }
+
+    // 3. 只清除該列。
+    console.log(`清除盤面最底部實際有泡泡的列: ${rowToClear}`)
+
+    if (this.grid[rowToClear]) {
+      for (let col = 0; col < this.grid[rowToClear].length; col++) {
+        if (this.grid[rowToClear][col]) {
+          this.removeGridBubble(col, rowToClear)
+        }
+      }
+      // 清除整列後，將該列設為空 (如果 grid 是稀疏陣列，則設為 null)
+      this.grid[rowToClear] = []
+    }
+
+     // 5. 清除最底部一排後，仍維持原本的浮空泡泡判定。
+     // 6. 浮空泡泡仍依原本規則計分。
+     const floatingRemoved = this.removeFloatingBubbles()
+     if (floatingRemoved > 0) {
+       this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+       console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+     }
+
+     // 播放一般獎勵音效
+     this.sound.play('reward_effect', { volume: 1 })
+   }
+
+
+  // ===== 小範圍爆炸獎勵 (老爺爺) =====
+  smallExplosionReward() {
+    const existingBubbles = []
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const bubble = this.grid[row][col]
+        if (bubble) {
+          existingBubbles.push({ col, row })
+        }
+      }
+    }
+
+    if (existingBubbles.length === 0) {
+      console.log('盤面沒有泡泡可觸發爆炸，獎勵無效')
+      return
+    }
+
+    // 隨機選擇一個存在的泡泡作為中心
+    const center = Phaser.Utils.Array.GetRandom(existingBubbles)
+    console.log(`觸發小範圍爆炸，中心點: (${center.col}, ${center.row})`)
+
+    // 爆炸範圍包括中心泡泡及其相鄰 6 個方向
+    const bubblesToClear = [{ col: center.col, row: center.row }]
+    const neighbors = hexNeighbors(center.col, center.row, this.currentTopRowOffsetDirection)
+    for (const n of neighbors) {
+      // 檢查相鄰位置是否有泡泡
+      if (this.getBubbleAt(n.col, n.row)) {
+        bubblesToClear.push(n)
+      }
+    }
+
+    // 清除爆炸範圍內的泡泡
+    for (const bubblePos of bubblesToClear) {
+      this.removeGridBubble(bubblePos.col, bubblePos.row)
+    }
+
+     // 爆炸結束後執行浮空判定
+     const floatingRemoved = this.removeFloatingBubbles()
+     if (floatingRemoved > 0) {
+       this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+       console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+     }
+
+     // 播放爆炸獎勵音效（老爺爺特殊音效）
+     this.sound.play('reward_explosion', { volume: 1 })
+   }
+
+   // ===== 優先處理冷凍或燒焦泡泡獎勵 (運動員) =====
+   prioritizeFrozenBurnedReward() {
+     const processedBubbles = [] // 追蹤已處理的泡泡，最多 5 顆
+     const bubbles = []
+
+     // 收集所有泡泡
+     for (let row = 0; row < this.grid.length; row++) {
+       if (!this.grid[row]) continue
+       for (let col = 0; col < this.grid[row].length; col++) {
+         const bubble = this.grid[row][col]
+         if (bubble) {
+           bubbles.push(bubble)
+         }
+       }
+     }
+
+     if (bubbles.length === 0) {
+       console.log('盤面沒有泡泡，運動員獎勵無效')
+       return
+     }
+
+     // 盤面存在冷凍或燒焦泡泡時，維持目前規則
+     const frozenBubbles = bubbles.filter(b => b.frozen)
+     const burnedBubbles = bubbles.filter(b => b.burned)
+
+     if (frozenBubbles.length > 0 || burnedBubbles.length > 0) {
+       // 1. 優先處理冷凍泡泡 (只解凍，不消除)
+       Phaser.Utils.Array.Shuffle(frozenBubbles)
+
+        for (const bubble of frozenBubbles) {
+          if (processedBubbles.length >= 5) break
+          // 播放解凍抖動，並在動畫完成後解除冷凍狀態並隱藏 Overlay
+          this.playBubbleShakeAnimation(bubble, 2.5, 300, () => {
+            bubble.frozen = false; // 解除冷凍狀態
+            this.updateBubbleAppearance(bubble); // 更新泡泡外觀 (會將 frozenOverlay 隱藏)
+          });
+          // 立即更新外觀，確保 frozenOverlay 顯示
+          this.updateBubbleAppearance(bubble); 
+          processedBubbles.push(bubble)
+        }
+
+       // 2. 若冷凍泡泡不足 5 顆，再處理燒焦泡泡 (直接清除)
+       if (processedBubbles.length < 5) {
+         const burnedBubblesToProcess = burnedBubbles.filter(b => !processedBubbles.includes(b)) // 排除已處理的冷凍泡泡
+         Phaser.Utils.Array.Shuffle(burnedBubblesToProcess)
+
+         for (const bubble of burnedBubblesToProcess) {
+           if (processedBubbles.length >= 5) break
+           this.removeGridBubble(bubble.col, bubble.row) // 清除燒焦泡泡
+           processedBubbles.push(bubble)
+         }
+       }
+
+       if (processedBubbles.length > 0) {
+         console.log(`運動員獎勵處理了 ${processedBubbles.length} 顆泡泡`)
+         let burnedBubblesActuallyRemoved = false // 新增旗標，追蹤是否有燒焦泡泡被實際清除
+
+         // 檢查 processedBubbles 中是否有泡泡在處理後不再是 frozen 且不是 burned 的（即燒焦泡泡被清除了）
+         // 這裡需要更精確地判斷：只有當處理的泡泡是 burned 狀態，並且被 removeGridBubble 移除了才算
+         // processedBubbles 陣列中儲存的是原始的 bubble 物件，需要檢查它們是否真的從 grid 中移除了
+
+         // 重新檢查是否有 burned 泡泡被清除 (因為 processedBubbles 裡面可能同時包含 frozen 和 burned 的原始泡泡)
+         // 更好的方式是在 removeGridBubble 的地方追蹤
+         // 由於 removeGridBubble 會真正從 grid 中移除，因此這裡檢查 processedBubbles 中是否有泡泡在移除前是 burned 狀態的
+
+         // 在處理燒焦泡泡時設定此旗標
+         const initialBurnedBubbles = bubbles.filter(b => b.burned)
+         for (const bubble of initialBurnedBubbles) {
+           if (processedBubbles.includes(bubble) && !this.getBubbleAt(bubble.col, bubble.row)) {
+             // 如果泡泡在 processedBubbles 裡面，且它已經不在 grid 上了，代表它被清除了
+             burnedBubblesActuallyRemoved = true
+             break
+           }
+         }
+
+         // 只有在實際清除燒焦泡泡時才執行浮空判定
+         if (burnedBubblesActuallyRemoved) {
+           const floatingRemoved = this.removeFloatingBubbles()
+           if (floatingRemoved > 0) {
+             this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+             console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+           }
+          } else {
+            console.log('本次運動員獎勵沒有清除燒焦泡泡，不執行浮空判定。')
+          }
+
+          // 播放一般獎勵音效
+          this.sound.play('reward_effect', { volume: 1 })
+      } else {
+        console.log('沒有冷凍或燒焦泡泡可處理，運動員獎勵無效')
+      }
+     } else {
+       // 如果盤面完全沒有冷凍泡泡，也沒有燒焦泡泡，進行保底清除效果
+       console.log('盤面沒有冷凍或燒焦泡泡，執行保底隨機清除效果')
+
+       // 收集盤面上所有現有普通泡泡
+       const normalBubbles = bubbles.filter(b => !b.frozen && !b.burned)
+
+       if (normalBubbles.length === 0) {
+         console.log('盤面完全沒有泡泡，不進行隨機清除')
+         return
+       }
+
+       // 隨機選取最多 5 顆普通泡泡進行清除
+       Phaser.Utils.Array.Shuffle(normalBubbles)
+       const bubblesToClear = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+       console.log(`保底清除 ${bubblesToClear.length} 顆泡泡`)
+
+       // 清除選中的泡泡
+       for (const bubble of bubblesToClear) {
+         this.removeGridBubble(bubble.col, bubble.row)
+       }
+
+       // 清除完成後執行浮空泡泡判定
+       const floatingRemoved = this.removeFloatingBubbles()
+       if (floatingRemoved > 0) {
+         this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+         console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+       }
+
+       // 播放一般獎勵音效
+       this.sound.play('reward_effect', { volume: 1 })
+     }
+   }
+
+   // 建立遊戲物件
+   create() {
+     // 重設所有遊戲狀態
+     this.resetGameState()
+
+      // ===== 啟動背景音樂 (在狀態重設後) =====
+      // 停止並移除所有開始場景的 bgm_title 實例
+      const allSounds = this.sound.sounds
+      for (let i = allSounds.length - 1; i >= 0; i--) {
+        const sound = allSounds[i]
+        if (sound && sound.key === 'bgm_title') {
+          if (sound.isPlaying) {
+            sound.stop()
+          }
+          sound.destroy()
+        }
+      }
+
+      // 停止並移除所有舊的 bgm_game_normal 實例，避免疊音
+      for (let i = allSounds.length - 1; i >= 0; i--) {
+        const sound = allSounds[i]
+        if (sound && sound.key === 'bgm_game_normal' && sound !== this.bgmSound) {
+          if (sound.isPlaying) {
+            sound.stop()
+          }
+          sound.destroy()
+        }
+      }
+
+      // 創建新的 bgm_game_normal 實例（每次進入遊戲場景都創建新實例）
+      this.bgmSound = this.sound.add('bgm_game_normal', {
+        volume: 0.4, // 背景音樂音量為 40%（音效的 40%）
+        loop: true
+      })
+      this.bgmSound.play()
+      console.log('GameScene: bgm_game_normal 新建並開始播放')
+
+      // 監聽 GameScene 的 shutdown 與 destroy 事件
+      this.events.on('shutdown', () => {
+        // 場景關閉時清理
+        if (this.bgmSound) {
+          if (this.bgmSound.isPlaying) {
+            this.bgmSound.stop()
+          }
+          this.bgmSound.destroy()
+          this.bgmSound = null
+        }
+        console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
+      })
+
+      this.events.on('destroy', () => {
+        // 場景銷毀時完全清理
+        if (this.bgmSound) {
+          if (this.bgmSound.isPlaying) {
+            this.bgmSound.stop()
+          }
+          this.bgmSound.destroy()
+          this.bgmSound = null
+        }
+        console.log('GameScene destroy: bgm_game_normal 已完全移除')
+      })
+
+     // M11-1A: 設定正式背景圖片
+     const bgMain = this.add.sprite(400, 300, 'bg_main');
+     bgMain.setDepth(-1); // 確保在所有其他元素之下
+
+     const graphics = this.add.graphics()
+
+    const statusTextStyle = {
+      fontSize: '16px',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold',
+      strokeThickness: 1,
+      stroke: '#221507'
+    };
+
+    // 狀態列圖示與文字
+    const iconSize = 20; // 圖示固定尺寸 20x20
+    const textY = 24; // 所有文字和圖示的垂直位置
+
+    // 分數
+    let scoreX = 20;
+    const scoreIcon = this.add.image(scoreX, textY, 'icon_score').setOrigin(0, 0.5).setDisplaySize(iconSize, iconSize);
+    scoreX += iconSize + 5;
+    const scoreTitle = this.add.text(scoreX, textY, '分數', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    scoreX += scoreTitle.width + 5;
+    this.scoreText = this.add.text(scoreX, textY, '0', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+
+    // 時間
+    let timerX = 200;
+    const timerIcon = this.add.image(timerX, textY, 'icon_timer').setOrigin(0, 0.5).setDisplaySize(iconSize, iconSize);
+    timerX += iconSize + 5;
+    const timerTitle = this.add.text(timerX, textY, '時間', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    timerX += timerTitle.width + 5;
+    this.hudTimeText = this.add.text(timerX, textY, '00:00', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+
+    // 顧客
+    let customerX = 400;
+    const customerIcon = this.add.image(customerX, textY, 'icon_customer').setOrigin(0, 0.5).setDisplaySize(iconSize, iconSize);
+    customerX += iconSize + 5;
+    const customerTitle = this.add.text(customerX, textY, '顧客', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    customerX += customerTitle.width + 5;
+    this.customerCountText = this.add.text(customerX, textY, `0`, { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+
+    // 階段
+    let levelX = 580;
+    const levelIcon = this.add.image(levelX, textY, 'icon_level').setOrigin(0, 0.5).setDisplaySize(iconSize, iconSize);
+    levelX += iconSize + 5;
+    const levelTitle = this.add.text(levelX, textY, '階段', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
+    levelX += levelTitle.width + 5;
+    this.add.text(levelX, textY, 'Lv1', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+
+
+
+    // this.add.text(10, 68, '泡泡區', { fontSize: '12px', color: '#4a90d9', fontFamily: 'Arial' }) // M11-4: 隱藏泡泡區文字
+
+    // 失敗線（虛線紅線）
+    const failGraphics = this.add.graphics()
+    failGraphics.lineStyle(1, 0xff0000, 0.4)
+    for (let x = 0; x < GAME_AREA_RIGHT; x += 10) {
+      failGraphics.lineBetween(x, FAIL_LINE_Y, Math.min(x + 6, GAME_AREA_RIGHT), FAIL_LINE_Y)
+    }
+
+
+
+    // this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' }) // M11-4: 隱藏發射區文字
+
+    // 小廚師圖片 (M11-4)
+    const chefX = 210
+    const chefY = 525
+    this.add.image(chefX, chefY, 'chef').setDisplaySize(90, 123).setOrigin(0.5).setDepth(1); // 廚師圖片放置於底部
+
+    // 鍋子（發射器）圖片 (M11-4)
+    this.add.image(LAUNCHER_X, LAUNCHER_Y - 10, 'pot_launcher').setDisplaySize(112, 70).setOrigin(0.5).setDepth(1);
+
+    // 目前泡泡（鍋子正上方）
+    this.currentBubbleX = LAUNCHER_X
+    this.currentBubbleY = 520
+    this.currentBubbleSprite = this.add.sprite(this.currentBubbleX, this.currentBubbleY, `bubble_${this.currentBubbleType}`).setOrigin(0.5).setDepth(10)
+    this.currentBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
+    this.currentBubbleLabel = this.add.text(this.currentBubbleX, this.currentBubbleY, '', {
+      fontSize: '13px', color: '#ffffff', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateCurrentBubble()
 
     // 下一顆泡泡（鍋子右側）
     this.nextBubbleX = 420
-    this.nextBubbleY = 555
-    this.nextBubbleGraphics = this.add.graphics()
+    this.nextBubbleY = 545
+    this.nextBubbleSprite = this.add.sprite(this.nextBubbleX, this.nextBubbleY, `bubble_${this.nextBubbleType}`).setOrigin(0.5).setDepth(10)
+    this.nextBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2 * 0.9, BUBBLE_RADIUS * 2 * 0.9)
+    this.nextBubbleLabel = this.add.text(this.nextBubbleX, this.nextBubbleY, '', {
+      fontSize: '11px', color: '#ffffff', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateNextBubble()
 
     // 下一顆泡泡提示文字
-    this.swapHintText = this.add.text(this.nextBubbleX, this.nextBubbleY + 20, '按 X 交換', {
-      fontSize: '11px', color: '#2ecc71', fontFamily: 'Arial'
+    this.swapHintText = this.add.text(this.nextBubbleX, this.nextBubbleY + 30, '按 X 交換', {
+      fontSize: '12px', color: '#81FF00', fontFamily: 'Noto Sans TC, Arial, sans-serif', stroke: '#221507', strokeThickness: 1
     }).setOrigin(0.5)
 
-    // 綁定 X 鍵交換目前泡泡與下一顆泡泡
-    this.input.keyboard.on('keydown-X', () => {
-      if (this.canSwap) {
-        const tempColor = this.currentBubbleColor
-        this.currentBubbleColor = this.nextBubbleColor
-        this.nextBubbleColor = tempColor
-        this.updateCurrentBubble()
-        this.updateNextBubble()
+    // 瞄準線圖形（深度低於泡泡）
+    this.aimGraphics = this.add.graphics().setDepth(1)
+
+    // 綁定 Space 發射
+    this.input.keyboard.on('keydown-SPACE', () => {
+      if (!this.isGameOver) this.shootBubble()
+    })
+
+    // 綁定滑鼠左鍵發射
+    this.input.on('pointerdown', (pointer) => {
+      if (pointer.leftButtonDown() && !this.isGameOver) {
+        this.shootBubble()
       }
     })
 
-    // ========== 右側顧客任務區 (200x540, x=600, y=60) ==========
-    graphics.fillStyle(0x16213e, 0.8)
-    graphics.fillRect(600, 60, 200, 540)
-    graphics.lineStyle(2, 0x9b59b6, 1)
-    graphics.strokeRect(600, 60, 200, 540)
+     // 綁定 X 鍵交換
+       this.input.keyboard.on('keydown-X', () => {
+         if (this.canSwap && !this.isGameOver) {
+           const tempType = this.currentBubbleType
+           this.currentBubbleType = this.nextBubbleType
+           this.nextBubbleType = tempType
+           this.currentBubbleColor = BUBBLE_COLORS[this.currentBubbleType]
+           this.nextBubbleColor = BUBBLE_COLORS[this.nextBubbleType]
+           this.updateCurrentBubble()
+           this.updateNextBubble()
+         }
+       })
 
-    // ----- 顧客區 (x=615, y=70, w=170, h=185) -----
-    graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(615, 70, 170, 185)
-    graphics.lineStyle(1, 0xe74c3c, 0.8)
-    graphics.strokeRect(615, 70, 170, 185)
+     // 綁定 ESC 鍵暫停遊戲
+     this.input.keyboard.on('keydown-ESC', () => {
+       // 檢查遊戲是否已經 Game Over
+       if (this.isGameOver || this.isCustomerTransitioning) {
+         return // 遊戲已結束，忽略 ESC 按鍵
+       }
+       
+       // 檢查目前是否暫停
+       if (this.isPaused) {
+         this.resumeGame() // 已暫停，執行恢復
+       } else {
+         this.pauseGame() // 未暫停，執行暫停
+       }
+     })
 
-    // 顧客立繪 placeholder（放大佔滿卡片）
-    graphics.fillStyle(0x34495e, 0.6)
-    graphics.fillRoundedRect(625, 75, 150, 140, 8)
-    graphics.lineStyle(2, 0xe74c3c, 0.5)
-    graphics.strokeRoundedRect(625, 75, 150, 140, 8)
-    this.add.text(700, 140, '🧑‍🍳', {
-      fontSize: '56px'
-    }).setOrigin(0.5)
 
-    // 倒數計時（底部）
-    this.add.text(700, 240, '30 秒', {
-      fontSize: '14px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
-    }).setOrigin(0.5)
 
-    // ===== 情緒圖示（顧客卡片右上角 30x30） =====
-    const emotionX = 755
-    const emotionY = 95
-    const emotionAnchors = { happy: '😊', angry: '😡', sad: '😢' }
+    this.customerImageContainer = this.add.container(695, 97)
+
+    this.customerNameText = this.add.text(700, 215, '', {
+      fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+    }).setOrigin(0.5).setVisible(false)
+
+    this.customerTimerText = this.add.text(630, 97, '30 秒', {
+      fontSize: '20px', color: '#FF5138', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold', stroke: '#1F1902', strokeThickness: 1
+    }).setOrigin(0.5).setText(`${this.customerTimer} 秒`)
+
+    // 初始化顧客倒數計時器
+    this.initCustomerTimer()
+
+    // 情緒圖示
+    const emotionX = 759
+    const emotionY = 87
 
     if (this.textures.exists('emotion_happy')) {
-      // 圖片已載入，使用 Image 顯示
-      this.emotionImage = this.add.image(emotionX, emotionY, 'emotion_happy')
-        .setDisplaySize(30, 30)
+      this.emotionImage = this.add.image(emotionX, emotionY, 'emotion_happy').setDisplaySize(37, 37).setVisible(false)
       this.emotionText = null
     } else {
-      // 圖片不存在，使用 Text emoji placeholder
-      this.emotionText = this.add.text(emotionX, emotionY, emotionAnchors.happy, {
+      this.emotionText = this.add.text(emotionX, emotionY, '', {
         fontSize: '24px'
       }).setOrigin(0.5)
       this.emotionImage = null
     }
 
-    // 情緒圖示浮動動畫
-    const emotionTarget = this.emotionImage || this.emotionText
-    this.tweens.add({
-      targets: emotionTarget,
-      y: emotionTarget.y - 4,
-      duration: 800,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    })
+    // 如果 emotionImage 存在，則套用動畫
+    if (this.emotionImage) {
+      this.tweens.add({
+        targets: this.emotionImage,
+        y: this.emotionImage.y - 4,
+        duration: 800,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      })
+    } else if (this.emotionText) {
+      // 如果 emotionText 存在，則套用動畫
+      this.tweens.add({
+        targets: this.emotionText,
+        y: this.emotionText.y - 4,
+        duration: 800,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      })
+    }
 
-    // ----- 已完成料理區 (x=615, y=260, w=170, h=60) -----
-    graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(615, 260, 170, 60)
-    graphics.lineStyle(1, 0x2ecc71, 0.8)
-    graphics.strokeRect(615, 260, 170, 60)
 
-    // 5 個料理 placeholder（空格子，完成後顯示料理圖片）
+
     this.completedDishIcons = []
     for (let i = 0; i < 5; i++) {
-      const dx = 644 + i * 28
-      const dy = 290
-      graphics.lineStyle(2, 0x7f8c8d, 0.4)
-      graphics.strokeCircle(dx, dy, 13)
-      // 空白 placeholder
-      const placeholder = this.add.text(dx, dy, '', {
-        fontSize: '18px'
-      }).setOrigin(0.5)
-      this.completedDishIcons.push(placeholder)
+      const initialX = 617; // 第一張完成料理圖片的中心 X 座標
+      const initialY = 151; // 第一張完成料理圖片的中心 Y 座標
+      const spacingX = 38; // 圖片中心點水平間距
+
+      const dx = initialX + i * spacingX;
+      const dy = initialY;
+      // 不再繪製圓框
+
+      // 創建圖片佔位符，初始不可見
+      const dishImage = this.add.image(dx, dy, 'dish_rice_egg') // 初始圖片不重要，會被替換
+        .setOrigin(0.5)
+        .setDepth(6)
+        .setVisible(false);
+      this.completedDishIcons.push(dishImage);
     }
 
-    // ----- 點餐任務區 (x=615, y=325, w=170, h=265) -----
-    graphics.fillStyle(0x2c3e50, 0.6)
-    graphics.fillRect(615, 325, 170, 265)
-    graphics.lineStyle(1, 0xf39c12, 0.8)
-    graphics.strokeRect(615, 325, 170, 265)
 
-    // 點餐任務區標題
-    this.add.text(700, 335, '點餐任務', {
-      fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
-    }).setOrigin(0.5)
 
-    // 料理卡片資料（假資料）
-    const dishCards = [
-      { name: '滷肉飯', recipe: '🍚＋🥩→滷肉飯', count: 0, required: 3 },
-      { name: '魚排飯', recipe: '🍚＋🐟→魚排飯', count: 0, required: 2 },
-      { name: '蛋花湯', recipe: '🥚＋💧→蛋花湯', count: 0, required: 1 },
-      { name: '炒青菜', recipe: '🥬＋🫒→炒青菜', count: 0, required: 2 },
-      { name: '滷蛋', recipe: '🥚＋🧂→滷蛋', count: 0, required: 1 }
-    ]
+    // this.add.text(700, 335, '點餐任務', {
+    //   fontSize: '12px', color: '#f39c12', fontFamily: 'Arial'
+    // }).setOrigin(0.5)
+    // M11-3B: 顯示點餐任務標題圖片
+    this.add.image(685, 240, 'ui_order_title').setDisplaySize(140, 37).setDepth(6);
 
-    // 繪製最多 5 張料理卡片（單行佈局）
-    const cardHeight = 40
-    const cardGap = 4
-    const cardStartY = 350
+    this.taskCards = [] // 儲存任務卡相關的物件
+    const cardWidth = 185
+    const cardHeight = 56
+    const cardGap = 10 // 修改為 10px 的間隔
+    const cardStartX = 687 // 第一張任務卡中心點 X
+    const cardStartY = 294 // 第一張任務卡中心點 Y
 
     for (let i = 0; i < 5; i++) {
-      const card = dishCards[i]
-      const cardY = cardStartY + i * (cardHeight + cardGap)
+      const cardY = cardStartY + i * (cardHeight + cardGap) // 調整 Y 座標計算方式
+      
+      // M11-4: 任務卡背景圖
+      const cardBg = this.add.image(cardStartX, cardY, 'ui_order_card')
+        .setDisplaySize(cardWidth, cardHeight)
+        .setDepth(6)
+        .setVisible(false)
 
-      // 卡片背景
-      graphics.fillStyle(0x1a252f, 0.8)
-      graphics.fillRect(623, cardY, 154, cardHeight)
-      graphics.lineStyle(1, 0xf39c12, 0.5)
-      graphics.strokeRect(623, cardY, 154, cardHeight)
+      // 容器，用於包裝食材圖片、加號、料理名稱、完成份數，方便整體置中
+      const contentContainer = this.add.container(cardStartX, cardY)
+        .setDepth(7)
+        .setVisible(false)
+      
+      const textStartX = -cardWidth / 2 + 10; // 料理名稱與食材圖片的左側起始點
 
-      // 單行：配方 → 料理名稱（左） + 進度（右）
-      this.add.text(631, cardY + 12, card.recipe, {
-        fontSize: '11px', color: '#f1c40f', fontFamily: 'Arial', fontStyle: 'bold'
+      // 食材圖片群組
+      const ingredientGroup = this.add.container(textStartX, -10) // 相對於 contentContainer 的偏移，整體向上移動 10px
+
+      // 料理名稱
+      const nameText = this.add.text(textStartX + 3, 15, '', { // 相對於 contentContainer 的偏移
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold', align: 'left'
+      }).setOrigin(0, 0.5)
+
+      // 進度計數
+      const countText = this.add.text(cardWidth / 2 - 15, 15, '', { // 相對於 contentContainer 的偏移，靠右對齊
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
+      }).setOrigin(1, 0.5) // 右中對齊
+
+      contentContainer.add([ingredientGroup, nameText, countText])
+      
+      this.taskCards.push({
+        cardBg: cardBg,
+        contentContainer: contentContainer,
+        ingredientGroup: ingredientGroup,
+        nameText: nameText,
+        countText: countText
       })
+    }
 
-      this.add.text(771, cardY + 12, `${card.count}/${card.required}`, {
-        fontSize: '11px', color: '#7f8c8d', fontFamily: 'Arial'
-      }).setOrigin(1, 0)
+    // ========== 初始化任務資料 ==========
+    this.initOrders()
+
+    // 更新任務卡顯示
+    this.updateTaskCards()
+
+    // ========== 初始化顧客 ==========
+    this.initCustomer()
+
+      // ========== 初始化泡泡盤面 ==========
+      this.initGrid()
+
+       // 初始化本局時間計時器
+       this.initPlayTimer()
+
+      // 顯示第一位顧客到達的通知
+      this.time.delayedCall(500, () => {
+        this.showCustomerNotification('arrival')
+      })
+    }
+
+    // ===== 暫停功能相關函數 =====
+
+    // 暫停遊戲並顯示暫停菜單
+    pauseGame() {
+      // 檢查是否已經暫停
+      if (this.isPaused) {
+        return
+      }
+
+      // 設定暫停狀態
+      this.isPaused = true
+
+      // 暫停計時器
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = true
+      }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.paused = true
+      }
+
+      // 暫停所有 Tween 動畫
+      this.tweens.pauseAll()
+
+      // 暫停背景音樂
+      if (this.bgmSound && this.bgmSound.isPlaying) {
+        this.bgmSound.pause()
+      }
+
+      // 禁止玩家操作
+      this.canShoot = false
+      this.canSwap = false
+
+      // 建立暫停 UI
+      this.createPauseUI()
+    }
+
+    // 建立暫停選單的完整視覺介面
+    createPauseUI() {
+      // 檢查是否已經建立過
+      if (this.pauseUI.length > 0) {
+        return
+      }
+
+      // 元素 1：半透明黑色遮罩
+      this.pauseOverlay = this.add.rectangle(400, 300, 800, 600, 0x000000, 0.7)
+        .setOrigin(0.5)
+        .setDepth(50)
+        .setInteractive() // 阻止玩家點擊穿透
+      this.pauseUI.push(this.pauseOverlay)
+
+      // 元素 2：菜單背景
+      this.pauseMenuBg = this.add.rectangle(400, 300, 400, 350, 0x444444)
+        .setOrigin(0.5)
+        .setDepth(51)
+        .setStrokeStyle(3, 0x0066cc)
+      this.pauseUI.push(this.pauseMenuBg)
+
+      // 元素 3：標題文字
+      const titleText = this.add.text(400, 150, '遊戲暫停', {
+        fontSize: '32px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(52)
+      this.pauseUI.push(titleText)
+
+      // 初始化 pauseButtons 物件
+      this.pauseButtons = {}
+
+      // 元素 4：返回遊戲按鈕（綠色）
+      const resumeBtn = this.add.rectangle(400, 240, 200, 50, 0x00aa00)
+        .setOrigin(0.5)
+        .setDepth(52)
+        .setStrokeStyle(2, 0xffffff)
+        .setInteractive({ useHandCursor: true })
+      resumeBtn.on('pointerdown', () => { if (this.isPaused) this.resumeGame(); })
+      this.pauseUI.push(resumeBtn)
+      this.pauseButtons.resume = resumeBtn
+
+      const resumeText = this.add.text(400, 240, '返回遊戲', {
+        fontSize: '18px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(52)
+      this.pauseUI.push(resumeText)
+
+      // 元素 5：重新開始按鈕（橙色）
+      const restartBtn = this.add.rectangle(400, 310, 200, 50, 0xff8800)
+        .setOrigin(0.5)
+        .setDepth(52)
+        .setStrokeStyle(2, 0xffffff)
+        .setInteractive({ useHandCursor: true })
+      restartBtn.on('pointerdown', () => { if (this.isPaused) this.restartGame(); })
+      this.pauseUI.push(restartBtn)
+      this.pauseButtons.restart = restartBtn
+
+      const restartText = this.add.text(400, 310, '重新開始', {
+        fontSize: '18px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(52)
+      this.pauseUI.push(restartText)
+
+      // 元素 6：返回首頁按鈕（紅色）
+      const homeBtn = this.add.rectangle(400, 380, 200, 50, 0xcc0000)
+        .setOrigin(0.5)
+        .setDepth(52)
+        .setStrokeStyle(2, 0xffffff)
+        .setInteractive({ useHandCursor: true })
+      homeBtn.on('pointerdown', () => { if (this.isPaused) this.backToStartScene(); })
+      this.pauseUI.push(homeBtn)
+      this.pauseButtons.home = homeBtn
+
+      const homeText = this.add.text(400, 380, '返回首頁', {
+        fontSize: '18px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(52)
+      this.pauseUI.push(homeText)
+    }
+
+    // 恢復遊戲
+    resumeGame() {
+      // 檢查是否未暫停
+      if (!this.isPaused) {
+        return
+      }
+
+      // 設定為非暫停狀態
+      this.isPaused = false
+
+      // 銷毀暫停 UI
+      this.destroyPauseUI()
+
+      // 恢復計時器
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = false
+      }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.paused = false
+      }
+
+      // 恢復所有 Tween 動畫
+      this.tweens.resumeAll()
+
+      // 恢復背景音樂
+      if (this.bgmSound && !this.bgmSound.isPlaying) {
+        this.bgmSound.resume()
+      }
+
+      // 允許玩家操作
+      this.canShoot = true
+      this.canSwap = true
+    }
+
+    // 完全重新開始遊戲
+    restartGame() {
+      // 設定為非暫停狀態
+      this.isPaused = false
+
+      // 停止並完全清除所有計時器
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.remove()
+        this.customerTimerEvent = null
+      }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.remove()
+        this.playTimerEvent = null
+      }
+
+      // 停止並殺死所有 Tween 動畫
+      this.tweens.killAll()
+
+      // 停止所有音效並銷毀背景音樂
+      this.sound.stopAll()
+      if (this.bgmSound) {
+        this.bgmSound.destroy()
+        this.bgmSound = null
+      }
+
+      // 銷毀暫停 UI
+      this.destroyPauseUI()
+
+      // 移除 ESC 鍵盤監聽
+      this.input.keyboard.off('keydown-ESC')
+
+      // 重新啟動場景
+      this.scene.restart()
+    }
+
+    // 完全清除遊戲並返回首頁
+    backToStartScene() {
+      // 設定為非暫停狀態
+      this.isPaused = false
+
+      // 停止並完全清除所有計時器
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.remove()
+        this.customerTimerEvent = null
+      }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.remove()
+        this.playTimerEvent = null
+      }
+
+      // 停止並殺死所有 Tween 動畫
+      this.tweens.killAll()
+
+      // 停止所有音效並銷毀背景音樂
+      this.sound.stopAll()
+      if (this.bgmSound) {
+        this.bgmSound.destroy()
+        this.bgmSound = null
+      }
+
+      // 銷毀暫停 UI
+      this.destroyPauseUI()
+
+      // 移除 ESC 鍵盤監聽
+      this.input.keyboard.off('keydown-ESC')
+
+      // 停止當前場景後啟動首頁場景
+      this.scene.stop()
+      this.scene.start('StartScene')
+    }
+
+    // 完全銷毀暫停菜單的所有 UI 元素
+    destroyPauseUI() {
+      // 檢查 pauseUI 陣列是否包含元素
+       if (this.pauseUI.length > 0) {
+         // 使用反向迴圈，確保在移除元素時不會影響到迭代
+         for (let i = this.pauseUI.length - 1; i >= 0; i--) {
+           const element = this.pauseUI[i];
+           if (element) {
+             // 移除事件監聽器（假設是互動式物件）
+             if (element.removeInteractive) {
+               element.removeInteractive();
+             }
+             // 對於按鈕文字或圖形，可能需要額外移除其上的 pointerdown 監聽器
+             // 這裡假設所有在 pauseUI 中的元素都是 Phaser.GameObjects.GameObject 的子類別，並且可能帶有互動性
+             // 如果 element 是一個容器，可能需要遍歷其子元素
+             
+             element.destroy(); // 銷毀物件
+           }
+         }
+         this.pauseUI = []; // 清空陣列
+       }
+
+      // 重設所有相關參考
+      this.pauseOverlay = null
+      this.pauseMenuBg = null
+      this.pauseButtons = {}
+    }
+
+  // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
+  initGrid() {
+    this.grid = []
+    // 根據需求生成初始盤面
+    // 偶數列（0, 2, 4...）: 15 顆泡泡
+    // 奇數列（1, 3, 5...）: 14 顆泡泡
+    // 計算盤面最大列寬（偶數列15顆，奇數列14顆）
+    // 這邊假設偶數列會是最寬的，因為有 15 顆
+    const maxRowWidth = 15 * HEX_COL_W
+    // 重新計算 globalGridOffsetX 以置中整個網格
+    globalGridOffsetX = GAME_AREA_LEFT + (GAME_AREA_RIGHT - GAME_AREA_LEFT - maxRowWidth) / 2
+
+    // 根據需求生成初始盤面
+    // 偶數列（0, 2, 4...）: 15 顆泡泡
+    // 奇數列（1, 3, 5...）: 14 顆泡泡
+    for (let row = 0; row < 5; row++) { // 初始化前 5 行
+      this.grid[row] = [];
+      // 使用 maxColsForRow 決定每行的泡泡數量
+      const numCols = maxColsForRow(row, this.currentTopRowOffsetDirection);
+
+      for (let col = 0; col < numCols; col++) {
+        // 確保在遊戲區上下邊界內
+        const worldY = hexToWorld(col, row, this.currentTopRowOffsetDirection).y
+        if (worldY + BUBBLE_RADIUS > GAME_AREA_BOTTOM) {
+          this.grid[row][col] = null
+          continue
+        }
+
+        const type = randomType()
+        const bubble = this.createGridBubble(col, row, type, this.currentTopRowOffsetDirection)
+        this.grid[row][col] = bubble
+      }
     }
   }
 
-  // 更新目前泡泡顯示
-  updateCurrentBubble() {
-    this.currentBubbleGraphics.clear()
-    this.currentBubbleGraphics.fillStyle(0x1a252f, 0.8)
-    this.currentBubbleGraphics.fillCircle(this.currentBubbleX, this.currentBubbleY, 16)
-    this.currentBubbleGraphics.lineStyle(2, this.currentBubbleColor, 0.8)
-    this.currentBubbleGraphics.strokeCircle(this.currentBubbleX, this.currentBubbleY, 16)
+  // ===== 初始化任務資料 =====
+  initOrders() {
+    let numOrders = 0;
+    const customerNumber = this.customerCount + 1; // 從 1 開始計算顧客數
+
+    if (customerNumber >= 1 && customerNumber <= 5) {
+      numOrders = 1;
+    } else if (customerNumber >= 6 && customerNumber <= 10) {
+      numOrders = Phaser.Math.Between(1, 2); // 隨機 1 到 2 張任務
+    } else if (customerNumber >= 11 && customerNumber <= 20) {
+      numOrders = 2;
+    } else if (customerNumber >= 21 && customerNumber <= 30) {
+      numOrders = Phaser.Math.Between(2, 3); // 隨機 2 到 3 張任務
+    } else if (customerNumber >= 31) {
+      numOrders = Phaser.Math.Between(2, 5); // 隨機 2 到 5 張任務
+    }
+
+     let availableRecipes = RECIPES_BASIC.slice();
+     let selectedRecipes = [];
+     let numAdvanced = 0;
+
+     if (customerNumber >= 16) {
+       // 第 16 位顧客開始，可同時從 RECIPES_BASIC 與 RECIPES_ADVANCED 抽取任務
+       availableRecipes = availableRecipes.concat(RECIPES_ADVANCED.slice());
+
+       // 計算允許的進階料理數量上限
+       let maxAllowedAdvanced = 0;
+       if (numOrders >= 2) {
+         maxAllowedAdvanced = Math.floor(numOrders / 2);
+       }
+       
+       // 實際進階料理數量在 1 到上限之間隨機決定，不必每次都抽滿。
+       // 如果 maxAllowedAdvanced 為 0，則 numAdvanced 也為 0。
+       if (maxAllowedAdvanced > 0) {
+         numAdvanced = Phaser.Math.Between(0, maxAllowedAdvanced);
+       }
+       
+       // 每位顧客至少保留 1 道 RECIPES_BASIC
+       // 如果 numOrders 等於 numAdvanced，確保至少保留一個 RECIPES_BASIC。
+       if (numOrders > 0 && numAdvanced === numOrders) {
+         numAdvanced = numOrders - 1;
+       }
+
+       // 同一位顧客不可抽到重複料理或重複 id。
+       // 為了實現去重和類型限制，我們需要更複雜的抽取邏輯。
+       let basicRecipesPool = RECIPES_BASIC.slice();
+       let advancedRecipesPool = RECIPES_ADVANCED.slice();
+       let tempSelectedRecipes = [];
+
+       // 確保至少保留 1 道 RECIPES_BASIC
+       // 先抽取一個基礎料理
+       if (numOrders > 0 && basicRecipesPool.length > 0) {
+         const basicRecipe = Phaser.Utils.Array.RemoveRandomElement(basicRecipesPool);
+         tempSelectedRecipes.push(basicRecipe);
+       }
+       
+       // 抽取進階料理
+       for (let i = 0; i < numAdvanced && advancedRecipesPool.length > 0; i++) {
+         const advancedRecipe = Phaser.Utils.Array.RemoveRandomElement(advancedRecipesPool);
+         // 確保不重複
+         if (!tempSelectedRecipes.some(r => r.id === advancedRecipe.id)) {
+           tempSelectedRecipes.push(advancedRecipe);
+         } else {
+           // 如果重複，則嘗試再抽一個，但不無限循環
+           i--;
+         }
+       }
+
+       // 補足剩餘的任務，從基礎料理池抽取
+       while (tempSelectedRecipes.length < numOrders && basicRecipesPool.length > 0) {
+         const basicRecipe = Phaser.Utils.Array.RemoveRandomElement(basicRecipesPool);
+         if (!tempSelectedRecipes.some(r => r.id === basicRecipe.id)) {
+           tempSelectedRecipes.push(basicRecipe);
+         }
+       }
+
+       selectedRecipes = tempSelectedRecipes;
+
+     } else {
+       // 第 1～15 位顧客：只能從 RECIPES_BASIC 抽取任務
+       // 從 RECIPES_BASIC 中隨機選出 numOrders 道不同料理
+       let basicRecipesPool = RECIPES_BASIC.slice();
+       while (selectedRecipes.length < numOrders && basicRecipesPool.length > 0) {
+         const recipe = Phaser.Utils.Array.RemoveRandomElement(basicRecipesPool);
+         selectedRecipes.push(recipe);
+       }
+     }
+
+     this.currentOrders = selectedRecipes.map(recipe => ({
+       id: recipe.id,
+       name: recipe.name,
+       ingredients: recipe.ingredients,
+       image: recipe.image,
+       required: 0, // 初始設定為 0，稍後依顧客階段設定實際需求份數
+       progress: 0
+     }));
+
+
+       let totalRequiredAmount = 0; // 本次顧客的「總需求份數」
+       
+       if (customerNumber >= 1 && customerNumber <= 10) {
+         totalRequiredAmount = this.currentOrders.length; // 每張固定 1 份，總份數即為任務數量
+       } else if (customerNumber >= 11 && customerNumber <= 15) {
+         totalRequiredAmount = Phaser.Math.Between(2, 3); // 總需求隨機 2～3 份
+       } else if (customerNumber >= 16 && customerNumber <= 20) {
+         totalRequiredAmount = Phaser.Math.Between(2, 4); // 總需求隨機 2～4 份
+       } else if (customerNumber >= 21) {
+         const minRequired = this.currentOrders.length; // 最低為任務張數
+         const maxPossible = this.currentOrders.length * 2 + 1; // 任務張數 × 2，最多再增加 1 份
+         totalRequiredAmount = Phaser.Math.Between(minRequired, maxPossible);
+       }
+       
+       // 分配規則
+       let assignedCounts = new Array(this.currentOrders.length).fill(1); // 每張任務至少 1 份
+       let currentTotalAssigned = this.currentOrders.length;
+       
+       // 將剩餘份數隨機分配到不同任務
+       let remainingAmount = totalRequiredAmount - currentTotalAssigned;
+       
+       // 處理第 21 位顧客之後的特殊規則：最多只有一張任務可以是 3 份，其餘最多 2 份
+       let allowThreePortions = (customerNumber >= 21); // 第 21 位開始允許一張 3 份
+       let threePortionAssigned = false;
+       
+       while (remainingAmount > 0) {
+         const potentialIncreaseIndexes = [];
+         for (let i = 0; i < assignedCounts.length; i++) {
+           // 如果允許 3 份且還沒分配過 3 份，則該任務可以到 3 份
+           if (allowThreePortions && !threePortionAssigned && assignedCounts[i] < 3) {
+             potentialIncreaseIndexes.push(i);
+           } else if (assignedCounts[i] < 2) { // 否則最多到 2 份
+             potentialIncreaseIndexes.push(i);
+           }
+         }
+         
+         if (potentialIncreaseIndexes.length === 0) {
+           break; // 如果沒有任務可以再增加份數，停止分配
+         }
+         
+         const indexToIncrease = Phaser.Utils.Array.GetRandom(potentialIncreaseIndexes);
+         
+         if (allowThreePortions && !threePortionAssigned && assignedCounts[indexToIncrease] === 2) {
+           assignedCounts[indexToIncrease]++;
+           threePortionAssigned = true;
+         } else if (assignedCounts[indexToIncrease] < 2) {
+           assignedCounts[indexToIncrease]++;
+         } else {
+           // 如果已經達到上限（2份或已有一張3份），則不增加
+           // 這種情況不應該發生，因為我們已經在 potentialIncreaseIndexes 中過濾了
+           // 但作為防呆措施可以留著
+           break;
+         }
+         remainingAmount--;
+       }
+       
+       // 將計算出的份數應用到 currentOrders
+       for (let i = 0; i < this.currentOrders.length; i++) {
+         this.currentOrders[i].required = assignedCounts[i];
+       }
+       
+        this.completedDishes = []
+        this.completedDishNames = [] // 清空已完成料理名稱
   }
 
-  // 更新下一顆泡泡顯示
-  updateNextBubble() {
-    this.nextBubbleGraphics.clear()
-    this.nextBubbleGraphics.fillStyle(0x1a252f, 0.8)
-    this.nextBubbleGraphics.fillCircle(this.nextBubbleX, this.nextBubbleY, 12)
-    this.nextBubbleGraphics.lineStyle(2, this.nextBubbleColor, 0.8)
-    this.nextBubbleGraphics.strokeCircle(this.nextBubbleX, this.nextBubbleY, 12)
+   // ===== 初始化顧客資料 =====
+   initCustomer() {
+    this.currentCustomer = Phaser.Utils.Array.GetRandom(CUSTOMERS)
+    this.currentCustomer.rewardTriggered = false // 初始化獎勵觸發狀態
+    this.updateCustomerImage(this.currentCustomer.id)
+    this.customerNameText.setText(this.currentCustomer.name)
   }
 
-  // 切換顧客情緒圖示
+  // ===== 新增分數 =====
+  addScore(points) {
+    this.score += points
+    if (this.scoreText) this.scoreText.setText(this.score)
+  }
+
+  // ===== 初始化顧客倒數計時器 =====
+   initCustomerTimer() {
+     if (this.customerTimerEvent) {
+       this.customerTimerEvent.remove(false)
+     }
+     this.customerTimer = 30
+     this.hasPlayedCountdownWarning = false // 重設倒數警告音旗標
+     this.customerTimerText.setText(`${this.customerTimer} 秒`)
+     this.customerTimerEvent = this.time.addEvent({
+       delay: 1000,
+       callback: this.customerCountdown, 
+       callbackScope: this,
+       loop: true
+     })
+   }
+
+  // ===== 顧客倒數計時 =====
+   customerCountdown() {
+     if (this.isGameOver || this.isCustomerTransitioning) return
+     this.customerTimer--
+     this.customerTimerText.setText(`${this.customerTimer} 秒`)
+     
+     // 當倒數剩下 10 秒時，播放一次倒數警告音
+     if (this.customerTimer === 10 && !this.hasPlayedCountdownWarning) {
+       this.hasPlayedCountdownWarning = true
+       this.sound.play('countdown_warning', { volume: 1 })
+     }
+     
+     if (this.customerTimer <= 0) {
+       this.customerTimerEvent.remove(false)
+       // 檢查是否所有任務都已完成
+       const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+       if (!allTasksCompleted) {
+         this.customerFail()
+       } else {
+         // 如果計時結束但所有任務都完成了，也算成功 (防呆)
+         this.customerPass()
+       }
+     }
+   }
+
+    // ===== 顧客成功處理 =====
+    customerPass() {
+      console.log('進入 customerPass 函式')
+      if (this.isCustomerTransitioning) return
+      this.isCustomerTransitioning = true
+      
+      this.customerCount++
+      this.customerCountText.setText(this.customerCount)
+      this.setEmotion('happy')
+      this.updateCustomerImage(this.currentCustomer.id)
+
+      // 觸發顧客成功獎勵
+      if (this.currentCustomer) {
+        this.triggerReward(this.currentCustomer.rewardType)
+      }
+
+      // 顯示成功通知訊息
+      this.showCustomerNotification('success')
+
+      // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
+      this.time.delayedCall(2100, () => {
+        // 延遲約 0.3 秒播放顧客成功音效
+        this.time.delayedCall(300, () => {
+          this.sound.play('customer_success', { volume: 1 })
+        })
+        
+        this.resetCustomerAndOrders()
+        this.isCustomerTransitioning = false
+        
+        // 顯示下一位顧客到達的通知
+        this.time.delayedCall(300, () => {
+          this.showCustomerNotification('arrival')
+        })
+      }, [], this)
+    }
+
+   // ===== 顧客失敗處理 =====
+    customerFail() {
+      if (this.isCustomerTransitioning) return
+      this.isCustomerTransitioning = true
+
+      this.customerCount++
+      this.customerCountText.setText(this.customerCount)
+
+      // 隨機決定懲罰類型（冷凍或燒焦），但要先決定，再播放音效
+      const shouldFreeze = Math.random() < 0.5
+
+      // 隨機顯示對應情緒
+      const emotion = shouldFreeze ? 'sad' : 'angry'
+      this.setEmotion(emotion)
+
+      // 顯示對應的失敗通知訊息
+      const notificationType = shouldFreeze ? 'sad' : 'angry'
+      this.showCustomerNotification(notificationType)
+
+      // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
+      this.time.delayedCall(2100, () => {
+        // 重設本次顧客失敗音旗標
+        this.hasPlayedCurrentCustomerFailSound = false
+
+        if (shouldFreeze) {
+          // 冷凍事件
+          const normalBubbles = []
+          for (let r = 0; r < this.grid.length; r++) {
+            if (!this.grid[r]) continue
+            for (let c = 0; c < this.grid[r].length; c++) {
+              const bubble = this.grid[r][c]
+              if (bubble && !bubble.frozen && !bubble.burned) {
+                normalBubbles.push(bubble)
+              }
+            }
+          }
+
+          Phaser.Utils.Array.Shuffle(normalBubbles)
+          const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+          for (const bubble of bubblesToFreeze) {
+            bubble.frozen = true
+            bubble.burned = false
+            this.updateBubbleAppearance(bubble)
+            this.playBubbleShakeAnimation(bubble, 3, 350) // 冷凍抖動
+          }
+
+          // 播放冷凍懲罰音效：先播放 customer_fail_sad，約 0.3 秒後播放 freeze
+          if (!this.hasPlayedCurrentCustomerFailSound && bubblesToFreeze.length > 0) {
+            this.hasPlayedCurrentCustomerFailSound = true
+            this.sound.play('customer_fail_sad', { volume: 1 })
+            this.time.delayedCall(300, () => {
+              this.sound.play('freeze', { volume: 1 })
+            })
+          }
+        } else {
+          // 燒焦事件
+          const normalBubbles = []
+          for (let r = 0; r < this.grid.length; r++) {
+            if (!this.grid[r]) continue
+            for (let c = 0; c < this.grid[r].length; c++) {
+              const bubble = this.grid[r][c]
+              if (bubble && !bubble.frozen && !bubble.burned) {
+                normalBubbles.push(bubble)
+              }
+            }
+          }
+
+          Phaser.Utils.Array.Shuffle(normalBubbles)
+          const bubblesToBurn = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+          for (const bubble of bubblesToBurn) {
+            bubble.burned = true
+            bubble.frozen = false
+            this.updateBubbleAppearance(bubble)
+            this.playBubbleShakeAnimation(bubble, 3, 350) // 燒焦抖動
+          }
+
+          // 播放燒焦懲罰音效：先播放 customer_fail_angry，約 0.3 秒後播放 burn
+          if (!this.hasPlayedCurrentCustomerFailSound && bubblesToBurn.length > 0) {
+            this.hasPlayedCurrentCustomerFailSound = true
+            this.sound.play('customer_fail_angry', { volume: 1 })
+            this.time.delayedCall(300, () => {
+              this.sound.play('burn', { volume: 1 })
+            })
+          }
+        }
+
+        this.resetCustomerAndOrders()
+        this.isCustomerTransitioning = false
+
+        // 顯示下一位顧客到達的通知
+        this.time.delayedCall(300, () => {
+          this.showCustomerNotification('arrival')
+        })
+      }, [], this)
+    }
+
+  // ===== 更新泡泡外觀（統一處理冷凍和燒焦）=====
+  updateBubbleAppearance(bubble) {
+    if (!bubble || !bubble.sprite) return;
+
+    // 確保沒有任何 tint
+    bubble.sprite.setTint(0xffffff); // 白色，無染色
+
+    // 處理冷凍覆蓋圖片
+    if (bubble.frozen) {
+        if (!bubble.frozenOverlay) {
+            bubble.frozenOverlay = this.add.sprite(bubble.sprite.x, bubble.sprite.y, 'bubble_frozen_overlay');
+            bubble.frozenOverlay.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2);
+            bubble.frozenOverlay.setOrigin(0.5);
+            bubble.frozenOverlay.setDepth(bubble.sprite.depth + 1); // 確保在泡泡上方
+        }
+        bubble.frozenOverlay.setVisible(true);
+        if (bubble.burnedOverlay) bubble.burnedOverlay.setVisible(false); // 冷凍和燒焦不可同時顯示
+    } else {
+        if (bubble.frozenOverlay) bubble.frozenOverlay.setVisible(false);
+    }
+
+    // 處理燒焦覆蓋圖片
+    if (bubble.burned) {
+        if (!bubble.burnedOverlay) {
+            bubble.burnedOverlay = this.add.sprite(bubble.sprite.x, bubble.sprite.y, 'bubble_burned_overlay');
+            bubble.burnedOverlay.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2);
+            bubble.burnedOverlay.setOrigin(0.5);
+            bubble.burnedOverlay.setDepth(bubble.sprite.depth + 1); // 確保在泡泡上方
+        }
+        bubble.burnedOverlay.setVisible(true);
+        if (bubble.frozenOverlay) bubble.frozenOverlay.setVisible(false); // 冷凍和燒焦不可同時顯示
+    } else {
+        if (bubble.burnedOverlay) bubble.burnedOverlay.setVisible(false);
+    }
+
+    // 主動同步狀態圖片位置
+    this.syncBubbleOverlayPosition(bubble);
+  }
+
+
+
+  // ===== 重設顧客與訂單 =====
+  resetCustomerAndOrders() {
+    console.log('進入 resetCustomerAndOrders 函式')
+    // 清空情緒區
+    this.setEmotion(null)
+    // 重新初始化顧客
+    this.initCustomer()
+    this.updateCustomerImage(this.currentCustomer.id)
+    // 重新初始化訂單
+    this.initOrders()
+    this.updateTaskCards()
+    // 清空已完成料理區
+    this.completedDishNames = []
+    this.updateCompletedDishes()
+    // 重設倒數計時
+    this.initCustomerTimer()
+    // 重設盤面清空獎勵狀態，為下一位顧客準備
+    this.isBoardClearRewardTriggered = false
+  }
+
+
+  // ===== 更新任務卡顯示 =====
+  updateTaskCards() {
+    for (let i = 0; i < 5; i++) {
+      const taskCard = this.taskCards[i];
+      // 一、移除任務卡更新流程對舊資料的使用
+      // 更新前先隱藏所有任務卡
+      taskCard.cardBg.setVisible(false);
+      taskCard.contentContainer.setVisible(false);
+      taskCard.ingredientGroup.removeAll(true); // 清空每張卡片內原有的食材圖片與加號
+
+      if (i < this.currentOrders.length) {
+        const order = this.currentOrders[i];
+
+        // 顯示對應卡片背景與內容容器
+        taskCard.cardBg.setVisible(true);
+        taskCard.contentContainer.setVisible(true);
+
+        // 更新料理名稱
+        taskCard.nameText.setText(order.name);
+
+        // 更新完成份數
+        taskCard.countText.setText(`${order.progress}/${order.required}`);
+
+        // 四、食材改為泡泡圖片
+        const ingredients = order.ingredients;
+        const ingredientBubbleSize = 26;
+        const plusSignFontSize = 22;
+        const plusSignColor = '#46260a';
+
+        // 計算總寬度以水平置中
+        let totalIngredientWidth = 0;
+        // 每張泡泡圖片寬度
+        totalIngredientWidth += ingredients.length * ingredientBubbleSize;
+        // 每個加號的粗估寬度 (字體大小)
+        totalIngredientWidth += (ingredients.length - 1) * plusSignFontSize; // 估計值，實際可能略有差異
+
+        let currentX = 0; // 從食材群組的左側起點開始
+
+        ingredients.forEach((ingredient, index) => {
+          // 添加泡泡圖片
+          const bubble = this.add.image(currentX + ingredientBubbleSize / 2, 0, `bubble_${ingredient}`)
+            .setDisplaySize(ingredientBubbleSize, ingredientBubbleSize)
+            .setOrigin(0.5);
+          taskCard.ingredientGroup.add(bubble);
+          currentX += ingredientBubbleSize;
+
+          // 添加加號 (如果不是最後一個食材)
+          if (index < ingredients.length - 1) {
+            const plus = this.add.text(currentX + plusSignFontSize / 2, 0, '+', {
+              fontSize: `${plusSignFontSize}px`,
+              color: plusSignColor,
+              fontFamily: 'Arial',
+              fontStyle: 'bold'
+            }).setOrigin(0.5);
+            taskCard.ingredientGroup.add(plus);
+            currentX += plusSignFontSize; // 增加加號的空間
+          }
+        });
+      }
+    }
+  }
+
+  // ===== 初始化本局時間計時器 =====
+  initPlayTimer() {
+    if (this.playTimerEvent) {
+      this.playTimerEvent.remove(false);
+    }
+    this.sessionSeconds = 0;
+    this.updateHudTimeText(); // 先更新一次 HUD，顯示 "時間 00:00"
+    this.playTimerEvent = this.time.addEvent({
+      delay: 1000,
+      callback: this.updatePlayTime,
+      callbackScope: this,
+      loop: true
+    });
+  }
+
+  // ===== 每秒更新本局時間 =====
+  updatePlayTime() {
+    if (this.isGameOver) {
+      this.playTimerEvent.remove(false); // Game Over 停止計時
+      return;
+    }
+    this.sessionSeconds++;
+    this.updateHudTimeText();
+  }
+
+  // ===== 更新 HUD 時間文字 =====
+  updateHudTimeText() {
+    const minutes = Math.floor(this.sessionSeconds / 60);
+    const seconds = this.sessionSeconds % 60;
+    const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    if (this.hudTimeText) {
+      this.hudTimeText.setText(formattedTime);
+    }
+  }
+
+  // ===== 更新已完成料理顯示 =====
+  updateCompletedDishes() {
+    const targetWidth = 33;
+    const targetHeight = 27;
+
+    // 獲取所有食譜，以便根據 id 查找圖片
+    const allRecipes = [...RECIPES_BASIC, ...RECIPES_ADVANCED];
+
+    for (let i = 0; i < 5; i++) {
+      const dishImage = this.completedDishIcons[i];
+      if (i < this.completedDishNames.length) {
+        const dishId = this.completedDishNames[i]; // 這裡儲存的是 dish id，例如 'dish_rice_egg'
+        const recipe = allRecipes.find(r => r.id === dishId); // 找到對應的食譜
+
+        if (recipe && this.textures.exists(recipe.id)) {
+          dishImage.setTexture(recipe.id);
+          dishImage.setVisible(true);
+
+          // 計算縮放比例，保持原始比例並置中
+          const originalWidth = dishImage.width; // 圖片原始寬度
+          const originalHeight = dishImage.height; // 圖片原始高度
+
+          const scaleX = targetWidth / originalWidth;
+          const scaleY = targetHeight / originalHeight;
+          const scale = Math.min(scaleX, scaleY); // 等比例縮放，取較小值以完整顯示圖片
+
+          dishImage.setScale(scale); // 套用縮放
+        } else {
+          // 如果找不到圖片或食譜，隱藏並清除
+          dishImage.setVisible(false);
+          dishImage.setTexture('__MISSING'); // 清除紋理
+        }
+      } else {
+        // 超出已完成料理數量，隱藏圖片
+        dishImage.setVisible(false);
+        dishImage.setTexture('__MISSING'); // 清除紋理
+      }
+    }
+  }
+
+  // ===== 泡泡抖動動畫 =====
+  // 只對冷凍或燒焦的狀態圖片執行抖動，原泡泡保持靜止
+  playBubbleShakeAnimation(bubble, strength, duration, onCompleteCallback = null) {
+    if (!bubble) return;
+
+    // 決定要抖動的是冷凍還是燒焦的狀態圖片
+    let overlayToShake = null;
+    let wasRemoveOverlay = false; // 追蹤是否需要在動畫完成後移除 Overlay
+    
+    if (bubble.frozen && bubble.frozenOverlay && bubble.frozenOverlay.active) {
+      overlayToShake = bubble.frozenOverlay;
+    } else if (bubble.burned && bubble.burnedOverlay && bubble.burnedOverlay.active) {
+      overlayToShake = bubble.burnedOverlay;
+    }
+
+    // 如果沒有有效的狀態圖片要抖動，則返回
+    if (!overlayToShake) return;
+
+    // 停止任何正在進行的抖動動畫
+    if (overlayToShake.shakeActiveTween) {
+      overlayToShake.shakeActiveTween.stop();
+      overlayToShake.shakeActiveTween = null;
+      // 確保回到正確位置
+      overlayToShake.x = overlayToShake.baseX;
+      overlayToShake.y = overlayToShake.baseY;
+    }
+
+    // 記錄狀態圖片的正確位置
+    overlayToShake.baseX = overlayToShake.x;
+    overlayToShake.baseY = overlayToShake.y;
+
+    // 建立新的抖動動畫，只對狀態圖片執行
+    overlayToShake.shakeActiveTween = this.tweens.add({
+      targets: overlayToShake,
+      x: { from: overlayToShake.baseX, to: overlayToShake.baseX + strength }, // 左右抖動
+      ease: 'Sine.easeInOut',
+      duration: duration / 2, // 一次抖動週期的總時間為 duration
+      yoyo: true,
+      repeat: 0, // 不重複，只執行一次完整的來回抖動
+      onComplete: () => {
+        overlayToShake.x = overlayToShake.baseX; // 確保動畫結束後回到正確位置
+        overlayToShake.shakeActiveTween = null;
+        if (onCompleteCallback) {
+          onCompleteCallback();
+        }
+      },
+      onStop: () => {
+        overlayToShake.x = overlayToShake.baseX; // 如果動畫被停止，也要確保回到正確位置
+      }
+     });
+   }
+
+  // ===== 發射泡泡縮放動畫 (80-100ms，相對縮放±5-8%) =====
+  playShootScaleAnimation(sprite) {
+    if (!sprite) return;
+    
+    const duration = 90; // 80-100ms，取中間值90ms
+    
+    // 取得目前縮放
+    const currentScaleX = sprite.scaleX;
+    const currentScaleY = sprite.scaleY;
+    
+    // 相對縮放：-6%（中間值）
+    const scaleReduction = 0.94; // 原始大小的 94%
+    const targetScaleX = currentScaleX * scaleReduction;
+    const targetScaleY = currentScaleY * scaleReduction;
+    
+    this.tweens.add({
+      targets: sprite,
+      scaleX: targetScaleX,
+      scaleY: targetScaleY,
+      ease: 'Sine.easeInOut',
+      duration: duration / 2,
+      yoyo: true,
+      repeat: 0,
+      onComplete: () => {
+        // 確保回到原本大小
+        sprite.scaleX = currentScaleX;
+        sprite.scaleY = currentScaleY;
+      }
+    });
+  }
+
+   // ===== 吸附泡泡抖動動畫 (120-150ms，相對縮放±5-8%，柔和來回一次) =====
+   playAttachShakeAnimation(bubble) {
+     if (!bubble || !bubble.sprite) return;
+     
+     const duration = 135; // 120-150ms，取中間值135ms
+     
+     // 取得目前縮放
+     const currentScaleX = bubble.sprite.scaleX;
+     const currentScaleY = bubble.sprite.scaleY;
+     
+     // 相對縮放：-6%（中間值，±5-8% 的中間値）
+     const scaleReduction = 0.94;
+     const targetScaleX = currentScaleX * scaleReduction;
+     const targetScaleY = currentScaleY * scaleReduction;
+     
+     // 【修正】停止所有其他縮放動畫，確保同時只有一個縮放動畫在進行
+     if (bubble.attachShakeTween) {
+       bubble.attachShakeTween.stop();
+       bubble.attachShakeTween = null;
+     }
+     if (bubble.recipeBounce) {
+       bubble.recipeBounce.stop();
+       bubble.recipeBounce = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     if (bubble.matchShakeTween) {
+       bubble.matchShakeTween.stop();
+       bubble.matchShakeTween = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     
+     // 確保 Overlay 也能保持對齊
+     bubble.attachShakeTween = this.tweens.add({
+       targets: bubble.sprite,
+       scaleX: targetScaleX,
+       scaleY: targetScaleY,
+       ease: 'Sine.easeInOut',
+       duration: duration / 2,
+       yoyo: true,
+       repeat: 0,
+       onUpdate: () => {
+         // 同步 Overlay 位置
+         this.syncBubbleOverlayPosition(bubble);
+       },
+       onComplete: () => {
+         // 確保回到原本大小
+         bubble.sprite.scaleX = currentScaleX;
+         bubble.sprite.scaleY = currentScaleY;
+         this.syncBubbleOverlayPosition(bubble);
+         bubble.attachShakeTween = null;
+       }
+     });
+   }
+
+   // ===== 料理合成縮放彈跳 (120-160ms，相對縮放±5-8%，先放大再縮回) =====
+   playRecipeBounceAnimation(col, row) {
+     if (!this.grid[row] || !this.grid[row][col]) return;
+     
+     const bubble = this.grid[row][col];
+     if (!bubble || !bubble.sprite) return;
+     
+     const duration = 140; // 120-160ms，取中間值140ms
+     
+     // 取得目前縮放
+     const currentScaleX = bubble.sprite.scaleX;
+     const currentScaleY = bubble.sprite.scaleY;
+     
+     // 相對縮放：+6%（中間値，±5-8% 的中間値）
+     const scaleIncrease = 1.06;
+     const targetScaleX = currentScaleX * scaleIncrease;
+     const targetScaleY = currentScaleY * scaleIncrease;
+     
+     // 【修正】停止所有其他縮放動畫，優先級：料理完成動畫 > 其他動畫
+     if (bubble.attachShakeTween) {
+       bubble.attachShakeTween.stop();
+       bubble.attachShakeTween = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     if (bubble.recipeBounce) {
+       bubble.recipeBounce.stop();
+       bubble.recipeBounce = null;
+     }
+     if (bubble.matchShakeTween) {
+       bubble.matchShakeTween.stop();
+       bubble.matchShakeTween = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     
+     bubble.recipeBounce = this.tweens.add({
+       targets: bubble.sprite,
+       scaleX: targetScaleX,
+       scaleY: targetScaleY,
+       ease: 'Sine.easeInOut',
+       duration: duration / 2,
+       yoyo: true,
+       repeat: 0,
+       onComplete: () => {
+         // 確保回到原本大小
+         bubble.sprite.scaleX = currentScaleX;
+         bubble.sprite.scaleY = currentScaleY;
+         bubble.recipeBounce = null;
+       }
+     });
+   }
+
+   // ===== 三消泡泡抖動/縮放 (140-180ms，相對縮放±5-8%) =====
+   playMatchShakeAnimation(bubble) {
+     if (!bubble || !bubble.sprite) return;
+     
+     const duration = 160; // 140-180ms，取中間值160ms
+     
+     // 取得目前縮放
+     const currentScaleX = bubble.sprite.scaleX;
+     const currentScaleY = bubble.sprite.scaleY;
+     
+     // 相對縮放：-6%（中間値，±5-8% 的中間値）
+     const scaleReduction = 0.94;
+     const targetScaleX = currentScaleX * scaleReduction;
+     const targetScaleY = currentScaleY * scaleReduction;
+     
+     // 【修正】停止所有其他縮放動畫，優先級：三消動畫高於吸附動畫
+     if (bubble.attachShakeTween) {
+       bubble.attachShakeTween.stop();
+       bubble.attachShakeTween = null;
+       // 恢復原本大小
+       bubble.sprite.scaleX = currentScaleX;
+       bubble.sprite.scaleY = currentScaleY;
+     }
+     if (bubble.matchShakeTween) {
+       bubble.matchShakeTween.stop();
+       bubble.matchShakeTween = null;
+     }
+     if (bubble.recipeBounce) {
+       // 料理動畫優先級更高，不中斷料理動畫
+       // 只停止其他的三消抖動
+       bubble.matchShakeTween = null;
+       return;
+     }
+     
+     bubble.matchShakeTween = this.tweens.add({
+       targets: bubble.sprite,
+       scaleX: targetScaleX,
+       scaleY: targetScaleY,
+       ease: 'Sine.easeInOut',
+       duration: duration / 2,
+       yoyo: true,
+       repeat: 0,
+       onComplete: () => {
+         // 確保回到原本大小
+         bubble.sprite.scaleX = currentScaleX;
+         bubble.sprite.scaleY = currentScaleY;
+         bubble.matchShakeTween = null;
+       }
+     });
+   }
+
+   // 在盤面座標建立一顆泡泡（繪製並儲存）
+  createGridBubble(col, row, type, offsetDirection = 0) {
+    const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
+    // 使用圖片而非圖形繪製
+    const sprite = this.add.sprite(pos.x, pos.y, `bubble_${type}`).setOrigin(0.5).setDepth(5)
+    sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2) // 調整圖片大小
+
+    // 新增 originalX 和 originalY 屬性
+    const bubble = { type, sprite: sprite, col, row, frozen: false, burned: false, frozenOverlay: null, burnedOverlay: null, originalX: pos.x, originalY: pos.y }
+    this.updateBubbleAppearance(bubble) // 更新外觀，包含冷凍燒焦狀態
+    return bubble
+  }
+
+   // 移除盤面格子的泡泡
+   removeGridBubble(col, row) {
+     const cell = this.grid[row] && this.grid[row][col]
+     if (!cell) return
+
+     // 停止並清理所有動畫 Tween
+     if (cell.attachShakeTween) {
+       cell.attachShakeTween.stop()
+       cell.attachShakeTween = null
+     }
+     if (cell.recipeBounce) {
+       cell.recipeBounce.stop()
+       cell.recipeBounce = null
+     }
+     if (cell.matchShakeTween) {
+       cell.matchShakeTween.stop()
+       cell.matchShakeTween = null
+     }
+
+     // 完全清理狀態圖片
+     if (cell.frozenOverlay) {
+       if (cell.frozenOverlay.shakeActiveTween) {
+         cell.frozenOverlay.shakeActiveTween.stop()
+         cell.frozenOverlay.shakeActiveTween = null
+       }
+       cell.frozenOverlay.destroy()
+       cell.frozenOverlay = null
+     }
+     if (cell.burnedOverlay) {
+       if (cell.burnedOverlay.shakeActiveTween) {
+         cell.burnedOverlay.shakeActiveTween.stop()
+         cell.burnedOverlay.shakeActiveTween = null
+       }
+       cell.burnedOverlay.destroy()
+       cell.burnedOverlay = null
+     }
+
+     cell.sprite.destroy()
+     this.grid[row][col] = null
+   }
+
+  // ===== 主動同步狀態圖片位置 =====
+  syncBubbleOverlayPosition(bubble) {
+    if (!bubble || !bubble.sprite) return;
+
+    // 同步冷凍覆蓋圖片位置
+    if (bubble.frozenOverlay && bubble.frozenOverlay.active) {
+      bubble.frozenOverlay.setPosition(bubble.sprite.x, bubble.sprite.y);
+    }
+
+    // 同步燒焦覆蓋圖片位置
+    if (bubble.burnedOverlay && bubble.burnedOverlay.active) {
+      bubble.burnedOverlay.setPosition(bubble.sprite.x, bubble.sprite.y);
+    }
+  }
+
+  // 取得盤面格子的泡泡 (輔助料理判定)
+  getBubbleAt(col, row) {
+    return this.grid[row] && this.grid[row][col]
+  }
+
+   // ===== 更新目前泡泡顯示 =====
+   updateCurrentBubble() {
+     this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
+     this.currentBubbleSprite.setVisible(true)
+   }
+
+   // ===== 更新下一顆泡泡顯示 =====
+   updateNextBubble() {
+     this.nextBubbleSprite.setTexture(`bubble_${this.nextBubbleType}`)
+     this.nextBubbleSprite.setVisible(true)
+   }
+
+  // ===== 切換顧客情緒圖示 =====
   setEmotion(emotion) {
     const emotionAnchors = { happy: '😊', angry: '😡', sad: '😢' }
     const imageKeys = { happy: 'emotion_happy', angry: 'emotion_angry', sad: 'emotion_sad' }
     this.currentEmotion = emotion
-
     if (this.emotionImage) {
-      if (this.textures.exists(imageKeys[emotion])) {
+      if (emotion === null) {
+        this.emotionImage.setVisible(false)
+      } else if (this.textures.exists(imageKeys[emotion])) {
         this.emotionImage.setTexture(imageKeys[emotion])
+        this.emotionImage.setVisible(true)
       }
     } else if (this.emotionText) {
-      this.emotionText.setText(emotionAnchors[emotion] || '')
+      if (emotion === null) {
+        this.emotionText.setText('')
+      } else {
+        this.emotionText.setText(emotionAnchors[emotion] || '')
+      }
     }
   }
 
-  // 遊戲更新迴圈
+  // ===== 更新顧客圖片顯示 =====
+  updateCustomerImage(customerId) {
+    // 移除舊的顧客圖片
+    if (this.customerImage) {
+      this.customerImage.destroy();
+      this.customerImage = null;
+    }
+
+    // 建立新的顧客圖片
+    if (customerId && this.textures.exists(customerId)) {
+      this.customerImage = this.add.image(0, 0, customerId); // 圖片原點為 container 中心
+      this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
+
+      // 計算縮放比例
+      const targetWidth = 57;
+      const targetHeight = 68;
+      const originalWidth = this.customerImage.width;
+      const originalHeight = this.customerImage.height;
+
+      let scale = 1;
+      if (originalWidth > targetWidth || originalHeight > targetHeight) {
+        const scaleX = targetWidth / originalWidth;
+        const scaleY = targetHeight / originalHeight;
+        scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
+      }
+      this.customerImage.setScale(scale);
+      this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
+      this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
+    }
+  }
+
+  // ===== 計算瞄準角度（從發射器到滑鼠）=====
+  getAimAngle() {
+    const pointer = this.input.activePointer
+    const dx = pointer.x - LAUNCHER_X
+    const dy = pointer.y - LAUNCHER_Y
+    let angle = Math.atan2(dy, dx)
+    // 限制角度：只能朝上方（不能朝下或平射）
+    if (angle > -0.1) angle = -0.1
+    if (angle < -Math.PI + 0.1) angle = -Math.PI + 0.1
+    return angle
+  }
+
+  // ===== 繪製瞄準線（虛線＋反彈預測）=====
+  drawAimLine() {
+    this.aimGraphics.clear()
+    if (!this.canShoot || this.flyingBubble || this.isGameOver) return
+
+    const angle = this.getAimAngle()
+    let vx = Math.cos(angle)
+    let vy = Math.sin(angle)
+
+    let x = LAUNCHER_X
+    let y = this.currentBubbleY
+
+    const segLen = 8      // 每段虛線長度
+    const gapLen = 6      // 間隙長度
+    const maxDist = 600   // 最大預測距離
+    const step = 4        // 每次推進步長
+
+    this.aimGraphics.lineStyle(2, 0xf5b53f, 0.6) // M11-4: 瞄準輔助線顏色
+
+    let dist = 0
+    let drawing = true
+    let dashAccum = 0
+    let isLine = true
+
+    while (dist < maxDist) {
+      const nx = x + vx * step
+      const ny = y + vy * step
+
+      // 碰上牆
+      if (ny <= GAME_AREA_TOP + BUBBLE_RADIUS) break
+
+      // 碰右邊遊戲區邊界（反彈）
+      if (nx + BUBBLE_RADIUS > GAME_AREA_RIGHT) {
+        vx = -Math.abs(vx)
+      }
+      // 碰左牆（反彈）
+    if (nx - BUBBLE_RADIUS < globalGridOffsetX) {
+        vx = Math.abs(vx)
+      }
+
+      // 碰到盤面泡泡則停止
+      if (this.checkCollisionAt(nx, ny)) break
+
+      // 虛線繪製
+      dashAccum += step
+      if (isLine) {
+        this.aimGraphics.lineBetween(x, y, nx, ny)
+        if (dashAccum >= segLen) { isLine = false; dashAccum = 0 }
+      } else {
+        if (dashAccum >= gapLen) { isLine = true; dashAccum = 0 }
+      }
+
+      x = nx
+      y = ny
+      dist += step
+    }
+  }
+
+  // ===== 檢查座標是否與盤面泡泡碰撞 =====
+  checkCollisionAt(x, y) {
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const cell = this.grid[row][col]
+        if (!cell) continue
+        const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
+        const dist = Math.hypot(x - pos.x, y - pos.y)
+        if (dist < BUBBLE_RADIUS * 2 - 2) return true
+      }
+    }
+    return false
+  }
+
+   // ===== 發射泡泡 =====
+   shootBubble() {
+     if (!this.canShoot || this.flyingBubble || this.isGameOver) return
+
+     const angle = this.getAimAngle()
+     const vx = Math.cos(angle) * BUBBLE_SPEED
+     const vy = Math.sin(angle) * BUBBLE_SPEED
+
+     const type = this.currentBubbleType
+
+      // 建立飛行泡泡 Sprite
+      const sprite = this.add.sprite(LAUNCHER_X, this.currentBubbleY, `bubble_${type}`).setOrigin(0.5).setDepth(8)
+      sprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
+
+      this.flyingBubble = {
+        sprite: sprite,
+        x: LAUNCHER_X,
+        y: this.currentBubbleY,
+        vx, vy,
+        type
+      }
+
+      // 播放發射泡泡縮放動畫（輕微縮小再恢復，80-100ms）
+      this.playShootScaleAnimation(sprite)
+
+      // 隱藏目前泡泡
+      this.currentBubbleSprite.setVisible(false)
+
+      // 播放發射音效
+      this.sound.play('shoot', { volume: 1 })
+
+     // 鎖定發射與交換
+     this.canShoot = false
+     this.canSwap = false
+
+     // 進入下一顆泡泡
+     this.currentBubbleType = this.nextBubbleType
+     this.nextBubbleType = randomType()
+     // （目前泡泡顯示暫時隱藏，飛行完後再更新）
+     this.updateNextBubble()
+   }
+
+  // ===== 更新飛行泡泡 =====
+  updateFlyingBubble(delta) {
+    if (!this.flyingBubble) return
+
+    const fb = this.flyingBubble
+    const dt = delta / 1000
+
+    let nx = fb.x + fb.vx * dt
+    let ny = fb.y + fb.vy * dt
+
+    // 左右牆反彈
+    if (nx - BUBBLE_RADIUS < GAME_AREA_LEFT) {
+      nx = GAME_AREA_LEFT + BUBBLE_RADIUS
+      fb.vx = Math.abs(fb.vx)
+    }
+    if (nx + BUBBLE_RADIUS > GAME_AREA_RIGHT) {
+      nx = GAME_AREA_RIGHT - BUBBLE_RADIUS
+      fb.vx = -Math.abs(fb.vx)
+    }
+
+    fb.x = nx
+    fb.y = ny
+
+    // 更新圖形位置
+    fb.sprite.setPosition(nx, ny)
+
+    // 碰到上牆停止
+    if (ny - BUBBLE_RADIUS <= GAME_AREA_TOP) {
+      fb.y = GAME_AREA_TOP + BUBBLE_RADIUS
+      this.landBubble()
+      return
+    }
+
+    // 碰到盤面泡泡停止
+    if (this.checkFlyingCollision(nx, ny)) {
+      this.landBubble()
+      return
+    }
+  }
+
+  // 檢查飛行泡泡是否碰到盤面泡泡
+  checkFlyingCollision(x, y) {
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const cell = this.grid[row][col]
+        if (!cell) continue
+        const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
+        const dist = Math.hypot(x - pos.x, y - pos.y)
+        if (dist < BUBBLE_RADIUS * 2 - 1) return true
+      }
+    }
+    return false
+  }
+
+   // ===== 泡泡著陸：吸附到六角格 =====
+   landBubble() {
+     const fb = this.flyingBubble
+     if (!fb) return
+
+     // 銷毀飛行泡泡圖形
+     fb.sprite.destroy()
+     this.flyingBubble = null
+
+     // 找最近的空六角格
+     const { col, row } = this.findNearestEmptyHex(fb.x, fb.y)
+
+     // 確保 grid 有足夠行數
+     while (this.grid.length <= row) {
+       this.grid.push([])
+     }
+     if (!this.grid[row]) this.grid[row] = []
+
+     // 放置泡泡
+     const bubble = this.createGridBubble(col, row, fb.type)
+     this.grid[row][col] = bubble
+
+     // 播放吸附泡泡抖動動畫（左右位移2-3px，120-150ms）
+     this.playAttachShakeAnimation(bubble)
+
+     // 依序結算
+     this.settleBubble(col, row)
+   }
+
+  // 找最近的空六角格（從世界座標）
+  findNearestEmptyHex(wx, wy) {
+    let best = null
+    let bestDist = Infinity
+
+    // 搜尋現有行 + 可能的新行
+    const maxRow = Math.max(this.grid.length + 1, 20)
+    for (let row = 0; row < maxRow; row++) {
+      const cols = maxColsForRow(row, this.currentTopRowOffsetDirection)
+      for (let col = 0; col < cols; col++) {
+        const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
+        // 只考慮遊戲區內
+        if (pos.x - BUBBLE_RADIUS < globalGridOffsetX || pos.x + BUBBLE_RADIUS > GAME_AREA_RIGHT) continue
+        if (pos.y < GAME_AREA_TOP || pos.y > GAME_AREA_BOTTOM) continue
+        // 必須是空格
+        if (this.grid[row] && this.grid[row][col]) continue
+        // 必須鄰接現有泡泡或在第 0 行
+        if (row === 0 || this.hasNeighbor(col, row)) {
+          const dist = Math.hypot(wx - pos.x, wy - pos.y)
+          if (dist < bestDist) {
+            bestDist = dist
+            best = { col, row }
+          }
+        }
+      }
+    }
+
+    if (!best) {
+      // 備用：直接轉換座標
+      best = worldToHex(wx, wy, this.currentTopRowOffsetDirection)
+      best.row = Math.max(0, best.row)
+      best.col = Math.max(0, best.col)
+    }
+    return best
+  }
+
+  // 某格是否有鄰居（盤面中有泡泡）
+  hasNeighbor(col, row) {
+    const neighbors = hexNeighbors(col, row, this.currentTopRowOffsetDirection)
+    for (const n of neighbors) {
+      if (this.grid[n.row] && this.grid[n.row][n.col]) return true
+    }
+    return false
+  }
+
+    // ===== 結算：三消 → 浮空消除 → 下壓檢查 → 允許發射 =====
+    settleBubble(col, row) {
+      // 0. 料理判定
+      const recipeCompleted = this.checkAndCompleteRecipe(col, row)
+      if (recipeCompleted) {
+        // 【修正】如果有料理完成，checkAndCompleteRecipe 已經處理了所有後續流程
+        // 包括：動畫完成 → 泡泡移除 → 浮空判定 → 下壓 → 恢復發射
+        // 這裡直接返回，不需要再執行額外操作
+        return
+      }
+
+       // 1. 三消
+       let matchFound = false
+       const matched = this.findMatches(col, row)
+       if (matched.length >= 3) {
+         matchFound = true
+         let normalBubblesRemoved = 0
+         const bubblesWithAnimation = []
+         
+         // 首先播放動畫
+         for (const m of matched) {
+           const bubble = this.getBubbleAt(m.col, m.row)
+            if (bubble && bubble.frozen) {
+              // 冷凍泡泡只解除冰層
+              bubble.frozen = false
+              this.updateBubbleAppearance(bubble)
+              this.playBubbleShakeAnimation(bubble, 2.5, 300) // 解凍抖動
+            } else if (bubble && !bubble.burned) {
+             // 普通泡泡播放三消抖動動畫
+             this.playMatchShakeAnimation(bubble)
+             bubblesWithAnimation.push({ col: m.col, row: m.row })
+             normalBubblesRemoved++
+            }
+         }
+         
+         this.addScore(normalBubblesRemoved * 10)
+         
+         // 播放三消音效
+         this.sound.play('match', { volume: 1 })
+         
+         // 延遲移除泡泡，讓動畫播放（約160ms）
+         this.time.delayedCall(170, () => {
+           for (const item of bubblesWithAnimation) {
+             this.removeGridBubble(item.col, item.row)
+           }
+           
+            // 2. 浮空消除
+            const floatingRemoved = this.removeFloatingBubbles()
+            
+            // 如果有浮空泡泡掉落，分數已在 addScore 中處理
+            if (floatingRemoved > 0) {
+              this.addScore(floatingRemoved * 20)
+            }
+           
+           // 3. Game Over 檢查（吸附後）
+           if (this.checkGameOver()) return
+
+           // 4. 記錄有效發射計數並檢查下壓
+           this.shootCount++
+           if (this.shootCount >= this.SHOOTS_PER_PRESS) {
+             this.shootCount = 0
+             this.pressDownBubbles()
+             // 下壓完成後檢查 Game Over
+             if (this.checkGameOver()) return
+           }
+
+           // 5. 允許再次發射
+           this.currentBubbleSprite.setVisible(true)
+           this.updateCurrentBubble()
+           this.canShoot = true
+           this.canSwap = true
+           
+           // 檢查盤面清空獎勵（所有動畫結束後）
+           this.time.delayedCall(100, () => {
+             if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
+               console.log('盤面已清空，觸發盤面清空獎勵！')
+               this.triggerBoardClearReward()
+             }
+           }, [], this)
+         }, [], this)
+         
+         return
+       }
+       
+        // 如果沒有三消，繼續原來的流程
+        // 2. 浮空消除
+        const floatingRemoved = this.removeFloatingBubbles()
+        
+        // 如果有浮空泡泡掉落，分數已在 addScore 中處理
+        if (floatingRemoved > 0) {
+          this.addScore(floatingRemoved * 20)
+        }
+       
+       // 如果沒有三消也沒有浮空，播放泡泡吸附音效
+       if (!matchFound && floatingRemoved === 0) {
+         this.sound.play('bubble_hit', { volume: 1 })
+       }
+
+       // 3. Game Over 檢查（吸附後）
+       if (this.checkGameOver()) return
+
+       // 4. 記錄有效發射計數並檢查下壓
+       this.shootCount++
+       if (this.shootCount >= this.SHOOTS_PER_PRESS) {
+         this.shootCount = 0
+         this.pressDownBubbles()
+         // 下壓完成後檢查 Game Over
+         if (this.checkGameOver()) return
+       }
+
+        // 5. 允許再次發射
+        this.currentBubbleSprite.setVisible(true)
+        this.updateCurrentBubble()
+        this.canShoot = true
+        this.canSwap = true
+        
+        // 檢查盤面清空獎勵（所有動畫結束後）
+        this.time.delayedCall(100, () => {
+          if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
+            console.log('盤面已清空，觸發盤面清空獎勵！')
+            this.triggerBoardClearReward()
+          }
+        }, [], this)
+     }
+
+   // ===== 料理配方判定與完成 =====
+   checkAndCompleteRecipe(centerCol, centerRow) {
+     const centerBubble = this.getBubbleAt(centerCol, centerRow)
+     if (!centerBubble) return false
+
+     // 取得新泡泡的相鄰格
+     const neighbors = hexNeighbors(centerCol, centerRow, this.currentTopRowOffsetDirection)
+
+       // 優先進行三食材判定
+       let threeIngredientRecipeCompleted = false
+       // 取得中心泡泡的六個鄰居
+       for (let j = 0; j < neighbors.length; j++) {
+         for (let k = j + 1; k < neighbors.length; k++) { // 確保選擇兩個不同的鄰居
+           const neighbor1 = neighbors[j]
+           const neighbor2 = neighbors[k]
+
+           const bubble1 = this.getBubbleAt(neighbor1.col, neighbor1.row)
+           const bubble2 = this.getBubbleAt(neighbor2.col, neighbor2.row)
+
+           if (!bubble1 || !bubble2) continue
+
+           // 檢查泡泡是否為冷凍或燒焦
+           if (centerBubble.frozen || centerBubble.burned ||
+               bubble1.frozen || bubble1.burned ||
+               bubble2.frozen || bubble2.burned) {
+             continue
+           }
+
+           const ingredients = [centerBubble.type, bubble1.type, bubble2.type]
+           ingredients.sort()
+
+           for (let i = 0; i < this.currentOrders.length; i++) {
+             const order = this.currentOrders[i]
+             if (order.progress >= order.required) continue
+
+             const orderIngredients = [...order.ingredients].sort()
+
+              // 判斷是否為三食材配方
+              if (orderIngredients.length === 3 &&
+                  ingredients[0] === orderIngredients[0] &&
+                  ingredients[1] === orderIngredients[1] &&
+                  ingredients[2] === orderIngredients[2]) {
+
+                // 【修正】料理成功！先播放泡泡縮放彈跳動畫
+                this.playRecipeBounceAnimation(centerCol, centerRow)
+                this.playRecipeBounceAnimation(neighbor1.col, neighbor1.row)
+                this.playRecipeBounceAnimation(neighbor2.col, neighbor2.row)
+                
+                // 【修正】延遲移除泡泡，等動畫完成（約140ms），然後執行結算
+                this.time.delayedCall(150, () => {
+                  // 確保本次參與料理的泡泡真正被移除
+                  this.removeGridBubble(centerCol, centerRow)
+                  this.removeGridBubble(neighbor1.col, neighbor1.row)
+                  this.removeGridBubble(neighbor2.col, neighbor2.row)
+
+                  // 【修正】泡泡全部移除完成後，再更新
+                  if (order.progress < order.required) {
+                    order.progress += 1
+                    this.totalCompletedDishCount += 1
+                    this.addScore(100)
+                  }
+
+                  this.updateTaskCards()
+                  if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
+                    this.completedDishNames.push(order.id)
+                    this.updateCompletedDishes()
+                  }
+
+                  const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+                  if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
+                    console.log('所有訂單完成，觸發顧客成功流程！')
+                    this.customerTimerEvent.remove(false)
+                    this.customerPass()
+                    this.currentCustomer.rewardTriggered = true
+                  }
+                  
+                  // 【修正】泡泡移除完成後才執行後續遊戲流程
+                  this.completeRecipeAndSettle()
+                }, [], this)
+
+                threeIngredientRecipeCompleted = true
+                return true // 一次發射最多完成一份料理
+             }
+           }
+         }
+       }
+
+       // 如果沒有三食材料理完成，才進行雙食材判定
+       if (!threeIngredientRecipeCompleted) {
+         // 雙食材判定 (保留原流程)
+         for (const n of neighbors) {
+           const neighborBubble = this.getBubbleAt(n.col, n.row)
+           if (!neighborBubble) continue
+
+           const ingredients = [centerBubble.type, neighborBubble.type]
+           ingredients.sort()
+
+           // 如果配方中的任一顆泡泡為冷凍或燒焦狀態，則不得完成料理
+           if (centerBubble.frozen || neighborBubble.frozen || centerBubble.burned || neighborBubble.burned) {
+             continue
+           }
+
+           for (let i = 0; i < this.currentOrders.length; i++) {
+             const order = this.currentOrders[i]
+             if (order.progress >= order.required) continue
+
+             const orderIngredients = [...order.ingredients].sort()
+
+              // 判斷是否為雙食材配方
+              if (orderIngredients.length === 2 && ingredients[0] === orderIngredients[0] && ingredients[1] === orderIngredients[1]) {
+                // 【修正】料理成功！先播放泡泡縮放彈跳動畫
+                this.playRecipeBounceAnimation(centerCol, centerRow)
+                this.playRecipeBounceAnimation(n.col, n.row)
+                
+                // 【修正】延遲移除泡泡，等動畫完成（約140ms），然後執行結算
+                this.time.delayedCall(150, () => {
+                  // 確保本次參與料理的泡泡真正被移除
+                  this.removeGridBubble(centerCol, centerRow)
+                  this.removeGridBubble(n.col, n.row)
+
+                  // 【修正】泡泡全部移除完成後，再更新
+                  if (order.progress < order.required) {
+                    order.progress += 1
+                    this.totalCompletedDishCount += 1
+                    this.addScore(100)
+                  }
+
+                  this.updateTaskCards()
+                  if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
+                    this.completedDishNames.push(order.id)
+                    this.updateCompletedDishes()
+                  }
+
+                  const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
+                  if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
+                    console.log('所有訂單完成，觸發顧客成功流程！')
+                    this.customerTimerEvent.remove(false)
+                    this.customerPass()
+                    this.currentCustomer.rewardTriggered = true
+                  }
+                  
+                  // 【修正】泡泡移除完成後才執行後續遊戲流程
+                  this.completeRecipeAndSettle()
+                }, [], this)
+                
+                return true
+             }
+           }
+         }
+       }
+     return false
+   }
+
+   // 【新增】料理完成後的結算流程（確保料理泡泡完全移除後才執行）
+   completeRecipeAndSettle() {
+     // 播放料理完成音效
+     this.sound.play('dish_complete', { volume: 1 })
+     
+     // 【修正】在浮空消除開始前，料理動畫尚未完成前：
+     // 不可執行浮空判定、下壓、恢復發射等後續流程
+     // 直到此函式被呼叫，才開始執行這些操作
+     
+     // 1. 浮空消除
+     const floatingRemoved = this.removeFloatingBubbles()
+     
+     // 如果有浮空泡泡掉落
+     if (floatingRemoved > 0) {
+       this.addScore(floatingRemoved * 20)
+     }
+
+     // 2. Game Over 檢查
+     if (this.checkGameOver()) return
+
+     // 3. 記錄有效發射計數並檢查下壓
+     this.shootCount++
+     if (this.shootCount >= this.SHOOTS_PER_PRESS) {
+       this.shootCount = 0
+       this.pressDownBubbles()
+       // 下壓完成後檢查 Game Over
+       if (this.checkGameOver()) return
+     }
+
+     // 4. 恢復發射與交換
+     this.currentBubbleSprite.setVisible(true)
+     this.updateCurrentBubble()
+     this.canShoot = true
+     this.canSwap = true
+     
+     // 5. 檢查盤面清空獎勵
+     this.time.delayedCall(100, () => {
+       if (this.isBoardEmpty() && !this.isBoardClearRewardTriggered) {
+         console.log('盤面已清空，觸發盤面清空獎勵！')
+         this.triggerBoardClearReward()
+       }
+     }, [], this)
+   }
+
+  // ===== BFS 找同色連通泡泡 =====
+  findMatches(col, row) {
+    const cell = this.grid[row] && this.grid[row][col]
+    // 燒焦泡泡不可作為三消起點，直接返回空陣列
+    if (!cell || cell.burned) return []
+
+    const type = cell.type
+    const visited = new Set()
+    const queue = [{ col, row }]
+    const result = []
+
+    while (queue.length > 0) {
+      const curr = queue.shift()
+      const key = `${curr.col},${curr.row}`
+      if (visited.has(key)) continue
+      visited.add(key)
+
+      const c = this.grid[curr.row] && this.grid[curr.row][curr.col]
+      // 燒焦泡泡不可加入同色連通群組，不可被計入 matched 數量
+      if (!c || c.type !== type || c.burned) continue
+
+      result.push({ col: curr.col, row: curr.row })
+
+       const neighbors = hexNeighbors(curr.col, curr.row, this.currentTopRowOffsetDirection)
+      for (const n of neighbors) {
+        const nKey = `${n.col},${n.row}`
+        // 檢查鄰居是否存在且不是燒焦泡泡，才加入佇列
+        const neighborBubble = this.grid[n.row] && this.grid[n.row][n.col]
+        if (!visited.has(nKey) && neighborBubble && !neighborBubble.burned) {
+          queue.push(n)
+        }
+      }
+    }
+    return result
+  }
+
+   // ===== 找浮空泡泡（未連接最頂行）並移除 =====
+   removeFloatingBubbles() {
+     let removedCount = 0
+     const floatingBubbles = [] // 初始化浮空泡泡清單
+     // BFS 從第 0 行所有泡泡出發，標記所有連通格
+     const connected = new Set()
+     const queue = []
+
+     if (this.grid[0]) {
+       for (let col = 0; col < this.grid[0].length; col++) {
+         if (this.grid[0][col]) {
+           queue.push({ col, row: 0 })
+           connected.add(`${col},0`)
+         }
+       }
+     }
+
+     while (queue.length > 0) {
+       const curr = queue.shift()
+      const neighbors = hexNeighbors(curr.col, curr.row, this.currentTopRowOffsetDirection)
+       for (const n of neighbors) {
+         const key = `${n.col},${n.row}`
+         if (connected.has(key)) continue
+         if (this.grid[n.row] && this.grid[n.row][n.col]) {
+           connected.add(key)
+           queue.push(n)
+         }
+       }
+     }
+
+     // 移除不在 connected 中的泡泡
+     for (let row = 0; row < this.grid.length; row++) {
+       if (!this.grid[row]) continue
+       for (let col = 0; col < this.grid[row].length; col++) {
+         const key = `${col},${row}`
+         if (this.grid[row][col] && !connected.has(key)) {
+           floatingBubbles.push(this.grid[row][col])
+         }
+       }
+     }
+
+     if (floatingBubbles.length === 0) {
+       return 0 // 如果沒有浮空泡泡，直接結束
+     }
+     
+     // 播放掉落音效 (只播放一次)
+     this.sound.play('drop', { volume: 1 })
+
+      for (const bubble of floatingBubbles) {
+        // 停止所有進行中的狀態圖片抖動動畫
+        if (bubble.frozenOverlay && bubble.frozenOverlay.shakeActiveTween) {
+          bubble.frozenOverlay.shakeActiveTween.stop()
+          bubble.frozenOverlay.shakeActiveTween = null
+        }
+        if (bubble.burnedOverlay && bubble.burnedOverlay.shakeActiveTween) {
+          bubble.burnedOverlay.shakeActiveTween.stop()
+          bubble.burnedOverlay.shakeActiveTween = null
+        }
+        
+        // 完全清理狀態圖片
+        if (bubble.frozenOverlay) {
+          bubble.frozenOverlay.destroy()
+          bubble.frozenOverlay = null
+        }
+        if (bubble.burnedOverlay) {
+          bubble.burnedOverlay.destroy()
+          bubble.burnedOverlay = null
+        }
+        
+        // 從盤面資料中移除泡泡
+        this.grid[bubble.row][bubble.col] = null
+
+        // 播放掉落動畫 (向下掉落、輕微旋轉、逐漸淡出)
+        this.tweens.add({
+          targets: bubble.sprite,
+          y: bubble.sprite.y + 100, // 向下掉落 100 像素
+          rotation: 0.5, // 輕微旋轉 (弧度)
+          alpha: 0, // 逐漸淡出
+          duration: 400, // 動畫持續時間 400ms
+          ease: 'Quad.easeOut',
+          onComplete: () => {
+            bubble.sprite.destroy() // 動畫結束後銷毀泡泡圖片
+          }
+        })
+        removedCount++
+      }
+      return removedCount
+    }
+
+    // ===== 檢查盤面是否清空 =====
+    isBoardEmpty() {
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue
+        for (let col = 0; col < this.grid[row].length; col++) {
+          if (this.grid[row][col]) return false
+        }
+      }
+      return true
+    }
+
+    // ===== 盤面清空獎勵處理 =====
+    triggerBoardClearReward() {
+      if (this.isBoardClearRewardTriggered) {
+        console.log('盤面清空獎勵已經觸發過，防止重複觸發')
+        return
+      }
+
+      // 標記已觸發，防止重複
+      this.isBoardClearRewardTriggered = true
+
+      // 1. 立即加分 500 分
+      this.addScore(500)
+      console.log('盤面清空獎勵：加分 500')
+
+      // 2. 顯示通知
+      this.showBoardClearNotification()
+
+      // 3. 通知消失後重新補充盤面（延遲處理）
+      // 通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms
+      this.time.delayedCall(2100, () => {
+        this.refillBoardWithFiveRows()
+        // 重設狀態，準備下一次發射
+        this.currentBubbleSprite.setVisible(true)
+        this.updateCurrentBubble()
+        this.canShoot = true
+        this.canSwap = true
+      }, [], this)
+    }
+
+    // ===== 顯示盤面清空通知 =====
+    showBoardClearNotification() {
+      // 防止重複通知
+      if (this.isNotificationActive) {
+        this.clearNotification()
+      }
+
+      const message = '主廚大爆發！ +500'
+
+      // 設定通知為活動狀態
+      this.isNotificationActive = true
+      this.notificationTweens = []
+
+      // 建立黑色背景矩形 (初始完全透明，並設定原點為中心)
+      this.notificationBg = this.add.rectangle(400, 300, 800, 100, 0x000000).setOrigin(0.5).setAlpha(0).setDepth(19)
+
+      // 建立文字 (初始完全透明)
+      this.notificationText = this.add.text(400, 300, message, {
+        fontSize: '26px',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
+        fontStyle: 'bold',
+        color: '#f5b53f',
+        stroke: '#221507',
+        strokeThickness: 1,
+        align: 'center',
+        wordWrap: { width: 700 }
+      }).setOrigin(0.5).setAlpha(0).setDepth(20)
+
+      // 暫停遊戲控制
+      this.canShoot = false
+      this.canSwap = false
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = true
+      }
+
+      // 背景淡入 (250ms，不透明度從 0 到 0.7)
+      const bgFadeInTween = this.tweens.add({
+        targets: this.notificationBg,
+        alpha: 0.7,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(bgFadeInTween)
+
+      // 文字淡入 (250ms，不透明度從 0 到 1)
+      const textFadeInTween = this.tweens.add({
+        targets: this.notificationText,
+        alpha: 1,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(textFadeInTween)
+
+      // 停留 1350 毫秒（進場 250ms 後開始計時）
+      const delayTimer = this.time.delayedCall(250 + 1350, () => {
+        this.startBoardClearNotificationFadeOut()
+      })
+    }
+
+    // ===== 盤面清空通知淡出 =====
+    startBoardClearNotificationFadeOut() {
+      if (!this.notificationBg || !this.notificationText) return
+
+      // 停止進行中的動畫，避免與淡出動畫衝突
+      this.notificationTweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+      this.notificationTweens = []
+
+      // 背景淡出 (250ms，不透明度從 0.7 到 0)
+      const bgFadeOutTween = this.tweens.add({
+        targets: this.notificationBg,
+        alpha: 0,
+        duration: 250,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(bgFadeOutTween)
+
+      // 文字淡出 (250ms，不透明度從 1 到 0)
+      const textFadeOutTween = this.tweens.add({
+        targets: this.notificationText,
+        alpha: 0,
+        duration: 250,
+        ease: 'Linear',
+        onComplete: () => {
+          this.clearBoardClearNotification()
+        }
+      })
+      this.notificationTweens.push(textFadeOutTween)
+    }
+
+    // ===== 清除盤面清空通知 =====
+    clearBoardClearNotification() {
+      // 停止所有進行中的動畫
+      this.notificationTweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+      this.notificationTweens = []
+
+      // 完全銷毀背景矩形
+      if (this.notificationBg) {
+        this.notificationBg.destroy()
+        this.notificationBg = null
+      }
+
+      // 完全銷毀文字
+      if (this.notificationText) {
+        this.notificationText.destroy()
+        this.notificationText = null
+      }
+
+      // 重設通知活動狀態
+      this.isNotificationActive = false
+
+      // 恢復遊戲控制
+      this.canShoot = true
+      this.canSwap = true
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.paused = false
+      }
+    }
+
+    // ===== 重新補充盤面五排 =====
+    refillBoardWithFiveRows() {
+      // 1. 清空盤面資料 - 銷毀所有現有泡泡精靈
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const bubble = this.grid[row][col]
+          if (bubble) {
+            // 停止所有進行中的抖動動畫
+            if (bubble.frozenOverlay && bubble.frozenOverlay.shakeActiveTween) {
+              bubble.frozenOverlay.shakeActiveTween.stop()
+              bubble.frozenOverlay.shakeActiveTween = null
+            }
+            if (bubble.burnedOverlay && bubble.burnedOverlay.shakeActiveTween) {
+              bubble.burnedOverlay.shakeActiveTween.stop()
+              bubble.burnedOverlay.shakeActiveTween = null
+            }
+            
+            // 銷毀狀態圖片
+            if (bubble.frozenOverlay) {
+              bubble.frozenOverlay.destroy()
+              bubble.frozenOverlay = null
+            }
+            if (bubble.burnedOverlay) {
+              bubble.burnedOverlay.destroy()
+              bubble.burnedOverlay = null
+            }
+            
+            // 銷毀泡泡精靈
+            if (bubble.sprite) {
+              bubble.sprite.destroy()
+            }
+          }
+        }
+      }
+      
+      // 2. 重設盤面為空白盤面
+      this.grid = []
+      console.log('盤面已清空，準備建立新的五排泡泡')
+
+      // 3. 從第 0 列開始建立五排泡泡
+      for (let i = 0; i < 5; i++) {
+        const newRow = i  // 固定從第 0 列開始
+        const numCols = maxColsForRow(newRow, this.currentTopRowOffsetDirection)
+
+        // 確保 grid 有足夠行數
+        while (this.grid.length <= newRow) {
+          this.grid.push([])
+        }
+        if (!this.grid[newRow]) {
+          this.grid[newRow] = []
+        }
+
+        // 為新行新增隨機食材泡泡（全部為普通泡泡，不帶冷凍或燒焦狀態）
+        for (let col = 0; col < numCols; col++) {
+          const type = randomType()
+          const bubble = this.createGridBubble(col, newRow, type, this.currentTopRowOffsetDirection)
+          this.grid[newRow][col] = bubble
+        }
+      }
+
+      console.log('五排泡泡建立完成，現在重設盤面清空獎勵防重複狀態')
+      
+      // 4. 重設盤面清空獎勵防重複狀態（在五排建立完成後）
+      this.isBoardClearRewardTriggered = false
+      console.log('盤面清空獎勵防重複狀態已重設，玩家可再次清空盤面獲得獎勵')
+    }
+
+    // ===== 下壓盤面：所有泡泡向下移動一列，頂部新增隨機食材 =====
+    pressDownBubbles() {
+      this.currentTopRowOffsetDirection = 1 - this.currentTopRowOffsetDirection; // 切換頂列交錯方向
+      const newGrid = [];
+
+      // 1. 所有現有泡泡 row+1，col 保持不變
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue;
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const oldBubble = this.grid[row][col];
+          if (oldBubble) {
+            const newRow = row + 1;
+            const newCol = col; // col 完全保持不變
+
+            // 確保 newGrid 有足夠的行數
+            while (newGrid.length <= newRow) {
+              newGrid.push([]);
+            }
+            // 確保 newGrid[newRow] 是陣列
+            if (!newGrid[newRow]) {
+              newGrid[newRow] = [];
+            }
+
+            // 將舊泡泡移動到新位置
+            // 不需要銷毀舊的 sprite，直接更新其位置
+            oldBubble.row = newRow;
+            oldBubble.col = newCol;
+            const newPos = hexToWorld(newCol, newRow, this.currentTopRowOffsetDirection);
+            const oldScreenX = oldBubble.sprite.x;
+            oldBubble.sprite.setPosition(newPos.x, newPos.y);
+
+            // ====== 新增：處理抖動動畫和更新原始位置 ====== 
+            // 如果狀態圖片正在抖動，停止舊的抖動動畫
+            if (oldBubble.frozenOverlay && oldBubble.frozenOverlay.shakeActiveTween) {
+              oldBubble.frozenOverlay.shakeActiveTween.stop();
+              oldBubble.frozenOverlay.shakeActiveTween = null;
+            }
+            if (oldBubble.burnedOverlay && oldBubble.burnedOverlay.shakeActiveTween) {
+              oldBubble.burnedOverlay.shakeActiveTween.stop();
+              oldBubble.burnedOverlay.shakeActiveTween = null;
+            }
+            // 更新泡泡的正確位置記錄
+            oldBubble.originalX = newPos.x;
+            oldBubble.originalY = newPos.y;
+            // ===========================================
+
+            // 主動同步狀態圖片位置（冷凍或燒焦狀態圖片跟隨泡泡移動）
+            this.syncBubbleOverlayPosition(oldBubble);
+
+            // 將泡泡添加到新網格
+            newGrid[newRow][newCol] = oldBubble;
+          }
+        }
+      }
+
+      // 2. 最上方 row 0 新增一列新泡泡 (15 顆)
+      const newTopRowIndex = 0;
+      while (newGrid.length <= newTopRowIndex) {
+        newGrid.push([]);
+      }
+      if (!newGrid[newTopRowIndex]) {
+        newGrid[newTopRowIndex] = [];
+      }
+
+      const numColsForNewRow = maxColsForRow(newTopRowIndex, this.currentTopRowOffsetDirection); // 最頂層固定 15 顆
+      for (let col = 0; col < numColsForNewRow; col++) {
+        const type = randomType();
+        const bubble = this.createGridBubble(col, newTopRowIndex, type, this.currentTopRowOffsetDirection);
+        newGrid[newTopRowIndex][col] = bubble;
+      }
+
+      // 3. 更新 this.grid 為 newGrid
+      this.grid = newGrid;
+
+
+    }
+
+  // ===== Game Over 檢查 =====
+  checkGameOver() {
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const cell = this.grid[row][col]
+        if (!cell) continue
+        const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
+        if (pos.y >= FAIL_LINE_Y) {
+          this.triggerGameOver()
+          return true
+        }
+      }
+    }
+    return false
+  }
+
+   // ===== 觸發 Game Over =====
+   triggerGameOver() {
+     // 確保遊戲結束音效只播放一次
+     if (this.hasPlayedGameOverSound) return
+     this.hasPlayedGameOverSound = true
+     
+     this.isGameOver = true
+     this.canShoot = false
+     this.canSwap = false
+     if (this.customerTimerEvent) {
+       this.customerTimerEvent.remove(false)
+     }
+
+     if (this.playTimerEvent) {
+       this.playTimerEvent.remove(false)
+       this.playTimerEvent = null
+     }
+
+     // 停止背景音樂並播放遊戲結束音效
+     if (this.bgmSound && this.bgmSound.isPlaying) {
+       this.bgmSound.stop()
+     }
+     this.sound.play('game_over', { volume: 1 })
+
+     // 黑色半透明遮罩
+     const overlay = this.add.graphics().setDepth(20)
+     overlay.fillStyle(0x000000, 0.7)
+     overlay.fillRect(0, 0, 800, 600)
+
+     // 「今日打烊」標題
+     this.add.text(400, 100, '今日打烊', {
+       fontSize: '48px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
+
+     // 「本日業績」副標題
+     this.add.text(400, 160, '本日業績', {
+       fontSize: '28px', color: '#f39c12', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
+
+     // 總分
+     this.add.text(400, 220, `總分：${this.score}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
+
+     // 完成顧客
+     this.add.text(400, 270, `完成顧客：${this.customerCount}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
+
+     // 完成料理
+     this.add.text(400, 320, `完成料理：${this.totalCompletedDishCount}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
+
+     // 「重新挑戰」按鈕
+     const buttonWidth = 140
+     const buttonHeight = 45
+     const buttonSpacing = 70
+     const buttonStartY = 400
+
+     const retryButtonBg = this.add.graphics().setDepth(21)
+     retryButtonBg.fillStyle(0x2ecc71, 1)
+     retryButtonBg.fillRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
+     retryButtonBg.lineStyle(2, 0xffffff, 1)
+     retryButtonBg.strokeRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
+
+     const retryButtonText = this.add.text(250, buttonStartY + buttonHeight / 2, '重新挑戰', {
+       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
+
+     // 「返回首頁」按鈕
+     const homeButtonBg = this.add.graphics().setDepth(21)
+     homeButtonBg.fillStyle(0x3498db, 1)
+     homeButtonBg.fillRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
+     homeButtonBg.lineStyle(2, 0xffffff, 1)
+     homeButtonBg.strokeRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
+
+     const homeButtonText = this.add.text(550, buttonStartY + buttonHeight / 2, '返回首頁', {
+       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
+
+     // 設定按鈕互動
+     const retryHitZone = new Phaser.Geom.Rectangle(180, buttonStartY, buttonWidth, buttonHeight)
+     const homeHitZone = new Phaser.Geom.Rectangle(480, buttonStartY, buttonWidth, buttonHeight)
+
+     retryButtonBg.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
+     retryButtonText.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
+     homeButtonBg.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+     homeButtonText.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+
+     // 綁定按鈕事件
+     const onRetryClick = () => {
+       // 停止背景音樂
+       if (this.bgmSound && this.bgmSound.isPlaying) {
+         this.bgmSound.stop()
+       }
+       this.scene.restart()
+     }
+
+     const onHomeClick = () => {
+       // 停止背景音樂
+       if (this.bgmSound && this.bgmSound.isPlaying) {
+         this.bgmSound.stop()
+       }
+       this.scene.start('StartScene')
+     }
+
+     retryButtonBg.on('pointerdown', onRetryClick)
+     retryButtonText.on('pointerdown', onRetryClick)
+     homeButtonBg.on('pointerdown', onHomeClick)
+     homeButtonText.on('pointerdown', onHomeClick)
+   }
+
+  // ===== 遊戲更新迴圈 =====
   update(time, delta) {
-    // 在這裡更新遊戲邏輯
-  }
+    if (this.isGameOver) return
+    if (this.isCustomerTransitioning) return
+
+    // 更新飛行泡泡
+    this.updateFlyingBubble(delta)
+
+     // 繪製瞄準線（僅在可射擊且無飛行泡泡時）
+     this.drawAimLine()
+   }
+
+  // ===== 隨機清除最多 5 個燒焦泡泡獎勵 (小朋友) =====
+  clearRandomBurnedBubblesReward() {
+    // 1. 收集盤面上所有燒焦泡泡
+    const allBurnedBubbles = []
+    for (let row = 0; row < this.grid.length; row++) {
+      if (!this.grid[row]) continue
+      for (let col = 0; col < this.grid[row].length; col++) {
+        const bubble = this.grid[row][col]
+        if (bubble && bubble.burned) {
+          allBurnedBubbles.push({ bubble: bubble, col: col, row: row })
+        }
+      }
+    }
+
+    // 盤面存在燒焦泡泡時，維持目前規則
+    if (allBurnedBubbles.length > 0) {
+      // 2. 隨機選取最多 5 顆燒焦泡泡。若燒焦泡泡少於 5 顆，就全部清除。
+      // 3. 被選中的燒焦泡泡直接整顆清除。
+      let bubblesToClear = []
+      Phaser.Utils.Array.Shuffle(allBurnedBubbles)
+      bubblesToClear = allBurnedBubbles.slice(0, Math.min(5, allBurnedBubbles.length))
+
+      let actualClearedCount = 0
+      if (bubblesToClear.length > 0) {
+        console.log(`小朋友獎勵：準備清除 ${bubblesToClear.length} 顆燒焦泡泡`)
+        for (const item of bubblesToClear) {
+          this.removeGridBubble(item.col, item.row)
+          actualClearedCount++
+        }
+      }
+
+      // 8. 有實際清除燒焦泡泡時，執行既有浮空判定。
+      if (actualClearedCount > 0) {
+        console.log(`小朋友獎勵：實際清除了 ${actualClearedCount} 顆燒焦泡泡，執行浮空判定。`)
+        const floatingRemoved = this.removeFloatingBubbles()
+        if (floatingRemoved > 0) {
+          // 9. 浮空泡泡依既有分數規則處理。
+          this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+          console.log(`小朋友獎勵：浮空判定清除了 ${floatingRemoved} 顆浮空泡泡。`)
+        }
+      }
+
+      // 播放一般獎勵音效
+      this.sound.play('reward_effect', { volume: 1 })
+    } else {
+      // 如果盤面完全沒有燒焦泡泡，進行保底清除效果
+      console.log('盤面上沒有燒焦泡泡，執行保底隨機清除效果')
+
+      // 收集盤面上所有現有泡泡
+      const allBubbles = []
+      for (let row = 0; row < this.grid.length; row++) {
+        if (!this.grid[row]) continue
+        for (let col = 0; col < this.grid[row].length; col++) {
+          const bubble = this.grid[row][col]
+          if (bubble) {
+            allBubbles.push({ bubble: bubble, col: col, row: row })
+          }
+        }
+      }
+
+      // 若盤面完全沒有泡泡，則不進行隨機清除，交由既有的盤面清空獎勵流程處理
+      if (allBubbles.length === 0) {
+        console.log('盤面完全沒有泡泡，不進行隨機清除')
+        // 播放一般獎勵音效
+        this.sound.play('reward_effect', { volume: 1 })
+        return
+      }
+
+      // 隨機選取最多 5 顆泡泡進行清除
+      Phaser.Utils.Array.Shuffle(allBubbles)
+      const bubblesToClear = allBubbles.slice(0, Math.min(5, allBubbles.length))
+
+      let actualClearedCount = 0
+      if (bubblesToClear.length > 0) {
+        console.log(`保底清除 ${bubblesToClear.length} 顆泡泡`)
+        for (const item of bubblesToClear) {
+          this.removeGridBubble(item.col, item.row)
+          actualClearedCount++
+        }
+      }
+
+      // 清除完成後執行浮空泡泡判定
+      if (actualClearedCount > 0) {
+        const floatingRemoved = this.removeFloatingBubbles()
+        if (floatingRemoved > 0) {
+          this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+          console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+        }
+      }
+
+      // 播放一般獎勵音效
+      this.sound.play('reward_effect', { volume: 1 })
+    }
+   }
+
+
 }
 
-// Phaser 遊戲設定
-const config = {
-  type: Phaser.AUTO,
-  parent: 'game-container',
-  width: 800,
-  height: 600,
-  backgroundColor: '#2d3436',
-  physics: {
-    default: 'arcade',
-    arcade: {
-      gravity: { y: 0 },
-      debug: false
+// ===== 加載場景 =====
+
+
+    // Phaser 遊戲設定
+    const config = {
+      type: Phaser.AUTO,
+      width: 800,
+      height: 600,
+      parent: 'game-container',
+      dom: {
+        createContainer: true
+      },
+      physics: {
+        default: 'arcade',
+        arcade: {
+          // debug: true,
+          gravity: { y: 0 }
+        }
+      },
+      scene: [BootScene, LoadingScene, IntroScene, StartScene, GameScene]
     }
-  },
-  scene: [GameScene]
-}
 
 // 建立遊戲實例
 const game = new Phaser.Game(config)
