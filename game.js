@@ -3422,21 +3422,23 @@ class GameScene extends Phaser.Scene {
                 this.time.delayedCall(150, () => {
                   // 確保本次參與料理的泡泡真正被移除
                   this.removeGridBubble(centerCol, centerRow)
-                  this.removeGridBubble(neighbor1.col, neighbor1.row)
-                  this.removeGridBubble(neighbor2.col, neighbor2.row)
+                   this.removeGridBubble(neighbor1.col, neighbor1.row)
+                   this.removeGridBubble(neighbor2.col, neighbor2.row)
 
-                  // 【修正】泡泡全部移除完成後，再更新
-                  if (order.progress < order.required) {
-                    order.progress += 1
-                    this.totalCompletedDishCount += 1
-                    this.addScore(100)
-                  }
+                   // 【修正】泡泡全部移除完成後，再更新
+                   if (order.progress < order.required) {
+                     order.progress += 1
+                     this.totalCompletedDishCount += 1
+                     this.addScore(100)
+                   }
 
-                  this.updateTaskCards()
-                  if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
-                    this.completedDishNames.push(order.id)
-                    this.updateCompletedDishes()
-                  }
+                   this.updateTaskCards()
+                   if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
+                     this.completedDishNames.push(order.id)
+                     // 觸發太陽爆炸視覺特效
+                     this.playSunExplosionEffect(order)
+                     this.updateCompletedDishes()
+                   }
 
                   const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
                   if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
@@ -3495,13 +3497,15 @@ class GameScene extends Phaser.Scene {
                     order.progress += 1
                     this.totalCompletedDishCount += 1
                     this.addScore(100)
-                  }
+                   }
 
-                  this.updateTaskCards()
-                  if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
-                    this.completedDishNames.push(order.id)
-                    this.updateCompletedDishes()
-                  }
+                   this.updateTaskCards()
+                   if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
+                     this.completedDishNames.push(order.id)
+                     // 觸發太陽爆炸視覺特效
+                     this.playSunExplosionEffect(order)
+                     this.updateCompletedDishes()
+                   }
 
                   const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
                   if (allTasksCompleted && !this.isCustomerTransitioning && !this.currentCustomer.rewardTriggered) {
@@ -4235,11 +4239,192 @@ class GameScene extends Phaser.Scene {
         }
       }
 
-      // 播放一般獎勵音效
-      this.sound.play('reward_effect', { volume: 1 })
+       // 播放一般獎勵音效
+       this.sound.play('reward_effect', { volume: 1 })
+     }
     }
-   }
 
+  // ===== 料理完成視覺特效 - 太陽爆炸效果 =====
+  playSunExplosionEffect(order) {
+    const effectX = 290
+    const effectY = 290
+    const dishImageWidth = 100
+    const dishImageHeight = 82
+    const dishTexture = order.id
+
+    // 儲存所有特效元素以便後續銷毀
+    const effectElements = {
+      whiteFlash: null,
+      dishImage: null,
+      rings: [],
+      radiusLines: null,
+      tweens: []
+    }
+
+    // ===== 1. 白色閃光 (初始透明度 0.3，150ms 淡出) =====
+    effectElements.whiteFlash = this.add.circle(effectX, effectY, 60, 0xffffff)
+    effectElements.whiteFlash.setAlpha(0.3)
+    effectElements.whiteFlash.setDepth(15)
+
+    const flashTween = this.tweens.add({
+      targets: effectElements.whiteFlash,
+      alpha: 0,
+      duration: 150,
+      ease: 'Linear'
+    })
+    effectElements.tweens.push(flashTween)
+
+    // ===== 2. 料理圖片 (100×82 放大至 115×94，300ms Back.easeOut) =====
+    effectElements.dishImage = this.add.image(effectX, effectY, dishTexture)
+    effectElements.dishImage.setDisplaySize(dishImageWidth, dishImageHeight)
+    effectElements.dishImage.setDepth(16)
+
+    const scaleUpTween = this.tweens.add({
+      targets: effectElements.dishImage,
+      displayWidth: 115,
+      displayHeight: 94,
+      duration: 300,
+      ease: 'Back.easeOut'
+    })
+    effectElements.tweens.push(scaleUpTween)
+
+    // 停留 200ms 後回彈至原大小
+    const bounceBackTimer = this.time.delayedCall(300 + 200, () => {
+      const scaleDownTween = this.tweens.add({
+        targets: effectElements.dishImage,
+        displayWidth: dishImageWidth,
+        displayHeight: dishImageHeight,
+        duration: 200,
+        ease: 'Back.easeIn'
+      })
+      effectElements.tweens.push(scaleDownTween)
+    })
+
+    // ===== 3. 三層金黃色擴散圓環 (初始半徑 35，擴散至 150，900ms) =====
+    const ringColors = [0xFFD700, 0xFFC700, 0xFFB700] // 三層漸變的金黃色
+    const ringInitialRadius = 35
+    const ringMaxRadius = 150
+    const ringDuration = 900
+
+    for (let i = 0; i < 3; i++) {
+      const ringGraphics = this.make.graphics({ x: 0, y: 0, add: false })
+      ringGraphics.setDepth(15 - i) // 層級遞減
+
+      // 繪製圓環
+      ringGraphics.lineStyle(2, ringColors[i], 0.6)
+      ringGraphics.strokeCircle(effectX, effectY, ringInitialRadius)
+
+      const ringTween = this.tweens.add({
+        targets: ringGraphics,
+        radius: ringMaxRadius, // Phaser 會在執行時計算半徑
+        duration: ringDuration,
+        ease: 'Power1.easeOut',
+        onUpdate: (tween) => {
+          const progress = tween.progress
+          const currentRadius = ringInitialRadius + (ringMaxRadius - ringInitialRadius) * progress
+
+          ringGraphics.clear()
+          ringGraphics.lineStyle(2, ringColors[i], 0.6 * (1 - progress)) // 淡出
+          ringGraphics.strokeCircle(effectX, effectY, currentRadius)
+        },
+        onComplete: () => {
+          ringGraphics.destroy()
+        }
+      })
+      effectElements.tweens.push(ringTween)
+      effectElements.rings.push(ringGraphics)
+    }
+
+    // ===== 4. 旋轉的放射線效果 (8 條線，線寬 30 → 3，1200ms 旋轉) =====
+    effectElements.radiusLines = this.make.graphics({ x: 0, y: 0, add: false })
+    effectElements.radiusLines.setDepth(14)
+
+    let radiusLinesRotation = 0
+
+    const radiusLinesTween = this.tweens.add({
+      targets: { rotation: 0 },
+      rotation: Math.PI * 2, // 旋轉一圈
+      duration: 1200,
+      ease: 'Linear',
+      onUpdate: (tween) => {
+        radiusLinesRotation = tween.targets[0].rotation
+        
+        effectElements.radiusLines.clear()
+        
+        // 繪製 8 條放射線，線寬從 30 逐漸變細至 3
+        const lineCount = 8
+        const maxLineWidth = 30
+        const minLineWidth = 3
+        
+        for (let i = 0; i < lineCount; i++) {
+          const angle = (i / lineCount) * Math.PI * 2 + radiusLinesRotation
+          const radius = 80
+          
+          const x1 = effectX + Math.cos(angle) * 20
+          const y1 = effectY + Math.sin(angle) * 20
+          const x2 = effectX + Math.cos(angle) * radius
+          const y2 = effectY + Math.sin(angle) * radius
+          
+          // 線寬漸變
+          const lineWidth = maxLineWidth - (maxLineWidth - minLineWidth) * (i / lineCount)
+          
+          effectElements.radiusLines.lineStyle(lineWidth, 0xFFD700, 0.7)
+          effectElements.radiusLines.lineBetween(x1, y1, x2, y2)
+        }
+      }
+    })
+    effectElements.tweens.push(radiusLinesTween)
+
+    // 800ms 後開始淡出放射線 (400ms 內完全透明)
+    const radiusLinesFadeTimer = this.time.delayedCall(800, () => {
+      const radiusLinesFadeTween = this.tweens.add({
+        targets: effectElements.radiusLines,
+        alpha: 0,
+        duration: 400,
+        ease: 'Linear',
+        onComplete: () => {
+          effectElements.radiusLines.destroy()
+        }
+      })
+      effectElements.tweens.push(radiusLinesFadeTween)
+    })
+
+    // ===== 5. 在 1500ms 後銷毀所有特效元素 =====
+    const cleanupTimer = this.time.delayedCall(1500, () => {
+      // 停止所有進行中的 Tween
+      effectElements.tweens.forEach(tween => {
+        if (tween && tween.isPlaying()) {
+          tween.stop()
+        }
+      })
+
+      // 銷毀白色閃光
+      if (effectElements.whiteFlash) {
+        effectElements.whiteFlash.destroy()
+        effectElements.whiteFlash = null
+      }
+
+      // 銷毀料理圖片
+      if (effectElements.dishImage) {
+        effectElements.dishImage.destroy()
+        effectElements.dishImage = null
+      }
+
+      // 銷毀圓環
+      for (const ring of effectElements.rings) {
+        if (ring) {
+          ring.destroy()
+        }
+      }
+      effectElements.rings = []
+
+      // 銷毀放射線
+      if (effectElements.radiusLines) {
+        effectElements.radiusLines.destroy()
+        effectElements.radiusLines = null
+      }
+    })
+  }
 
 }
 
