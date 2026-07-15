@@ -293,10 +293,20 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('chef', 'assets/images/chef.png')
     
     this.load.image('customer_01', 'assets/images/customer_01.png')
+    this.load.image('customer_01_angry', 'assets/images/customer_01_angry.png')
+    this.load.image('customer_01_sad', 'assets/images/customer_01_sad.png')
     this.load.image('customer_02', 'assets/images/customer_02.png')
+    this.load.image('customer_02_angry', 'assets/images/customer_02_angry.png')
+    this.load.image('customer_02_sad', 'assets/images/customer_02_sad.png')
     this.load.image('customer_03', 'assets/images/customer_03.png')
+    this.load.image('customer_03_angry', 'assets/images/customer_03_angry.png')
+    this.load.image('customer_03_sad', 'assets/images/customer_03_sad.png')
     this.load.image('customer_04', 'assets/images/customer_04.png')
+    this.load.image('customer_04_angry', 'assets/images/customer_04_angry.png')
+    this.load.image('customer_04_sad', 'assets/images/customer_04_sad.png')
     this.load.image('customer_05', 'assets/images/customer_05.png')
+    this.load.image('customer_05_angry', 'assets/images/customer_05_angry.png')
+    this.load.image('customer_05_sad', 'assets/images/customer_05_sad.png')
 
     this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
     this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
@@ -885,11 +895,12 @@ class GameScene extends Phaser.Scene {
      // 1: 偶數列窄 (14 顆), 奇數列寬 (15 顆)
      this.currentTopRowOffsetDirection = 0
 
-      // 客户通知相關屬性
-      this.notificationBg = null // 通知背景圖形
-      this.notificationText = null // 通知文字
-      this.notificationTweens = [] // 追蹤進行中的動畫
-      this.isNotificationActive = false // 是否有通知在顯示
+       // 客户通知相關屬性
+       this.notificationBg = null // 通知背景圖形
+       this.notificationImage = null // 新增：通知情緒立繪
+       this.notificationText = null // 通知文字
+       this.notificationTweens = [] // 追蹤進行中的動畫
+       this.isNotificationActive = false // 是否有通知在顯示
 
         // 音效相關屬性
         this.bgmSound = null // 背景音樂
@@ -974,11 +985,19 @@ class GameScene extends Phaser.Scene {
       this.isNotificationActive = true
       this.notificationTweens = []
 
+      // 取得當前顧客 ID
+      const customerId = this.currentCustomer ? this.currentCustomer.id : 'customer_01'
+      const emotionImageKey = `${customerId}_${messageType}` // 例如: customer_01_angry
+
       // 建立黑色背景矩形 (初始完全透明，並設定原點為中心)
       this.notificationBg = this.add.rectangle(400, 300, 800, 100, 0x000000).setOrigin(0.5).setAlpha(0).setDepth(19)
 
+      // 建立顧客情緒立繪 (初始完全透明)
+      this.notificationImage = this.add.image(0, 0, emotionImageKey).setAlpha(0).setDepth(20)
+      this.notificationImage.setDisplaySize(115, 137) // 固定寬高
+
       // 建立文字 (初始完全透明)
-      this.notificationText = this.add.text(400, 300, message, {
+      this.notificationText = this.add.text(0, 0, message, {
         fontSize: '26px',
         fontFamily: '"Noto Sans TC", Arial, sans-serif',
         fontStyle: 'bold',
@@ -986,8 +1005,25 @@ class GameScene extends Phaser.Scene {
         stroke: '#221507',
         strokeThickness: 1,
         align: 'center',
-        wordWrap: { width: 700 }
+        wordWrap: { width: 450 } // 調整文字寬度以適應圖片
       }).setOrigin(0.5).setAlpha(0).setDepth(20)
+
+      // 計算圖片和文字的組合寬度，並進行水平置中
+      // 圖片寬度 115px + 文字寬度 (預估) + 間距 20px
+      // 由於 text 的 origin 是 0.5，其 x 座標是中心點，所以計算方式略有不同
+      // 為了精確置中，將文字和圖片視為一個整體 Group，然後定位 Group 的中心
+      // 這裡直接計算偏移量，讓兩者都能在正確位置
+      const imageWidth = this.notificationImage.displayWidth
+      const textWidth = this.notificationText.width // 實際渲染後的文字寬度
+
+      const totalWidth = imageWidth + 20 + textWidth // 圖片寬 + 間距 + 文字寬
+      const startX = 400 - totalWidth / 2 // 整組內容的起始 X 座標
+
+      this.notificationImage.x = startX + imageWidth / 2
+      this.notificationImage.y = 300 + this.notificationImage.displayHeight / 2 - 5 // 底部對齊背景底部，微調
+
+      this.notificationText.x = startX + imageWidth + 20 + textWidth / 2
+      this.notificationText.y = 300 // 文字中心對齊背景中心
 
       // 暫停遊戲控制
       this.canShoot = false
@@ -996,33 +1032,43 @@ class GameScene extends Phaser.Scene {
         this.customerTimerEvent.paused = true
       }
 
-      // 背景淡入 (250ms，不透明度從 0 到 0.7)
+      // 背景、圖片、文字淡入 (250ms，不透明度從 0 到 0.7/1)
+      const fadeInDuration = 250
+      const delayDuration = 1350
+
       const bgFadeInTween = this.tweens.add({
         targets: this.notificationBg,
         alpha: 0.7,
-        duration: 250,
+        duration: fadeInDuration,
         ease: 'Linear'
       })
       this.notificationTweens.push(bgFadeInTween)
 
-      // 文字淡入 (250ms，不透明度從 0 到 1)
+      const imageFadeInTween = this.tweens.add({
+        targets: this.notificationImage,
+        alpha: 1,
+        duration: fadeInDuration,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(imageFadeInTween)
+
       const textFadeInTween = this.tweens.add({
         targets: this.notificationText,
         alpha: 1,
-        duration: 250,
+        duration: fadeInDuration,
         ease: 'Linear'
       })
       this.notificationTweens.push(textFadeInTween)
 
-      // 停留 1350 毫秒（進場 250ms 後開始計時）
-      const delayTimer = this.time.delayedCall(250 + 1350, () => {
+      // 停留一段時間後開始淡出
+      this.time.delayedCall(fadeInDuration + delayDuration, () => {
         this.startNotificationFadeOut()
       })
     }
 
     // ===== 開始通知淡出 =====
     startNotificationFadeOut() {
-      if (!this.notificationBg || !this.notificationText) return
+      if (!this.notificationBg || !this.notificationText || !this.notificationImage) return
 
       // 停止進行中的動畫，避免與淡出動畫衝突
       this.notificationTweens.forEach(tween => {
@@ -1032,20 +1078,32 @@ class GameScene extends Phaser.Scene {
       })
       this.notificationTweens = []
 
+      const fadeOutDuration = 250
+
       // 背景淡出 (250ms，不透明度從 0.7 到 0)
       const bgFadeOutTween = this.tweens.add({
         targets: this.notificationBg,
         alpha: 0,
-        duration: 250,
+        duration: fadeOutDuration,
         ease: 'Linear'
       })
       this.notificationTweens.push(bgFadeOutTween)
+
+      // 圖片淡出 (250ms，不透明度從 1 到 0)
+      const imageFadeOutTween = this.tweens.add({
+        targets: this.notificationImage,
+        alpha: 0,
+        duration: fadeOutDuration,
+        ease: 'Linear'
+      })
+      this.notificationTweens.push(imageFadeOutTween)
+
 
       // 文字淡出 (250ms，不透明度從 1 到 0)
       const textFadeOutTween = this.tweens.add({
         targets: this.notificationText,
         alpha: 0,
-        duration: 250,
+        duration: fadeOutDuration,
         ease: 'Linear',
         onComplete: () => {
           this.clearNotification()
@@ -1074,6 +1132,12 @@ class GameScene extends Phaser.Scene {
       if (this.notificationText) {
         this.notificationText.destroy()
         this.notificationText = null
+      }
+
+      // 完全銷毀圖片
+      if (this.notificationImage) {
+        this.notificationImage.destroy()
+        this.notificationImage = null
       }
 
       // 重設通知活動狀態
@@ -2280,7 +2344,7 @@ class GameScene extends Phaser.Scene {
       this.customerCount++
       this.customerCountText.setText(this.customerCount)
       this.setEmotion('happy')
-      this.updateCustomerImage(this.currentCustomer.id)
+    this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
 
       // 觸發顧客成功獎勵
       if (this.currentCustomer) {
@@ -2453,7 +2517,7 @@ class GameScene extends Phaser.Scene {
     this.setEmotion(null)
     // 重新初始化顧客
     this.initCustomer()
-    this.updateCustomerImage(this.currentCustomer.id)
+    this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
     // 重新初始化訂單
     this.initOrders()
     this.updateTaskCards()
@@ -2959,35 +3023,42 @@ class GameScene extends Phaser.Scene {
   }
 
   // ===== 更新顧客圖片顯示 =====
-  updateCustomerImage(customerId) {
-    // 移除舊的顧客圖片
-    if (this.customerImage) {
-      this.customerImage.destroy();
-      this.customerImage = null;
-    }
+   updateCustomerImage(customerId, emotion = 'normal') {
+     // 移除舊的顧客圖片
+     if (this.customerImage) {
+       this.customerImage.destroy();
+       this.customerImage = null;
+     }
 
-    // 建立新的顧客圖片
-    if (customerId && this.textures.exists(customerId)) {
-      this.customerImage = this.add.image(0, 0, customerId); // 圖片原點為 container 中心
-      this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
+     let imageKey = customerId;
+     if (emotion === 'angry') {
+       imageKey = `${customerId}_angry`;
+     } else if (emotion === 'sad') {
+       imageKey = `${customerId}_sad`;
+     }
 
-      // 計算縮放比例
-      const targetWidth = 57;
-      const targetHeight = 68;
-      const originalWidth = this.customerImage.width;
-      const originalHeight = this.customerImage.height;
+     // 建立新的顧客圖片
+     if (customerId && this.textures.exists(imageKey)) {
+       this.customerImage = this.add.image(0, 0, imageKey); // 圖片原點為 container 中心
+       this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
 
-      let scale = 1;
-      if (originalWidth > targetWidth || originalHeight > targetHeight) {
-        const scaleX = targetWidth / originalWidth;
-        const scaleY = targetHeight / originalHeight;
-        scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
-      }
-      this.customerImage.setScale(scale);
-      this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
-      this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
-    }
-  }
+       // 計算縮放比例
+       const targetWidth = 57;
+       const targetHeight = 68;
+       const originalWidth = this.customerImage.width;
+       const originalHeight = this.customerImage.height;
+
+       let scale = 1;
+       if (originalWidth > targetWidth || originalHeight > targetHeight) {
+         const scaleX = targetWidth / originalWidth;
+         const scaleY = targetHeight / originalHeight;
+         scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
+       }
+       this.customerImage.setScale(scale);
+       this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
+       this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
+     }
+   }
 
   // ===== 計算瞄準角度（從發射器到滑鼠）=====
   getAimAngle() {
