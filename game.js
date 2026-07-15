@@ -4534,8 +4534,13 @@ class GameScene extends Phaser.Scene {
       }
     }))
 
-    // ===== 5. 「料理名稱＋完成！」文字 (下方顯示，稍微向上浮動並淡出) =====
-    effectElements.dishText = this.add.text(effectX, effectY + 105, `${dishName} 完成！`, {
+    // ===== 5. 「料理名稱＋完成！」文字 (下方顯示，固定位置，縮放彈跳後淡出) =====
+    const textBaseY = effectY + 85; // 文字位置固定在料理中心下方 85px
+    const textInitialScale = 0.85; // 初始縮放為正常大小的 85%
+    const textPeakScale = 1.10; // 略微放大至正常大小的 110%
+    const textNormalScale = 1.00; // 回彈至正常大小 100%
+
+    effectElements.dishText = this.add.text(effectX, textBaseY, `${dishName} 完成！`, {
       fontSize: '24px',
       color: '#FFFFFF',
       fontFamily: '"Noto Sans TC", Arial, sans-serif',
@@ -4545,24 +4550,39 @@ class GameScene extends Phaser.Scene {
     })
       .setOrigin(0.5)
       .setAlpha(0)
+      .setScale(textInitialScale) // 初始縮放
       .setDepth(17)
 
+    // 第一段：淡入並略微放大
     effectElements.tweens.push(this.tweens.add({
       targets: effectElements.dishText,
-      y: effectY + 75, // 向上浮動
       alpha: 1, // 淡入
-      duration: 200,
-      ease: 'Linear',
+      scaleX: textPeakScale, // 略微放大
+      scaleY: textPeakScale,
+      duration: Phaser.Math.Between(180, 220), // 180～220ms
+      ease: 'Quad.easeOut',
       onComplete: () => {
+        // 第二段：回彈至正常大小
         effectElements.tweens.push(this.tweens.add({
           targets: effectElements.dishText,
-          alpha: 0, // 淡出
-          duration: 350,
-          delay: 150, // 停留一會兒再淡出
-          ease: 'Linear',
+          scaleX: textNormalScale, // 回彈至正常大小
+          scaleY: textNormalScale,
+          duration: Phaser.Math.Between(120, 160), // 120～160ms
+          ease: 'Sine.easeIn',
           onComplete: () => {
-            effectElements.dishText.destroy()
-            effectElements.dishText = null
+            // 第三段：停留後淡出
+            this.time.delayedCall(Phaser.Math.Between(100, 150), () => { // 停留 100～150ms
+              effectElements.tweens.push(this.tweens.add({
+                targets: effectElements.dishText,
+                alpha: 0, // 淡出
+                duration: Phaser.Math.Between(300, 350), // 300～350ms
+                ease: 'Linear',
+                onComplete: () => {
+                  effectElements.dishText.destroy()
+                  effectElements.dishText = null
+                }
+              }))
+            })
           }
         }))
       }
