@@ -2288,7 +2288,7 @@ class GameScene extends Phaser.Scene {
       }
 
       // 顯示成功通知訊息
-      this.showCustomerNotification('success')
+
 
       // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
       this.time.delayedCall(2100, () => {
