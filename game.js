@@ -541,11 +541,12 @@ class IntroScene extends Phaser.Scene {
       this.autoTransitionTimer = null
     }
 
-    // 清除所有元素
-    if (this.introDOM) {
-      this.introDOM.destroy()
-      this.introDOM = null
-    }
+          // 清除所有元素
+          if (this.introDOM) {
+            this.introDOM.destroy()
+            this.introDOM = null
+          }
+          this.stopCountdownWarningSound() // 場景關閉時停止警告音
     if (this.skipButtonBg) {
       this.skipButtonBg.destroy()
       this.skipButtonBg = null
@@ -959,10 +960,13 @@ class GameScene extends Phaser.Scene {
       this.playTimerEvent = null // 遊玩時間計時器引用
 
        // 重設音效相關狀態
-        this.hasPlayedGameOverSound = false
-        this.lastSettlementResult = null
-        this.hasPlayedCountdownWarning = false
+         this.hasPlayedGameOverSound = false
+         this.lastSettlementResult = null
+         this.hasPlayedCountdownWarning = false
         this.hasPlayedCurrentCustomerFailSound = false
+        this.stopCountdownWarningSound() // 重設時停止倒數警告音效
+
+         this.stopCountdownWarningSound() // 重設時停止倒數警告音效
         
         // 重設盤面清空獎勵狀態
         this.isBoardClearRewardTriggered = false
@@ -4103,6 +4107,9 @@ class GameScene extends Phaser.Scene {
         const pos = hexToWorld(col, row, this.currentTopRowOffsetDirection)
         if (pos.y >= FAIL_LINE_Y) {
           this.triggerGameOver()
+          this.stopCountdownWarningSound() // 遊戲結束時停止倒數警告音效
+          this.stopCountdownWarningSound() // 遊戲結束時停止倒數警告音效
+          this.stopCountdownWarningSound() // 遊戲結束時停止倒數警告音效
           return true
         }
       }
