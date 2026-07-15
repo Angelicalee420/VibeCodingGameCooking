@@ -1077,7 +1077,7 @@ class GameScene extends Phaser.Scene {
 
     // ===== 開始通知淡出 =====
     startNotificationFadeOut() {
-      if (!this.notificationBg || !this.notificationText || !this.notificationImage) return
+      if (!this.notificationBg || !this.notificationText) return
 
       // 停止進行中的動畫，避免與淡出動畫衝突
       this.notificationTweens.forEach(tween => {
@@ -2525,7 +2525,11 @@ class GameScene extends Phaser.Scene {
   resetCustomerAndOrders() {
     console.log('進入 resetCustomerAndOrders 函式')
     // 清空情緒區並重設為正常
-    this.setEmotion('normal') // 重設情緒為正常
+    // 重設情緒為正常，並隱藏 emotionImage
+    if (this.emotionImage) {
+      this.emotionImage.setVisible(false);
+    }
+    this.currentEmotion = 'happy'; // 內部狀態設為 happy
     // 重新初始化顧客
     this.initCustomer()
     this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
