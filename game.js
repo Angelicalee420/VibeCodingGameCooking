@@ -4546,9 +4546,9 @@ class GameScene extends Phaser.Scene {
       fontFamily: '"Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold',
       stroke: '#46260a',
-      strokeThickness: 3,
-      origin: 0.5
+      strokeThickness: 3
     })
+      .setOrigin(0.5)
       .setAlpha(0)
       .setScale(textInitialScale) // 初始縮放
       .setDepth(17)
