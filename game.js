@@ -564,7 +564,6 @@ class StartScene extends Phaser.Scene {
      this.isPopupOpen = false
      this.mainButtons = [] // 用於儲存主介面按鈕的引用
      this.bgmTitleSound = null // 開始場景背景音樂
-     this.bgStartDOM = null // 用於儲存 APNG 背景的 DOM 元素
    }
 
     create() {
@@ -602,23 +601,10 @@ class StartScene extends Phaser.Scene {
      // 設定背景色
      this.cameras.main.setBackgroundColor('#1a1a2e')
 
-     // 使用原生 HTML img 元素顯示 APNG 動畫背景
-     const bgImageElement = document.createElement('img')
-     bgImageElement.src = 'assets/images/bg_start.png'
-     bgImageElement.style.width = '800px'
-     bgImageElement.style.height = '600px'
-     bgImageElement.style.objectFit = 'cover' // 置中覆蓋，不裁切、不變形
-     bgImageElement.style.pointerEvents = 'none'
-     bgImageElement.style.display = 'block'
-     bgImageElement.style.position = 'absolute'
-     bgImageElement.style.top = '0'
-     bgImageElement.style.left = '0'
-
-     // 將 HTML img 元素加入 Phaser DOM Element
-     this.bgStartDOM = this.add.dom(400, 300, bgImageElement)
-     this.bgStartDOM.setDepth(0)
-
-
+    // 添加背景圖片
+    const bg = this.add.sprite(400, 300, 'bg_start')
+    bg.setDisplaySize(800, 600)
+    bg.setDepth(0)
 
     // 添加 Logo（置中顯示於畫面上半部）
     const logo = this.add.sprite(400, 150, 'logo_game')
@@ -719,10 +705,6 @@ class StartScene extends Phaser.Scene {
          this.bgmTitleSound = null
        }
        console.log('StartScene shutdown: bgm_title 已停止並移除')
-       if (this.bgStartDOM) {
-         this.bgStartDOM.destroy()
-         this.bgStartDOM = null
-       }
      })
 
      this.events.on('destroy', () => {
@@ -735,10 +717,6 @@ class StartScene extends Phaser.Scene {
          this.bgmTitleSound = null
        }
        console.log('StartScene destroy: bgm_title 已完全移除')
-       if (this.bgStartDOM) {
-         this.bgStartDOM.destroy()
-         this.bgStartDOM = null
-       }
      })
   }
 
