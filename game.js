@@ -4535,7 +4535,7 @@ class GameScene extends Phaser.Scene {
     }))
 
     // ===== 5. 「料理名稱＋完成！」文字 (下方顯示，稍微向上浮動並淡出) =====
-    effectElements.dishText = this.add.text(effectX, effectY + 60, `${dishName} 完成！`, {
+    effectElements.dishText = this.add.text(effectX, effectY + 105, `${dishName} 完成！`, {
       fontSize: '24px',
       color: '#FFFFFF',
       fontFamily: '"Noto Sans TC", Arial, sans-serif',
@@ -4549,7 +4549,7 @@ class GameScene extends Phaser.Scene {
 
     effectElements.tweens.push(this.tweens.add({
       targets: effectElements.dishText,
-      y: effectY + 30, // 向上浮動
+      y: effectY + 75, // 向上浮動
       alpha: 1, // 淡入
       duration: 200,
       ease: 'Linear',
