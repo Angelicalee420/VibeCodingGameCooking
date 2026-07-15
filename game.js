@@ -598,13 +598,7 @@ class StartScene extends Phaser.Scene {
        this.bgmTitleSound.play()
        console.log('StartScene: bgm_title 新建並開始播放')
 
-     // 設定背景色
-     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 添加背景圖片
-    const bg = this.add.sprite(400, 300, 'bg_start')
-    bg.setDisplaySize(800, 600)
-    bg.setDepth(0)
 
     // 添加 Logo（置中顯示於畫面上半部）
     const logo = this.add.sprite(400, 150, 'logo_game')
@@ -615,7 +609,7 @@ class StartScene extends Phaser.Scene {
     const buttonWidth = 140
     const buttonHeight = 45
     const buttonSpacing = 60
-    const startY = 320
+    const startY = 350 // Adjusted Y to center the two buttons
     const startX = 400
 
     // 按鈕文字樣式
@@ -629,57 +623,39 @@ class StartScene extends Phaser.Scene {
     // 「開始遊戲」按鈕
     const startGameButton = this.add.graphics()
     startGameButton.fillStyle(0x2ecc71, 1)
-    startGameButton.fillRoundedRect(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    startGameButton.fillRoundedRect(startX - buttonWidth / 2, startY - buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
     startGameButton.lineStyle(2, 0xffffff, 1)
-    startGameButton.strokeRoundedRect(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    startGameButton.strokeRoundedRect(startX - buttonWidth / 2, startY - buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
     startGameButton.setDepth(2)
 
-    const startGameText = this.add.text(startX, startY, '開始遊戲', buttonTextStyle)
+    const startGameText = this.add.text(startX, startY - buttonSpacing / 2, '開始遊戲', buttonTextStyle)
     startGameText.setOrigin(0.5)
     startGameText.setDepth(3)
-
-    // 「排行榜」按鈕
-    const leaderboardButton = this.add.graphics()
-    leaderboardButton.fillStyle(0x3498db, 1)
-    leaderboardButton.fillRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight, 8)
-    leaderboardButton.lineStyle(2, 0xffffff, 1)
-    leaderboardButton.strokeRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight, 8)
-    leaderboardButton.setDepth(2)
-
-    const leaderboardText = this.add.text(startX, startY + buttonSpacing, '排行榜', buttonTextStyle)
-    leaderboardText.setOrigin(0.5)
-    leaderboardText.setDepth(3)
 
     // 「操作說明」按鈕
     const instructionsButton = this.add.graphics()
     instructionsButton.fillStyle(0xe74c3c, 1)
-    instructionsButton.fillRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    instructionsButton.fillRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
     instructionsButton.lineStyle(2, 0xffffff, 1)
-    instructionsButton.strokeRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
+    instructionsButton.strokeRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
     instructionsButton.setDepth(2)
 
-    const instructionsText = this.add.text(startX, startY + buttonSpacing * 2, '操作說明', buttonTextStyle)
+    const instructionsText = this.add.text(startX, startY + buttonSpacing / 2, '操作說明', buttonTextStyle)
     instructionsText.setOrigin(0.5)
     instructionsText.setDepth(3)
 
     // 按鈕互動區域設定
-    const hitZoneStart = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY - buttonHeight / 2, buttonWidth, buttonHeight)
-    const hitZoneLeaderboard = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing - buttonHeight / 2, buttonWidth, buttonHeight)
-    const hitZoneInstructions = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing * 2 - buttonHeight / 2, buttonWidth, buttonHeight)
-
+    const hitZoneStart = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY - buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight)
+    const hitZoneInstructions = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight)
 
     this.startGameButton = { graphics: startGameButton, text: startGameText, hitZone: hitZoneStart };
-    this.leaderboardButton = { graphics: leaderboardButton, text: leaderboardText, hitZone: hitZoneLeaderboard };
     this.instructionsButton = { graphics: instructionsButton, text: instructionsText, hitZone: hitZoneInstructions };
 
-    this.mainButtons.push(this.startGameButton, this.leaderboardButton, this.instructionsButton);
+    this.mainButtons.push(this.startGameButton, this.instructionsButton);
 
     // 設定按鈕的互動區域
     startGameButton.setInteractive(hitZoneStart, Phaser.Geom.Rectangle.Contains);
     startGameText.setInteractive(hitZoneStart, Phaser.Geom.Rectangle.Contains);
-
-    leaderboardButton.setInteractive(hitZoneLeaderboard, Phaser.Geom.Rectangle.Contains);
-    leaderboardText.setInteractive(hitZoneLeaderboard, Phaser.Geom.Rectangle.Contains);
 
     instructionsButton.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
     instructionsText.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
@@ -688,11 +664,11 @@ class StartScene extends Phaser.Scene {
      startGameButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
      startGameText.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
 
-     leaderboardButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
-     leaderboardText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('排行榜', '施工中'); });
-
      instructionsButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
      instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+
+     this.setGifBackground(); // Set GIF background when entering StartScene
+
 
      // 監聽 StartScene 的 shutdown 與 destroy 事件
      this.events.on('shutdown', () => {
@@ -705,6 +681,7 @@ class StartScene extends Phaser.Scene {
          this.bgmTitleSound = null
        }
        console.log('StartScene shutdown: bgm_title 已停止並移除')
+       this.clearGifBackground(); // Clear GIF background when leaving StartScene
      })
 
      this.events.on('destroy', () => {
@@ -718,9 +695,31 @@ class StartScene extends Phaser.Scene {
        }
        console.log('StartScene destroy: bgm_title 已完全移除')
      })
-  }
+   }
 
-  // 禁用主介面按鈕
+   // 設定 GIF 背景
+   setGifBackground() {
+     const gameContainer = document.getElementById('game-container');
+     if (gameContainer) {
+       gameContainer.style.backgroundImage = 'url("assets/images/bg_start.gif")';
+       gameContainer.style.backgroundSize = '800px 600px';
+       gameContainer.style.backgroundPosition = 'center';
+       gameContainer.style.backgroundRepeat = 'no-repeat';
+     }
+   }
+
+   // 清除 GIF 背景
+   clearGifBackground() {
+     const gameContainer = document.getElementById('game-container');
+     if (gameContainer) {
+       gameContainer.style.backgroundImage = '';
+       gameContainer.style.backgroundSize = '';
+       gameContainer.style.backgroundPosition = '';
+       gameContainer.style.backgroundRepeat = '';
+     }
+   }
+
+   // 禁用主介面按鈕
   disableMainButtons() {
     this.mainButtons.forEach(button => {
       button.graphics.disableInteractive();
@@ -4794,8 +4793,9 @@ class GameScene extends Phaser.Scene {
     const config = {
       type: Phaser.AUTO,
       width: 800,
-      height: 600,
-      parent: 'game-container',
+    height: 600,
+    transparent: true, // 允許 Canvas 透明，讓下方 CSS 背景可見
+    parent: 'game-container',
       dom: {
         createContainer: true
       },
