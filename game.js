@@ -3430,13 +3430,13 @@ class GameScene extends Phaser.Scene {
                      order.progress += 1
                      this.totalCompletedDishCount += 1
                      this.addScore(100)
+                     // 每個成功合成的料理都播放一次視覺回饋
+                     this.playSunExplosionEffect(order)
                    }
 
                    this.updateTaskCards()
                    if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
                      this.completedDishNames.push(order.id)
-                     // 觸發太陽爆炸視覺特效
-                     this.playSunExplosionEffect(order)
                      this.updateCompletedDishes()
                    }
 
@@ -3492,18 +3492,18 @@ class GameScene extends Phaser.Scene {
                   this.removeGridBubble(centerCol, centerRow)
                   this.removeGridBubble(n.col, n.row)
 
-                  // 【修正】泡泡全部移除完成後，再更新
-                  if (order.progress < order.required) {
-                    order.progress += 1
-                    this.totalCompletedDishCount += 1
-                    this.addScore(100)
+                   // 【修正】泡泡全部移除完成後，再更新
+                   if (order.progress < order.required) {
+                     order.progress += 1
+                     this.totalCompletedDishCount += 1
+                     this.addScore(100)
+                     // 每個成功合成的料理都播放一次視覺回饋
+                     this.playSunExplosionEffect(order)
                    }
 
                    this.updateTaskCards()
                    if (order.progress >= order.required && !this.completedDishNames.includes(order.id)) {
                      this.completedDishNames.push(order.id)
-                     // 觸發太陽爆炸視覺特效
-                     this.playSunExplosionEffect(order)
                      this.updateCompletedDishes()
                    }
 
@@ -4244,185 +4244,370 @@ class GameScene extends Phaser.Scene {
      }
     }
 
-  // ===== 料理完成視覺特效 - 太陽爆炸效果 =====
+  // ===== 料理完成視覺特效 - 簡潔料理完成演出 =====
   playSunExplosionEffect(order) {
-    const effectX = 290
-    const effectY = 290
-    const dishImageWidth = 100
-    const dishImageHeight = 82
+    const effectX = 290 // 特效中心 X 座標
+    const effectY = 290 // 特效中心 Y 座標
     const dishTexture = order.id
+    const dishName = order.name
 
     // 儲存所有特效元素以便後續銷毀
     const effectElements = {
       whiteFlash: null,
       dishImage: null,
-      rings: [],
-      radiusLines: null,
-      tweens: []
+      dishText: null,
+      goldenRing1: null,
+      goldenRing2: null,
+      radialGlowOuter: null,
+      radialGlowMiddle: null,
+      radialGlowCore: null,
+      tweens: [] // 追蹤所有 Tween 以便銷毀
     }
 
-    // ===== 1. 白色閃光 (初始透明度 0.3，150ms 淡出) =====
-    effectElements.whiteFlash = this.add.circle(effectX, effectY, 60, 0xffffff)
-    effectElements.whiteFlash.setAlpha(0.3)
-    effectElements.whiteFlash.setDepth(15)
+    // ===== 1. 淡金白色圓形閃光 (約 120～180ms 內擴大並淡出) =====
+    effectElements.whiteFlash = this.add.circle(effectX, effectY, 1, 0xFFFFFF)
+      .setAlpha(1)
+      .setDepth(15)
+      .setScale(0) // 初始縮放為0
 
-    const flashTween = this.tweens.add({
+    const flashDuration = Phaser.Math.Between(120, 180) // 隨機 120-180ms
+    effectElements.tweens.push(this.tweens.add({
       targets: effectElements.whiteFlash,
-      alpha: 0,
-      duration: 150,
-      ease: 'Linear'
-    })
-    effectElements.tweens.push(flashTween)
+      scale: 1.5, // 擴大到一定大小
+      alpha: 0, // 淡出
+      duration: flashDuration,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        effectElements.whiteFlash.destroy()
+        effectElements.whiteFlash = null
+      }
+    }))
 
-    // ===== 2. 料理圖片 (100×82 放大至 115×94，300ms Back.easeOut) =====
-    effectElements.dishImage = this.add.image(effectX, effectY, dishTexture)
-    effectElements.dishImage.setDisplaySize(dishImageWidth, dishImageHeight)
-    effectElements.dishImage.setDepth(16)
+    // ===== 2. 料理圖片 (固定等比例尺寸 115×94px) =====
+    // 首先取得圖片原始尺寸以計算縮放
+    const texture = this.textures.get(dishTexture)
+    const originalWidth = texture.source[0].width
+    const originalHeight = texture.source[0].height
+    const originalAspect = originalWidth / originalHeight
 
-    const scaleUpTween = this.tweens.add({
-      targets: effectElements.dishImage,
-      displayWidth: 115,
-      displayHeight: 94,
-      duration: 300,
-      ease: 'Back.easeOut'
-    })
-    effectElements.tweens.push(scaleUpTween)
+    // 調整後的目標展示尺寸，以最短邊接近 94px，長邊約 115～130px 且不拉伸或裁切
+    // 這裡我們將寬度限制設為 130，高度限制設為 94，然後找出最能符合且保持比例的縮放
+    const maxWidth = 130; // 長邊約 115～130px
+    const minSide = 94; // 最短邊至少接近 94px
 
-    // 停留 200ms 後回彈至原大小
-    const bounceBackTimer = this.time.delayedCall(300 + 200, () => {
-      const scaleDownTween = this.tweens.add({
-        targets: effectElements.dishImage,
-        displayWidth: dishImageWidth,
-        displayHeight: dishImageHeight,
-        duration: 200,
-        ease: 'Back.easeIn'
-      })
-      effectElements.tweens.push(scaleDownTween)
-    })
+    let targetScale; // 基礎縮放值
 
-    // ===== 3. 三層金黃色擴散圓環 (初始半徑 35，擴散至 150，900ms) =====
-    const ringColors = [0xFFD700, 0xFFC700, 0xFFB700] // 三層漸變的金黃色
-    const ringInitialRadius = 35
-    const ringMaxRadius = 150
-    const ringDuration = 900
-
-    for (let i = 0; i < 3; i++) {
-      const ringGraphics = this.make.graphics({ x: 0, y: 0, add: false })
-      ringGraphics.setDepth(15 - i) // 層級遞減
-
-      // 繪製圓環
-      ringGraphics.lineStyle(2, ringColors[i], 0.6)
-      ringGraphics.strokeCircle(effectX, effectY, ringInitialRadius)
-
-      const ringTween = this.tweens.add({
-        targets: ringGraphics,
-        radius: ringMaxRadius, // Phaser 會在執行時計算半徑
-        duration: ringDuration,
-        ease: 'Power1.easeOut',
-        onUpdate: (tween) => {
-          const progress = tween.progress
-          const currentRadius = ringInitialRadius + (ringMaxRadius - ringInitialRadius) * progress
-
-          ringGraphics.clear()
-          ringGraphics.lineStyle(2, ringColors[i], 0.6 * (1 - progress)) // 淡出
-          ringGraphics.strokeCircle(effectX, effectY, currentRadius)
-        },
-        onComplete: () => {
-          ringGraphics.destroy()
-        }
-      })
-      effectElements.tweens.push(ringTween)
-      effectElements.rings.push(ringGraphics)
+    // 確保最短邊至少接近 94px
+    if (originalWidth < originalHeight) {
+      // 原始圖片是直向
+      targetScale = minSide / originalWidth;
+      // 如果縮放後的高度超過最大允許的高度，則改以高度為基準
+      if (originalHeight * targetScale > maxWidth) {
+        targetScale = maxWidth / originalHeight;
+      }
+    } else {
+      // 原始圖片是橫向或正方形
+      targetScale = minSide / originalHeight;
+      // 如果縮放後的寬度超過最大允許的寬度，則改以寬度為基準
+      if (originalWidth * targetScale > maxWidth) {
+        targetScale = maxWidth / originalWidth;
+      }
     }
+    const baseScale = targetScale; // 最終的基礎縮放比例
 
-    // ===== 4. 旋轉的放射線效果 (8 條線，線寬 30 → 3，1200ms 旋轉) =====
-    effectElements.radiusLines = this.make.graphics({ x: 0, y: 0, add: false })
-    effectElements.radiusLines.setDepth(14)
+    // 初始進場尺寸為正常展示尺寸的 35%
+    const initialScale = baseScale * 0.35
+    // 彈出時放大至正常展示尺寸的 1.15 倍
+    const peakScale = baseScale * 1.15
 
-    let radiusLinesRotation = 0
+    effectElements.dishImage = this.add.image(effectX, effectY, dishTexture)
+      .setScale(initialScale)
+      .setAlpha(1)
+      .setDepth(16)
 
-    const radiusLinesTween = this.tweens.add({
-      targets: { rotation: 0 },
-      rotation: Math.PI * 2, // 旋轉一圈
-      duration: 1200,
-      ease: 'Linear',
+    effectElements.tweens.push(this.tweens.add({
+      targets: effectElements.dishImage,
+      scaleX: peakScale,
+      scaleY: peakScale,
+      duration: 300,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        effectElements.tweens.push(this.tweens.add({
+          targets: effectElements.dishImage,
+          scaleX: baseScale, // 回到正常展示大小
+          scaleY: baseScale,
+          duration: 200,
+          ease: 'Sine.easeIn'
+        }))
+      }
+    }))
+
+    // ===== 3. 兩圈金色擴散圓環 =====
+    const ringColor = 0xFFD700 // 金色
+    const ringDuration = 550 // 總持續時間
+
+    // 第一圈立即播放
+    effectElements.goldenRing1 = this.add.graphics()
+      .setDepth(14)
+
+    effectElements.tweens.push(this.tweens.add({
+      targets: { radius: 1, alpha: 0.8 },
+      radius: 120, // 擴大半徑
+      alpha: 0, // 淡出
+      duration: ringDuration,
+      ease: 'Quad.easeOut',
       onUpdate: (tween) => {
-        radiusLinesRotation = tween.targets[0].rotation
-        
-        effectElements.radiusLines.clear()
-        
-        // 繪製 8 條放射線，線寬從 30 逐漸變細至 3
-        const lineCount = 8
-        const maxLineWidth = 30
-        const minLineWidth = 3
-        
-        for (let i = 0; i < lineCount; i++) {
-          const angle = (i / lineCount) * Math.PI * 2 + radiusLinesRotation
-          const radius = 80
-          
-          const x1 = effectX + Math.cos(angle) * 20
-          const y1 = effectY + Math.sin(angle) * 20
-          const x2 = effectX + Math.cos(angle) * radius
-          const y2 = effectY + Math.sin(angle) * radius
-          
-          // 線寬漸變
-          const lineWidth = maxLineWidth - (maxLineWidth - minLineWidth) * (i / lineCount)
-          
-          effectElements.radiusLines.lineStyle(lineWidth, 0xFFD700, 0.7)
-          effectElements.radiusLines.lineBetween(x1, y1, x2, y2)
+        if (effectElements.goldenRing1 && effectElements.goldenRing1.active) {
+          effectElements.goldenRing1.clear()
+          effectElements.goldenRing1.lineStyle(3, ringColor, tween.targets[0].alpha)
+          effectElements.goldenRing1.strokeCircle(effectX, effectY, tween.targets[0].radius)
+        }
+      },
+      onComplete: () => {
+        if (effectElements.goldenRing1) {
+          effectElements.goldenRing1.destroy()
+          effectElements.goldenRing1 = null
         }
       }
-    })
-    effectElements.tweens.push(radiusLinesTween)
+    }))
 
-    // 800ms 後開始淡出放射線 (400ms 內完全透明)
-    const radiusLinesFadeTimer = this.time.delayedCall(800, () => {
-      const radiusLinesFadeTween = this.tweens.add({
-        targets: effectElements.radiusLines,
+    // 第二圈延遲約 100ms
+    this.time.delayedCall(100, () => {
+      effectElements.goldenRing2 = this.add.graphics()
+        .setDepth(14)
+
+      effectElements.tweens.push(this.tweens.add({
+        targets: { radius: 1, alpha: 0.8 },
+        radius: 120,
         alpha: 0,
-        duration: 400,
-        ease: 'Linear',
+        duration: ringDuration,
+        ease: 'Quad.easeOut',
+        onUpdate: (tween) => {
+          if (effectElements.goldenRing2 && effectElements.goldenRing2.active) {
+            effectElements.goldenRing2.clear()
+            effectElements.goldenRing2.lineStyle(3, ringColor, tween.targets[0].alpha)
+            effectElements.goldenRing2.strokeCircle(effectX, effectY, tween.targets[0].radius)
+          }
+        },
         onComplete: () => {
-          effectElements.radiusLines.destroy()
+          if (effectElements.goldenRing2) {
+            effectElements.goldenRing2.destroy()
+            effectElements.goldenRing2 = null
+          }
         }
-      })
-      effectElements.tweens.push(radiusLinesFadeTween)
+      }))
     })
 
-    // ===== 5. 在 1500ms 後銷毀所有特效元素 =====
-    const cleanupTimer = this.time.delayedCall(1500, () => {
-      // 停止所有進行中的 Tween
+    // ===== 4. 12 條分段放射光 (三層柔光，每條 9 段) =====
+    // 外層柔光
+    effectElements.radialGlowOuter = this.add.graphics()
+      .setDepth(11)
+
+    // 立即執行一次 Blur 相容性檢查與套用
+    if (effectElements.radialGlowOuter && effectElements.radialGlowOuter.postFX && typeof effectElements.radialGlowOuter.postFX.addBlur === 'function') {
+        try {
+            effectElements.radialGlowOuter.postFX.addBlur(7);
+        } catch (e) {
+            console.warn("radialGlowOuter addBlur failed, using graphics fallback:", e);
+        }
+    }
+    // 中層金光
+    effectElements.radialGlowMiddle = this.add.graphics()
+      .setDepth(12)
+    // 中心亮芯
+    effectElements.radialGlowCore = this.add.graphics()
+      .setDepth(13)
+
+    // 預先生成光柱配置（12 條，每條配置固定，不在 onUpdate 中隨機生成）
+    const rayCount = 12
+    const rayConfigs = []
+    for (let i = 0; i < rayCount; i++) {
+      // 基礎角度均勻分布
+      const baseAngle = (i / rayCount) * Math.PI * 2
+      // 加入 ±4～6 度的小幅差異
+      const angleVariance = Phaser.Math.Between(4, 6) * (Math.random() > 0.5 ? 1 : -1)
+      const angleVarianceRad = Phaser.Math.DegToRad(angleVariance)
+      // 光柱長度不同，約 55～95px
+      const rayLength = Phaser.Math.Between(55, 95)
+      
+      rayConfigs.push({
+        angle: baseAngle + angleVarianceRad,
+        length: rayLength
+      })
+    }
+
+    // 每條光柱配置參數
+    const segmentCount = 9
+    // 線寬與 Alpha 配置（9 段）
+    const lineWidths = [24, 20, 18, 14, 10, 7, 4, 2, 1]
+    const alphas = [0.34, 0.28, 0.24, 0.20, 0.15, 0.08, 0.04, 0.02, 0.01]
+    const colors = [0xffffd6, 0xffffd6, 0xffedb8, 0xffedb8, 0xffedb8, 0xffe6a8, 0xffe6a8, 0xffe6a8, 0xffe6a8]
+
+    // 動畫參數
+    const animationDuration = 560 // 約 560ms 內完成動畫
+    const maxRotationAngle = Phaser.Math.DegToRad(14) // 約 14 度旋轉
+    const extensionLength = 12 // 光柱伸長約 10～14px
+
+    effectElements.tweens.push(this.tweens.add({
+      targets: { rotation: 0, alphaPhase: 0, extension: 0 }, // alphaPhase 用於控制兩階段淡出
+      rotation: maxRotationAngle,
+      extension: extensionLength,
+      duration: animationDuration,
+      ease: 'Sine.easeOut',
+      onUpdate: (tween) => {
+        const currentRotation = tween.targets[0].rotation
+        const currentExtension = tween.targets[0].extension
+        let currentAlpha; // 計算出的當前 alpha 值
+        const progress = tween.progress;
+
+        // 前 160ms 維持 Alpha 1，之後 400ms 淡出至 0
+        if (progress <= (160 / animationDuration)) {
+          currentAlpha = 1;
+        } else {
+          // 計算淡出階段的進度 (從 160ms 到 560ms)
+          const fadeOutDuration = animationDuration - 160;
+          const fadeOutProgress = (tween.elapsed - 160) / fadeOutDuration;
+          currentAlpha = 1 - fadeOutProgress; // 從 1 淡出到 0
+        }
+
+        currentAlpha = Phaser.Math.Clamp(currentAlpha, 0, 1); // 確保 Alpha 值在 0 到 1 之間
+
+        effectElements.radialGlowOuter.clear()
+        effectElements.radialGlowMiddle.clear()
+        effectElements.radialGlowCore.clear()
+
+        // 為每條光柱繪製分段
+        for (let rayIdx = 0; rayIdx < rayCount; rayIdx++) {
+          const rayConfig = rayConfigs[rayIdx]
+          const rayAngle = rayConfig.angle + currentRotation
+          const totalRayLength = rayConfig.length + currentExtension
+
+          // 分段繪製每條光柱
+          for (let segIdx = 0; segIdx < segmentCount; segIdx++) {
+            const segmentLength = totalRayLength / segmentCount
+            const x1 = effectX + Math.cos(rayAngle) * (segmentLength * segIdx)
+            const y1 = effectY + Math.sin(rayAngle) * (segmentLength * segIdx)
+            const x2 = effectX + Math.cos(rayAngle) * (segmentLength * (segIdx + 1))
+            const y2 = effectY + Math.sin(rayAngle) * (segmentLength * (segIdx + 1))
+
+            const lineWidth = lineWidths[segIdx]
+            const segmentAlpha = alphas[segIdx] * currentAlpha
+            const segmentColor = colors[segIdx]
+
+            // 外層柔光 (線寬 1.65 倍，Alpha 0.3 倍)
+            const outerWidth = lineWidth * 1.65
+            const outerAlpha = segmentAlpha * 0.3
+            const outerAngleOffset = Phaser.Math.DegToRad(1) // 偏移 1 度
+            effectElements.radialGlowOuter.lineStyle(outerWidth, 0xffe6a8, outerAlpha)
+            effectElements.radialGlowOuter.lineBetween(
+              effectX + Math.cos(rayAngle + outerAngleOffset) * (segmentLength * segIdx),
+              effectY + Math.sin(rayAngle + outerAngleOffset) * (segmentLength * segIdx),
+              effectX + Math.cos(rayAngle + outerAngleOffset) * (segmentLength * (segIdx + 1)),
+              effectY + Math.sin(rayAngle + outerAngleOffset) * (segmentLength * (segIdx + 1))
+            )
+
+            // 中層金光 (主線)
+            effectElements.radialGlowMiddle.lineStyle(lineWidth, segmentColor, segmentAlpha)
+            effectElements.radialGlowMiddle.lineBetween(x1, y1, x2, y2)
+
+            // 中心亮芯 (線寬 0.38 倍，Alpha 1.2 倍，上限 0.65)
+            const coreWidth = Math.max(1, lineWidth * 0.38)
+            const coreAlpha = Math.min(0.65, segmentAlpha * 1.2)
+            effectElements.radialGlowCore.lineStyle(coreWidth, 0xffffff, coreAlpha)
+            effectElements.radialGlowCore.lineBetween(x1, y1, x2, y2)
+          }
+        }
+      },
+      onComplete: () => {
+        if (effectElements.radialGlowOuter && effectElements.radialGlowOuter.active) {
+          effectElements.radialGlowOuter.destroy()
+          effectElements.radialGlowOuter = null
+        }
+        if (effectElements.radialGlowMiddle && effectElements.radialGlowMiddle.active) {
+          effectElements.radialGlowMiddle.destroy()
+          effectElements.radialGlowMiddle = null
+        }
+        if (effectElements.radialGlowCore && effectElements.radialGlowCore.active) {
+          effectElements.radialGlowCore.destroy()
+          effectElements.radialGlowCore = null
+        }
+      }
+    }))
+
+    // ===== 5. 「料理名稱＋完成！」文字 (下方顯示，稍微向上浮動並淡出) =====
+    effectElements.dishText = this.add.text(effectX, effectY + 60, `${dishName} 完成！`, {
+      fontSize: '24px',
+      color: '#FFFFFF',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold',
+      stroke: '#46260a',
+      strokeThickness: 3
+    })
+      .setOrigin(0.5)
+      .setAlpha(0)
+      .setDepth(17)
+
+    effectElements.tweens.push(this.tweens.add({
+      targets: effectElements.dishText,
+      y: effectY + 30, // 向上浮動
+      alpha: 1, // 淡入
+      duration: 200,
+      ease: 'Linear',
+      onComplete: () => {
+        effectElements.tweens.push(this.tweens.add({
+          targets: effectElements.dishText,
+          alpha: 0, // 淡出
+          duration: 350,
+          delay: 150, // 停留一會兒再淡出
+          ease: 'Linear',
+          onComplete: () => {
+            effectElements.dishText.destroy()
+            effectElements.dishText = null
+          }
+        }))
+      }
+    }))
+
+    // ===== 6. 約 560ms 後，料理圖片縮小並飛向右上方完成料理顯示區，再淡出銷毀 =====
+    this.time.delayedCall(560, () => {
+      const targetX = 617 + (this.completedDishNames.length * 38) - 19; // 右上方完成料理顯示區的 X 座標
+      const targetY = 151; // 右上方完成料理顯示區的 Y 座標
+
+      effectElements.tweens.push(this.tweens.add({
+        targets: effectElements.dishImage,
+        x: targetX,
+        y: targetY,
+        scaleX: initialScale, // 縮小至初始進場尺寸的 35%
+        scaleY: initialScale,
+        alpha: 0, // 淡出
+        duration: 300, // 飛行時間
+        ease: 'Sine.easeIn',
+        onComplete: () => {
+          effectElements.dishImage.destroy()
+          effectElements.dishImage = null
+        }
+      }))
+    })
+
+    // ===== 7. 整段演出控制在約 870ms，清理所有臨時物件 (最終清理) =====
+    this.time.delayedCall(870, () => {
+      // 確保所有未銷毀的物件都被銷毀
+      if (effectElements.whiteFlash) { effectElements.whiteFlash.destroy(); effectElements.whiteFlash = null; }
+      if (effectElements.dishImage) { effectElements.dishImage.destroy(); effectElements.dishImage = null; }
+      if (effectElements.dishText) { effectElements.dishText.destroy(); effectElements.dishText = null; }
+      if (effectElements.goldenRing1 && effectElements.goldenRing1.active) { effectElements.goldenRing1.destroy(); effectElements.goldenRing1 = null; }
+      if (effectElements.goldenRing2 && effectElements.goldenRing2.active) { effectElements.goldenRing2.destroy(); effectElements.goldenRing2 = null; }
+      if (effectElements.radialGlowOuter) { effectElements.radialGlowOuter.destroy(); effectElements.radialGlowOuter = null; }
+      if (effectElements.radialGlowMiddle) { effectElements.radialGlowMiddle.destroy(); effectElements.radialGlowMiddle = null; }
+      if (effectElements.radialGlowCore) { effectElements.radialGlowCore.destroy(); effectElements.radialGlowCore = null; }
+
+      // 停止所有 Tween (理論上此時應已完成或銷毀)
       effectElements.tweens.forEach(tween => {
         if (tween && tween.isPlaying()) {
           tween.stop()
         }
       })
-
-      // 銷毀白色閃光
-      if (effectElements.whiteFlash) {
-        effectElements.whiteFlash.destroy()
-        effectElements.whiteFlash = null
-      }
-
-      // 銷毀料理圖片
-      if (effectElements.dishImage) {
-        effectElements.dishImage.destroy()
-        effectElements.dishImage = null
-      }
-
-      // 銷毀圓環
-      for (const ring of effectElements.rings) {
-        if (ring) {
-          ring.destroy()
-        }
-      }
-      effectElements.rings = []
-
-      // 銷毀放射線
-      if (effectElements.radiusLines) {
-        effectElements.radiusLines.destroy()
-        effectElements.radiusLines = null
-      }
+      effectElements.tweens = []
     })
   }
 
