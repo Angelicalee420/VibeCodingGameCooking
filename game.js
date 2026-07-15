@@ -993,8 +993,14 @@ class GameScene extends Phaser.Scene {
       this.notificationBg = this.add.rectangle(400, 300, 800, 100, 0x000000).setOrigin(0.5).setAlpha(0).setDepth(19)
 
       // 建立顧客情緒立繪 (初始完全透明)
-      this.notificationImage = this.add.image(0, 0, emotionImageKey).setAlpha(0).setDepth(20)
-      this.notificationImage.setDisplaySize(115, 137) // 固定寬高
+      // 建立顧客情緒立繪 (初始完全透明)
+      // 只有在生氣或傷心時才顯示立繪
+      if (messageType === 'angry' || messageType === 'sad') {
+        this.notificationImage = this.add.image(0, 0, emotionImageKey).setAlpha(0).setDepth(20)
+        this.notificationImage.setDisplaySize(115, 137) // 固定寬高
+      } else {
+        this.notificationImage = null // 不顯示立繪時設為 null
+      }
 
       // 建立文字 (初始完全透明)
       this.notificationText = this.add.text(0, 0, message, {
@@ -1009,21 +1015,22 @@ class GameScene extends Phaser.Scene {
       }).setOrigin(0.5).setAlpha(0).setDepth(20)
 
       // 計算圖片和文字的組合寬度，並進行水平置中
-      // 圖片寬度 115px + 文字寬度 (預估) + 間距 20px
-      // 由於 text 的 origin 是 0.5，其 x 座標是中心點，所以計算方式略有不同
-      // 為了精確置中，將文字和圖片視為一個整體 Group，然後定位 Group 的中心
-      // 這裡直接計算偏移量，讓兩者都能在正確位置
-      const imageWidth = this.notificationImage.displayWidth
-      const textWidth = this.notificationText.width // 實際渲染後的文字寬度
+      let imageWidth = 0
+      let textWidth = this.notificationText.width // 實際渲染後的文字寬度
+      let totalWidth = textWidth
+      let startX = 400 - totalWidth / 2 // 整組內容的起始 X 座標
 
-      const totalWidth = imageWidth + 20 + textWidth // 圖片寬 + 間距 + 文字寬
-      const startX = 400 - totalWidth / 2 // 整組內容的起始 X 座標
+      if (this.notificationImage) {
+        imageWidth = this.notificationImage.displayWidth
+        totalWidth = imageWidth + 20 + textWidth // 圖片寬 + 間距 + 文字寬
+        startX = 400 - totalWidth / 2 // 整組內容的起始 X 座標
 
-      this.notificationImage.x = startX + imageWidth / 2
-      this.notificationImage.y = 300 + this.notificationImage.displayHeight / 2 - 5 // 底部對齊背景底部，微調
-
-      this.notificationText.x = startX + imageWidth + 20 + textWidth / 2
-      this.notificationText.y = 300 // 文字中心對齊背景中心
+        this.notificationImage.x = startX + imageWidth / 2
+        this.notificationImage.y = 300 + this.notificationImage.displayHeight / 2 - 90 // 底部對齊背景底部，調整 Y 偏移值
+      }
+      
+      this.notificationText.x = (this.notificationImage) ? (startX + imageWidth + 20 + textWidth / 2) : 400
+      this.notificationText.y = (this.notificationImage) ? (300 - 90) : 300 // 文字中心對齊，調整 Y 偏移值
 
       // 暫停遊戲控制
       this.canShoot = false
@@ -1044,13 +1051,15 @@ class GameScene extends Phaser.Scene {
       })
       this.notificationTweens.push(bgFadeInTween)
 
-      const imageFadeInTween = this.tweens.add({
-        targets: this.notificationImage,
-        alpha: 1,
-        duration: fadeInDuration,
-        ease: 'Linear'
-      })
-      this.notificationTweens.push(imageFadeInTween)
+      if (this.notificationImage) {
+        const imageFadeInTween = this.tweens.add({
+          targets: this.notificationImage,
+          alpha: 1,
+          duration: fadeInDuration,
+          ease: 'Linear'
+        })
+        this.notificationTweens.push(imageFadeInTween)
+      }
 
       const textFadeInTween = this.tweens.add({
         targets: this.notificationText,
@@ -1090,14 +1099,15 @@ class GameScene extends Phaser.Scene {
       this.notificationTweens.push(bgFadeOutTween)
 
       // 圖片淡出 (250ms，不透明度從 1 到 0)
-      const imageFadeOutTween = this.tweens.add({
-        targets: this.notificationImage,
-        alpha: 0,
-        duration: fadeOutDuration,
-        ease: 'Linear'
-      })
-      this.notificationTweens.push(imageFadeOutTween)
-
+      if (this.notificationImage) {
+        const imageFadeOutTween = this.tweens.add({
+          targets: this.notificationImage,
+          alpha: 0,
+          duration: fadeOutDuration,
+          ease: 'Linear'
+        })
+        this.notificationTweens.push(imageFadeOutTween)
+      }
 
       // 文字淡出 (250ms，不透明度從 1 到 0)
       const textFadeOutTween = this.tweens.add({
@@ -2385,6 +2395,7 @@ class GameScene extends Phaser.Scene {
       // 隨機顯示對應情緒
       const emotion = shouldFreeze ? 'sad' : 'angry'
       this.setEmotion(emotion)
+      this.updateCustomerImage(this.currentCustomer.id, emotion) // 更新右上角顧客立繪
 
       // 顯示對應的失敗通知訊息
       const notificationType = shouldFreeze ? 'sad' : 'angry'
@@ -2513,8 +2524,8 @@ class GameScene extends Phaser.Scene {
   // ===== 重設顧客與訂單 =====
   resetCustomerAndOrders() {
     console.log('進入 resetCustomerAndOrders 函式')
-    // 清空情緒區
-    this.setEmotion(null)
+    // 清空情緒區並重設為正常
+    this.setEmotion('normal') // 重設情緒為正常
     // 重新初始化顧客
     this.initCustomer()
     this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
