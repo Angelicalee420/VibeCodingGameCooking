@@ -908,6 +908,8 @@ class GameScene extends Phaser.Scene {
         this.lastSettlementResult = null // 記錄上次結算結果，用於區分播放的音效
         this.hasPlayedCountdownWarning = false // 倒數警告音旗標
         this.hasPlayedCurrentCustomerFailSound = false // 當前顧客失敗音旗標，防止重複播放
+        this.countdownWarningSound = null // 目前正在播放的倒數警告音效引用
+        this.countdownTextTween = null // 倒數文字動畫的 Tween 引用
 
          // 盤面清空獎勵相關
          this.isBoardClearRewardTriggered = false // 防止重複觸發盤面清空獎勵
@@ -2306,12 +2308,21 @@ class GameScene extends Phaser.Scene {
 
   // ===== 初始化顧客倒數計時器 =====
    initCustomerTimer() {
+     // 停止上一位顧客可能殘留的警告音
+     this.stopCountdownWarning();
+     // 清除倒數文字動畫並恢復初始狀態
+     this.clearCountdownTextAnimation();
+     
      if (this.customerTimerEvent) {
        this.customerTimerEvent.remove(false)
      }
      this.customerTimer = 30
      this.hasPlayedCountdownWarning = false // 重設倒數警告音旗標
      this.customerTimerText.setText(`${this.customerTimer} 秒`)
+     // 將文字縮放恢復為 1
+     this.customerTimerText.setScale(1);
+     // 將文字顏色恢復原本的 #FF5138
+     this.customerTimerText.setColor('#FF5138');
      this.customerTimerEvent = this.time.addEvent({
        delay: 1000,
        callback: this.customerCountdown, 
@@ -2323,23 +2334,52 @@ class GameScene extends Phaser.Scene {
   // ===== 顧客倒數計時 =====
    customerCountdown() {
      if (this.isGameOver || this.isCustomerTransitioning) return
+
+     // 在倒數到 0 之前，先停止警告音和清理文字動畫
+     if (this.customerTimer === 1) {
+       this.stopCountdownWarning();
+       this.clearCountdownTextAnimation();
+     }
+
      this.customerTimer--
      this.customerTimerText.setText(`${this.customerTimer} 秒`)
      
-     // 當倒數剩下 10 秒時，播放一次倒數警告音
-     if (this.customerTimer === 10 && !this.hasPlayedCountdownWarning) {
-       this.hasPlayedCountdownWarning = true
-       this.sound.play('countdown_warning', { volume: 1 })
+     // 當顧客倒數剩餘 10～1 秒時，每次秒數更新都播放一次警告音
+     if (this.customerTimer <= 10 && this.customerTimer >= 1) {
+       // 停止上一個警告音（如果還在播放）
+       this.stopCountdownWarning();
+       // 播放警告音
+       this.countdownWarningSound = this.sound.add('countdown_warning', { volume: 1 });
+       this.countdownWarningSound.play();
+
+       // 倒數文字動態效果
+       this.clearCountdownTextAnimation(); // 先停止前一個動畫，並恢復基本狀態
+       this.customerTimerText.setColor('#FF0000'); // 脈衝開始時改成較亮紅色
+
+       this.countdownTextTween = this.tweens.add({
+         targets: this.customerTimerText,
+         scaleX: 1.18,
+         scaleY: 1.18,
+         duration: 150, // 快速放大
+         ease: 'Sine.easeOut',
+         yoyo: true,
+         onComplete: () => {
+           this.customerTimerText.setColor('#FF5138'); // 動畫完成後恢復原本的顏色
+           this.countdownTextTween = null; // 清除 Tween 引用
+         }
+       });
      }
      
      if (this.customerTimer <= 0) {
        this.customerTimerEvent.remove(false)
-       // 檢查是否所有任務都已完成
+       // 在進入成功或失敗流程前，再次確保警告音和文字動畫已停止
+       this.stopCountdownWarning();
+       this.clearCountdownTextAnimation();
+
        const allTasksCompleted = this.currentOrders.every(order => order.progress >= order.required)
        if (!allTasksCompleted) {
          this.customerFail()
        } else {
-         // 如果計時結束但所有任務都完成了，也算成功 (防呆)
          this.customerPass()
        }
      }
@@ -2347,6 +2387,11 @@ class GameScene extends Phaser.Scene {
 
     // ===== 顧客成功處理 =====
     customerPass() {
+      // 立即停止目前倒數警告音，並清空警告音引用
+      this.stopCountdownWarning();
+      // 清除倒數文字動畫
+      this.clearCountdownTextAnimation();
+      
       console.log('進入 customerPass 函式')
       if (this.isCustomerTransitioning) return
       this.isCustomerTransitioning = true
@@ -2383,6 +2428,11 @@ class GameScene extends Phaser.Scene {
 
    // ===== 顧客失敗處理 =====
     customerFail() {
+      // 立即停止目前倒數警告音，並清空警告音引用
+      this.stopCountdownWarning();
+      // 清除倒數文字動畫
+      this.clearCountdownTextAnimation();
+      
       if (this.isCustomerTransitioning) return
       this.isCustomerTransitioning = true
 
@@ -3946,6 +3996,24 @@ class GameScene extends Phaser.Scene {
       if (this.customerTimerEvent) {
         this.customerTimerEvent.paused = false
       }
+    }
+
+    // ===== 停止目前倒數警告音的功能 =====
+    stopCountdownWarning() {
+      if (this.countdownWarningSound && this.countdownWarningSound.isPlaying) {
+        this.countdownWarningSound.stop();
+        this.countdownWarningSound = null;
+      }
+    }
+
+    // ===== 清除並恢復倒數文字動畫的功能 =====
+    clearCountdownTextAnimation() {
+      if (this.countdownTextTween) {
+        this.countdownTextTween.stop();
+        this.countdownTextTween = null;
+      }
+      this.customerTimerText.setScale(1);
+      this.customerTimerText.setColor('#FF5138');
     }
 
     // ===== 重新補充盤面五排 =====
