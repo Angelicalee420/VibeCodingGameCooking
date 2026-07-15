@@ -1026,11 +1026,11 @@ class GameScene extends Phaser.Scene {
         startX = 400 - totalWidth / 2 // 整組內容的起始 X 座標
 
         this.notificationImage.x = startX + imageWidth / 2
-        this.notificationImage.y = 300 + this.notificationImage.displayHeight / 2 - 90 // 底部對齊背景底部，調整 Y 偏移值
+        this.notificationImage.y = 300 + this.notificationImage.displayHeight / 2 - 175 // 底部對齊背景底部，調整 Y 偏移值，上移 85px
       }
       
       this.notificationText.x = (this.notificationImage) ? (startX + imageWidth + 20 + textWidth / 2) : 400
-      this.notificationText.y = (this.notificationImage) ? (300 - 90) : 300 // 文字中心對齊，調整 Y 偏移值
+      this.notificationText.y = 300 // 文字中心對齊，移除 Y 偏移值
 
       // 暫停遊戲控制
       this.canShoot = false
