@@ -270,7 +270,6 @@ class LoadingScene extends Phaser.Scene {
 
 
     // ===== 加載所有遊戲資源 =====
-    this.load.image('bg_start', 'assets/images/bg_start.png')
     this.load.image('logo_game', 'assets/images/logo_game.png')
     
     this.load.image('bubble_rice', 'assets/images/bubble_rice.png')
@@ -564,6 +563,7 @@ class StartScene extends Phaser.Scene {
      this.isPopupOpen = false
      this.mainButtons = [] // 用於儲存主介面按鈕的引用
      this.bgmTitleSound = null // 開始場景背景音樂
+     this.bgApng = null // 儲存 APNG 背景的引用
    }
 
     create() {
@@ -599,14 +599,44 @@ class StartScene extends Phaser.Scene {
        console.log('StartScene: bgm_title 新建並開始播放')
 
      // 設定背景色
-     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 添加背景圖片
-    const bg = this.add.sprite(400, 300, 'bg_start')
-    bg.setDisplaySize(800, 600)
-    bg.setDepth(0)
 
-    // 添加 Logo（置中顯示於畫面上半部）
+
+
+
+
+
+    
+     // 確保在建立 APNG 前，移除任何舊的首頁背景以避免重複
+     const oldApngElement = document.getElementById('apng-start-background');
+     if (oldApngElement) {
+       oldApngElement.remove();
+     }
+
+     // 建立一個原生的 HTML Image 元素來顯示 APNG
+     const apngElement = document.createElement('img');
+     apngElement.id = 'apng-start-background'; // 設定一個 ID 方便查找和移除
+     apngElement.src = 'assets/images/bg_start.png';
+     apngElement.style.cssText = `
+       position: absolute;
+       width: 800px;
+       height: 600px;
+       left: 0;
+       top: 0;
+       z-index: 0; /* 在 Phaser Canvas 後方，且不使用負數 */
+       pointer-events: none; /* 避免 APNG 阻擋滑鼠事件 */
+     `;
+
+     // 將 APNG 元素加入到遊戲容器中
+     const gameContainer = document.getElementById('game-container');
+     if (gameContainer) {
+       gameContainer.insertBefore(apngElement, gameContainer.firstChild); // 放在 Canvas 後方
+       this.bgApng = apngElement; // 儲存引用以便在場景切換時銷毀
+     }
+
+     // 設定 Phaser Canvas 的背景為透明
+     this.cameras.main.setBackgroundColor(0x00000000); // 完全透明
+
     const logo = this.add.sprite(400, 150, 'logo_game')
     logo.setDisplaySize(200, 100)
     logo.setDepth(1)
@@ -695,29 +725,40 @@ class StartScene extends Phaser.Scene {
      instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
 
      // 監聽 StartScene 的 shutdown 與 destroy 事件
-     this.events.on('shutdown', () => {
-       // 場景關閉時清理
-       if (this.bgmTitleSound) {
-         if (this.bgmTitleSound.isPlaying) {
-           this.bgmTitleSound.stop()
+      this.events.on('shutdown', () => {
+        // 場景關閉時清理
+        if (this.bgmTitleSound) {
+          if (this.bgmTitleSound.isPlaying) {
+            this.bgmTitleSound.stop()
+          }
+          this.bgmTitleSound.destroy()
+           this.bgmTitleSound = null
          }
-         this.bgmTitleSound.destroy()
-         this.bgmTitleSound = null
-       }
-       console.log('StartScene shutdown: bgm_title 已停止並移除')
-     })
+          // 移除 APNG 背景 DOM 元素
+          if (this.bgApng && this.bgApng.parentNode) {
+            this.bgApng.parentNode.removeChild(this.bgApng)
+            this.bgApng = null
+          }
+          console.log('StartScene shutdown: bgm_title 已停止並移除')
+        })
 
-     this.events.on('destroy', () => {
-       // 場景銷毀時完全清理
-       if (this.bgmTitleSound) {
-         if (this.bgmTitleSound.isPlaying) {
-           this.bgmTitleSound.stop()
-         }
-         this.bgmTitleSound.destroy()
-         this.bgmTitleSound = null
-       }
-       console.log('StartScene destroy: bgm_title 已完全移除')
-     })
+        this.events.on('destroy', () => {
+          // 場景銷毀時完全清理
+          if (this.bgmTitleSound) {
+            if (this.bgmTitleSound.isPlaying) {
+              this.bgmTitleSound.stop()
+            }
+            this.bgmTitleSound.destroy()
+            this.bgmTitleSound = null
+          }
+          // 移除 APNG 背景 DOM 元素
+          const oldApngElement = document.getElementById('apng-start-background');
+          if (oldApngElement) {
+            oldApngElement.remove();
+          }
+          this.bgApng = null;
+          console.log('StartScene destroy: bgm_title 已完全移除')
+       })
   }
 
   // 禁用主介面按鈕
@@ -4795,7 +4836,8 @@ class GameScene extends Phaser.Scene {
       type: Phaser.AUTO,
       width: 800,
       height: 600,
-      parent: 'game-container',
+
+      transparent: true,
       dom: {
         createContainer: true
       },
