@@ -335,6 +335,7 @@ class LoadingScene extends Phaser.Scene {
     
     this.load.image('ui_order_title', 'assets/images/ui_order_title.png')
     this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
+    this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
 
     this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
     this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
@@ -1538,6 +1539,7 @@ class GameScene extends Phaser.Scene {
           this.bgmSound = null
         }
         console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
+        this.cleanupTaskCardAnimations(); // 新增：清理任務卡動畫和粒子
       })
 
       this.events.on('destroy', () => {
@@ -1550,11 +1552,21 @@ class GameScene extends Phaser.Scene {
           this.bgmSound = null
         }
         console.log('GameScene destroy: bgm_game_normal 已完全移除')
+        this.cleanupTaskCardAnimations(); // 新增：清理任務卡動畫和粒子
       })
 
      // M11-1A: 設定正式背景圖片
      const bgMain = this.add.sprite(400, 300, 'bg_main');
      bgMain.setDepth(-1); // 確保在所有其他元素之下
+
+     // 建立一個用於星光粒子的圖形紋理
+     if (!this.textures.exists('starParticle')) {
+       const graphics = this.add.graphics();
+       graphics.fillStyle(0xFFD700, 1); // 金色
+       graphics.fillCircle(5, 5, 5); // 繪製一個半徑為 5 的圓形
+       graphics.generateTexture('starParticle', 10, 10); // 生成 10x10 的紋理
+       graphics.destroy();
+     }
 
      const graphics = this.add.graphics()
 
@@ -1804,11 +1816,15 @@ class GameScene extends Phaser.Scene {
         .setDisplaySize(cardWidth, cardHeight)
         .setDepth(6)
         .setVisible(false)
+      cardBg.originalX = cardStartX; // 紀錄原始 X 座標
+      cardBg.originalY = cardY;    // 紀錄原始 Y 座標
 
       // 容器，用於包裝食材圖片、加號、料理名稱、完成份數，方便整體置中
       const contentContainer = this.add.container(cardStartX, cardY)
         .setDepth(7)
         .setVisible(false)
+      contentContainer.originalX = cardStartX; // 紀錄原始 X 座標
+      contentContainer.originalY = cardY;    // 紀錄原始 Y 座標
       
       const textStartX = -cardWidth / 2 + 10; // 料理名稱與食材圖片的左側起始點
 
@@ -1832,7 +1848,11 @@ class GameScene extends Phaser.Scene {
         contentContainer: contentContainer,
         ingredientGroup: ingredientGroup,
         nameText: nameText,
-        countText: countText
+        countText: countText,
+        isShowing: false, // 新增：是否正在顯示
+        isCompleted: false, // 新增：是否已完成
+        hasPlayedCompleteAnimation: false, // 新增：是否已播放完成動畫
+        isAnimating: false // 新增：是否正在進場或離場動畫中
       })
     }
 
@@ -1857,7 +1877,7 @@ class GameScene extends Phaser.Scene {
       })
     }
 
-    // ===== 暫停功能相關函數 =====
+       // ===== 暫停功能相關函數 =====
 
     // 暫停遊戲並顯示暫停菜單
     pauseGame() {
@@ -1884,6 +1904,13 @@ class GameScene extends Phaser.Scene {
       if (this.bgmSound && this.bgmSound.isPlaying) {
         this.bgmSound.pause()
       }
+
+      // 暫停任務卡粒子發射器
+      this.taskCards.forEach(card => {
+        if (card.starParticles) {
+          card.starParticles.pause();
+        }
+      });
 
       // 禁止玩家操作
       this.canShoot = false
@@ -2010,6 +2037,13 @@ class GameScene extends Phaser.Scene {
         this.bgmSound.resume()
       }
 
+      // 恢復任務卡粒子發射器
+      this.taskCards.forEach(card => {
+        if (card.starParticles) {
+          card.starParticles.resume();
+        }
+      });
+
       // 允許玩家操作
       this.canShoot = true
       this.canSwap = true
@@ -2046,6 +2080,9 @@ class GameScene extends Phaser.Scene {
       // 移除 ESC 鍵盤監聽
       this.input.keyboard.off('keydown-ESC')
 
+      // 清理任務卡相關動畫和粒子
+      this.cleanupTaskCardAnimations();
+
       // 重新啟動場景
       this.scene.restart()
     }
@@ -2081,6 +2118,9 @@ class GameScene extends Phaser.Scene {
       // 移除 ESC 鍵盤監聽
       this.input.keyboard.off('keydown-ESC')
 
+      // 清理任務卡相關動畫和粒子
+      this.cleanupTaskCardAnimations();
+
       // 停止當前場景後啟動首頁場景
       this.scene.stop()
       this.scene.start('StartScene')
@@ -2112,6 +2152,20 @@ class GameScene extends Phaser.Scene {
       this.pauseOverlay = null
       this.pauseMenuBg = null
       this.pauseButtons = {}
+    }
+
+    // 清理任務卡相關動畫和粒子
+    cleanupTaskCardAnimations() {
+      this.taskCards.forEach(card => {
+        if (card.completeTween) {
+          card.completeTween.stop();
+          card.completeTween = null;
+        }
+        if (card.starParticles) {
+          card.starParticles.destroy();
+          card.starParticles = null;
+        }
+      });
     }
 
   // ===== 初始化六角盤面（偶數列 15 顆，奇數列 14 顆，置中不自動填滿）=====
@@ -2436,12 +2490,15 @@ class GameScene extends Phaser.Scene {
           this.sound.play('customer_success', { volume: 1 })
         })
         
-        this.resetCustomerAndOrders()
-        this.isCustomerTransitioning = false
-        
-        // 顯示下一位顧客到達的通知
-        this.time.delayedCall(300, () => {
-          this.showCustomerNotification('arrival')
+        // 先播放舊卡離場動畫
+        this.hideTaskCardsWithAnimation(() => {
+          this.resetCustomerAndOrders()
+          this.isCustomerTransitioning = false
+          
+          // 顯示下一位顧客到達的通知
+          this.time.delayedCall(300, () => {
+            this.showCustomerNotification('arrival')
+          })
         })
       }, [], this)
     }
@@ -2472,82 +2529,85 @@ class GameScene extends Phaser.Scene {
       this.showCustomerNotification(notificationType)
 
       // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
-      this.time.delayedCall(2100, () => {
-        // 重設本次顧客失敗音旗標
-        this.hasPlayedCurrentCustomerFailSound = false
+        this.time.delayedCall(2100, () => {
+          // 重設本次顧客失敗音旗標
+          this.hasPlayedCurrentCustomerFailSound = false
 
-        if (shouldFreeze) {
-          // 冷凍事件
-          const normalBubbles = []
-          for (let r = 0; r < this.grid.length; r++) {
-            if (!this.grid[r]) continue
-            for (let c = 0; c < this.grid[r].length; c++) {
-              const bubble = this.grid[r][c]
-              if (bubble && !bubble.frozen && !bubble.burned) {
-                normalBubbles.push(bubble)
+          // 先播放舊卡離場動畫
+          this.hideTaskCardsWithAnimation(() => {
+            if (shouldFreeze) {
+              // 冷凍事件
+              const normalBubbles = []
+              for (let r = 0; r < this.grid.length; r++) {
+                if (!this.grid[r]) continue
+                for (let c = 0; c < this.grid[r].length; c++) {
+                  const bubble = this.grid[r][c]
+                  if (bubble && !bubble.frozen && !bubble.burned) {
+                    normalBubbles.push(bubble)
+                  }
+                }
+              }
+
+              Phaser.Utils.Array.Shuffle(normalBubbles)
+              const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+              for (const bubble of bubblesToFreeze) {
+                bubble.frozen = true
+                bubble.burned = false
+                this.updateBubbleAppearance(bubble)
+                this.playBubbleShakeAnimation(bubble, 3, 350) // 冷凍抖動
+              }
+
+              // 播放冷凍懲罰音效：先播放 customer_fail_sad，約 0.3 秒後播放 freeze
+              if (!this.hasPlayedCurrentCustomerFailSound && bubblesToFreeze.length > 0) {
+                this.hasPlayedCurrentCustomerFailSound = true
+                this.sound.play('customer_fail_sad', { volume: 1 })
+                this.time.delayedCall(300, () => {
+                  this.sound.play('freeze', { volume: 1 })
+                })
+              }
+            } else {
+              // 燒焦事件
+              const normalBubbles = []
+              for (let r = 0; r < this.grid.length; r++) {
+                if (!this.grid[r]) continue
+                for (let c = 0; c < this.grid[r].length; c++) {
+                  const bubble = this.grid[r][c]
+                  if (bubble && !bubble.frozen && !bubble.burned) {
+                    normalBubbles.push(bubble)
+                  }
+                }
+              }
+
+              Phaser.Utils.Array.Shuffle(normalBubbles)
+              const bubblesToBurn = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+
+              for (const bubble of bubblesToBurn) {
+                bubble.burned = true
+                bubble.frozen = false
+                this.updateBubbleAppearance(bubble)
+                this.playBubbleShakeAnimation(bubble, 3, 350) // 燒焦抖動
+              }
+
+              // 播放燒焦懲罰音效：先播放 customer_fail_angry，約 0.3 秒後播放 burn
+              if (!this.hasPlayedCurrentCustomerFailSound && bubblesToBurn.length > 0) {
+                this.hasPlayedCurrentCustomerFailSound = true
+                this.sound.play('customer_fail_angry', { volume: 1 })
+                this.time.delayedCall(300, () => {
+                  this.sound.play('burn', { volume: 1 })
+                })
               }
             }
-          }
 
-          Phaser.Utils.Array.Shuffle(normalBubbles)
-          const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+            this.resetCustomerAndOrders()
+            this.isCustomerTransitioning = false
 
-          for (const bubble of bubblesToFreeze) {
-            bubble.frozen = true
-            bubble.burned = false
-            this.updateBubbleAppearance(bubble)
-            this.playBubbleShakeAnimation(bubble, 3, 350) // 冷凍抖動
-          }
-
-          // 播放冷凍懲罰音效：先播放 customer_fail_sad，約 0.3 秒後播放 freeze
-          if (!this.hasPlayedCurrentCustomerFailSound && bubblesToFreeze.length > 0) {
-            this.hasPlayedCurrentCustomerFailSound = true
-            this.sound.play('customer_fail_sad', { volume: 1 })
+            // 顯示下一位顧客到達的通知
             this.time.delayedCall(300, () => {
-              this.sound.play('freeze', { volume: 1 })
+              this.showCustomerNotification('arrival')
             })
-          }
-        } else {
-          // 燒焦事件
-          const normalBubbles = []
-          for (let r = 0; r < this.grid.length; r++) {
-            if (!this.grid[r]) continue
-            for (let c = 0; c < this.grid[r].length; c++) {
-              const bubble = this.grid[r][c]
-              if (bubble && !bubble.frozen && !bubble.burned) {
-                normalBubbles.push(bubble)
-              }
-            }
-          }
-
-          Phaser.Utils.Array.Shuffle(normalBubbles)
-          const bubblesToBurn = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
-
-          for (const bubble of bubblesToBurn) {
-            bubble.burned = true
-            bubble.frozen = false
-            this.updateBubbleAppearance(bubble)
-            this.playBubbleShakeAnimation(bubble, 3, 350) // 燒焦抖動
-          }
-
-          // 播放燒焦懲罰音效：先播放 customer_fail_angry，約 0.3 秒後播放 burn
-          if (!this.hasPlayedCurrentCustomerFailSound && bubblesToBurn.length > 0) {
-            this.hasPlayedCurrentCustomerFailSound = true
-            this.sound.play('customer_fail_angry', { volume: 1 })
-            this.time.delayedCall(300, () => {
-              this.sound.play('burn', { volume: 1 })
-            })
-          }
-        }
-
-        this.resetCustomerAndOrders()
-        this.isCustomerTransitioning = false
-
-        // 顯示下一位顧客到達的通知
-        this.time.delayedCall(300, () => {
-          this.showCustomerNotification('arrival')
-        })
-      }, [], this)
+          })
+        }, [], this)
     }
 
   // ===== 更新泡泡外觀（統一處理冷凍和燒焦）=====
@@ -2591,6 +2651,71 @@ class GameScene extends Phaser.Scene {
 
 
 
+  // ===== 隱藏任務卡離場動畫 =====
+  hideTaskCardsWithAnimation(onCompleteCallback) {
+    const exitDuration = 210;     // 單張離場時間約 180～240ms，取中間值 210ms
+    const exitDelay = 65;         // 每張卡片可以依序延遲約 50～80ms，取中間值 65ms
+    const horizontalOffset = 38;  // 往左側滑出約 30～45px，取中間值 38px
+    const targetScale = 0.94;     // 輕微縮小至約 0.94
+
+    let completedAnimations = 0;
+    const activeCards = this.taskCards.filter(card => card.isShowing); // 只對正在顯示的卡片進行動畫
+    if (activeCards.length === 0) {
+      if (onCompleteCallback) onCompleteCallback();
+      return;
+    }
+
+    activeCards.forEach((taskCard, index) => {
+      // 確保沒有重複啟動動畫
+      if (taskCard.isAnimating === 'exit') {
+        completedAnimations++; // 如果已經在動畫中，計入已完成
+        if (completedAnimations === activeCards.length) {
+          if (onCompleteCallback) onCompleteCallback();
+        }
+        return;
+      }
+      taskCard.isAnimating = 'exit'; // 標記為正在離場動畫中
+
+      // 停止所有現有的完成動畫 Tween，防止衝突
+      if (taskCard.completeTween) {
+        taskCard.completeTween.stop();
+        taskCard.completeTween = null;
+      }
+      if (taskCard.starParticles) {
+        taskCard.starParticles.destroy();
+        taskCard.starParticles = null;
+      }
+
+      this.tweens.add({
+        targets: [taskCard.cardBg, taskCard.contentContainer],
+        x: taskCard.cardBg.originalX - horizontalOffset, // 往左滑出
+        alpha: 0,                                        // 淡出
+        scale: targetScale,                              // 輕微縮小
+        ease: 'Cubic.easeOut',
+        duration: exitDuration,
+        delay: index * exitDelay,
+        onComplete: () => {
+          taskCard.cardBg.setVisible(false);
+          taskCard.contentContainer.setVisible(false);
+          taskCard.isShowing = false;
+          taskCard.isCompleted = false;
+          taskCard.hasPlayedCompleteAnimation = false;
+          taskCard.isAnimating = false; // 清除動畫狀態
+          taskCard.cardBg.setTexture('ui_order_card'); // 重設底圖
+          taskCard.cardBg.x = taskCard.cardBg.originalX; // 恢復原始位置和縮放，以便下次進場
+          taskCard.cardBg.scale = 1;
+          taskCard.contentContainer.x = taskCard.contentContainer.originalX;
+          taskCard.contentContainer.scale = 1;
+
+          completedAnimations++;
+          if (completedAnimations === activeCards.length) {
+            if (onCompleteCallback) onCompleteCallback();
+          }
+        }
+      });
+    });
+  }
+
   // ===== 重設顧客與訂單 =====
   resetCustomerAndOrders() {
     console.log('進入 resetCustomerAndOrders 函式')
@@ -2605,6 +2730,23 @@ class GameScene extends Phaser.Scene {
     this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
     // 重新初始化訂單
     this.initOrders()
+
+    // 重設所有任務卡的動畫和完成狀態
+    this.taskCards.forEach(card => {
+      if (card.completeTween) {
+        card.completeTween.stop();
+        card.completeTween = null;
+      }
+      if (card.starParticles) {
+        card.starParticles.destroy();
+        card.starParticles = null;
+      }
+      card.isShowing = false;
+      card.isCompleted = false;
+      card.hasPlayedCompleteAnimation = false;
+      card.isAnimating = false;
+      card.cardBg.setTexture('ui_order_card'); // 確保底圖是普通狀態
+    });
     this.updateTaskCards()
     // 清空已完成料理區
     this.completedDishNames = []
@@ -2616,22 +2758,163 @@ class GameScene extends Phaser.Scene {
   }
 
 
+   // ===== 單張任務完成效果 =====
+  playTaskCardCompleteAnimation(taskCard) {
+    if (taskCard.hasPlayedCompleteAnimation || taskCard.isAnimating === 'entrance' || taskCard.isAnimating === 'exit') {
+      return; // 如果已經播放過，或者正在進場/離場動畫中，則不重複播放
+    }
+
+    taskCard.isAnimating = 'complete'; // 標記為正在播放完成動畫
+    taskCard.hasPlayedCompleteAnimation = true; // 標記為已播放
+
+    const duration = 260; // 總時間約 220～300ms，取中間值 260ms
+    const peakScale = 1.06; // 卡片先快速放大至約 1.06
+
+    // 停止任何正在進行的 Tween，避免衝突
+    if (taskCard.completeTween) {
+      taskCard.completeTween.stop();
+    }
+    
+    taskCard.completeTween = this.tweens.add({
+      targets: [taskCard.cardBg, taskCard.contentContainer],
+      scale: peakScale, // 放大
+      ease: 'Back.easeOut', // Back.easeOut 或 Sine.easeInOut
+      duration: duration / 2,
+      yoyo: true,
+      onComplete: () => {
+        taskCard.cardBg.setTexture('ui_order_done'); // 切換為完成底圖
+        taskCard.isAnimating = false; // 動畫結束，清除動畫狀態
+      }
+    });
+
+    // 金色星光或粒子效果
+    // 可加入 4～6 顆小型金色星光或粒子，由卡片中心向外散開後淡出。
+    // 星光效果範圍只限該張任務卡附近，不可遮住整個畫面。
+    const particleCount = Phaser.Math.Between(4, 6);
+    taskCard.starParticles = this.add.particles('starParticle'); // 使用自定義的星光粒子紋理
+    taskCard.starParticles.setDepth(18); // 確保粒子在任務卡上方
+
+    const emitter = taskCard.starParticles.createEmitter({
+      // frame: 'ui_order_card', // 不再需要，因為使用自定義紋理
+      x: taskCard.cardBg.x,
+      y: taskCard.cardBg.y,
+      speed: {
+        min: 50,
+        max: 150
+      },
+      angle: {
+        min: 0,
+        max: 360
+      },
+      gravityY: 100, // 讓粒子輕微向下
+      scale: {
+        start: 0.1,
+        end: 0
+      },
+      alpha: {
+        start: 1,
+        end: 0
+      },
+      lifespan: 600, // 粒子生命週期
+      blendMode: 'ADD',
+      quantity: particleCount,
+      emitZone: {
+        type: 'random',
+        source: new Phaser.Geom.Circle(0, 0, 10) // 從中心小範圍發散
+      }
+    });
+
+    // 停止發射器並銷毀粒子系統，確保粒子不會持續生成
+    this.time.delayedCall(duration + 100, () => {
+      emitter.stop();
+      this.time.delayedCall(emitter.lifespan + 50, () => {
+        taskCard.starParticles.destroy();
+        taskCard.starParticles = null;
+      });
+    });
+  }
+
   // ===== 更新任務卡顯示 =====
   updateTaskCards() {
-    for (let i = 0; i < 5; i++) {
+    // 檢查是否有任務卡正在播放離場動畫，如果有，則不進行更新
+    // 如果存在正在執行離場動畫的卡片，則直接返回，不執行 updateTaskCards 的後續邏輯。
+    if (this.taskCards.some(card => card.isAnimating === 'exit')) {
+      return;
+    }
+
+    const entranceDuration = 260; // 單張進場時間約 220～300ms，取中間值 260ms
+    const entranceDelay = 85;     // 每張卡片依序延遲約 70～100ms，取中間值 85ms
+    const horizontalOffset = 38;  // 水平移動距離約 30～45px，取中間值 38px
+    const initialScale = 0.94;    // 初始縮放約 0.94
+
+    const maxOrders = 5; // 最多顯示 5 張任務卡
+
+    for (let i = 0; i < maxOrders; i++) {
       const taskCard = this.taskCards[i];
-      // 一、移除任務卡更新流程對舊資料的使用
-      // 更新前先隱藏所有任務卡
-      taskCard.cardBg.setVisible(false);
-      taskCard.contentContainer.setVisible(false);
-      taskCard.ingredientGroup.removeAll(true); // 清空每張卡片內原有的食材圖片與加號
+
+      // 如果卡片正在進行其他動畫（例如完成動畫），則跳過本次更新的進場邏輯
+      if (taskCard.isAnimating && taskCard.isAnimating !== 'entrance') {
+        continue;
+      }
+
+      // 清空每張卡片內原有的食材圖片與加號 (在顯示之前做，避免閃爍)
+      taskCard.ingredientGroup.removeAll(true);
 
       if (i < this.currentOrders.length) {
         const order = this.currentOrders[i];
 
-        // 顯示對應卡片背景與內容容器
-        taskCard.cardBg.setVisible(true);
-        taskCard.contentContainer.setVisible(true);
+        // 檢查是否已完成，並更新底圖
+        if (order.progress >= order.required && !taskCard.isCompleted) {
+          taskCard.isCompleted = true; // 標記為已完成
+        } else if (order.progress < order.required && taskCard.isCompleted) {
+          // 如果任務進度倒退（例如重設顧客），則重設完成狀態
+          taskCard.isCompleted = false;
+          taskCard.hasPlayedCompleteAnimation = false;
+          // 重設底圖為 ui_order_card
+          taskCard.cardBg.setTexture('ui_order_card');
+        }
+
+        // 根據完成狀態設置底圖
+        const cardTexture = taskCard.isCompleted ? 'ui_order_done' : 'ui_order_card';
+        taskCard.cardBg.setTexture(cardTexture);
+
+        // 如果卡片未顯示，或者已完成但尚未播放完成動畫
+        if (!taskCard.isShowing) {
+          // 初始化卡片的位置和透明度，準備進場動畫
+          taskCard.cardBg.x = taskCard.cardBg.originalX + horizontalOffset;
+          taskCard.cardBg.alpha = 0;
+          taskCard.cardBg.scale = initialScale;
+
+          taskCard.contentContainer.x = taskCard.contentContainer.originalX + horizontalOffset;
+          taskCard.contentContainer.alpha = 0;
+          taskCard.contentContainer.scale = initialScale;
+          
+          taskCard.cardBg.setVisible(true);
+          taskCard.contentContainer.setVisible(true);
+          taskCard.isShowing = true;
+          taskCard.isAnimating = 'entrance';
+
+          // 播放進場動畫
+          this.tweens.add({
+            targets: [taskCard.cardBg, taskCard.contentContainer],
+            x: taskCard.cardBg.originalX,
+            alpha: 1,
+            scale: 1,
+            ease: 'Cubic.easeOut', // 使用 Cubic.easeOut 或 Back.easeOut
+            duration: entranceDuration,
+            delay: i * entranceDelay,
+            onComplete: () => {
+              taskCard.isAnimating = false;
+              // 如果卡片完成且尚未播放完成動畫，則觸發動畫
+              if (taskCard.isCompleted && !taskCard.hasPlayedCompleteAnimation) {
+                this.playTaskCardCompleteAnimation(taskCard);
+              }
+            }
+          });
+        } else if (taskCard.isCompleted && !taskCard.hasPlayedCompleteAnimation) {
+          // 如果卡片已顯示且完成，但尚未播放完成動畫，則直接觸發
+          this.playTaskCardCompleteAnimation(taskCard);
+        }
 
         // 更新料理名稱
         taskCard.nameText.setText(order.name);
@@ -2639,30 +2922,20 @@ class GameScene extends Phaser.Scene {
         // 更新完成份數
         taskCard.countText.setText(`${order.progress}/${order.required}`);
 
-        // 四、食材改為泡泡圖片
+        // 食材改為泡泡圖片
         const ingredients = order.ingredients;
         const ingredientBubbleSize = 26;
         const plusSignFontSize = 22;
         const plusSignColor = '#46260a';
 
-        // 計算總寬度以水平置中
-        let totalIngredientWidth = 0;
-        // 每張泡泡圖片寬度
-        totalIngredientWidth += ingredients.length * ingredientBubbleSize;
-        // 每個加號的粗估寬度 (字體大小)
-        totalIngredientWidth += (ingredients.length - 1) * plusSignFontSize; // 估計值，實際可能略有差異
-
-        let currentX = 0; // 從食材群組的左側起點開始
-
+        let currentX = 0;
         ingredients.forEach((ingredient, index) => {
-          // 添加泡泡圖片
           const bubble = this.add.image(currentX + ingredientBubbleSize / 2, 0, `bubble_${ingredient}`)
             .setDisplaySize(ingredientBubbleSize, ingredientBubbleSize)
             .setOrigin(0.5);
           taskCard.ingredientGroup.add(bubble);
           currentX += ingredientBubbleSize;
 
-          // 添加加號 (如果不是最後一個食材)
           if (index < ingredients.length - 1) {
             const plus = this.add.text(currentX + plusSignFontSize / 2, 0, '+', {
               fontSize: `${plusSignFontSize}px`,
@@ -2671,9 +2944,20 @@ class GameScene extends Phaser.Scene {
               fontStyle: 'bold'
             }).setOrigin(0.5);
             taskCard.ingredientGroup.add(plus);
-            currentX += plusSignFontSize; // 增加加號的空間
+            currentX += plusSignFontSize;
           }
         });
+      } else {
+        // 如果任務數量少於 5，隱藏多餘的卡片
+        if (taskCard.isShowing) {
+          taskCard.cardBg.setVisible(false);
+          taskCard.contentContainer.setVisible(false);
+          taskCard.isShowing = false;
+          taskCard.isCompleted = false;
+          taskCard.hasPlayedCompleteAnimation = false;
+          taskCard.isAnimating = false; // 清除動畫狀態
+          taskCard.cardBg.setTexture('ui_order_card'); // 重設底圖
+        }
       }
     }
   }
