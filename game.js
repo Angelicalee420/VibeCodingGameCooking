@@ -1197,10 +1197,17 @@ class GameScene extends Phaser.Scene {
     toggleMusic() {
       this.isMusicOn = !this.isMusicOn;
       if (this.isMusicOn) {
-        if (!this.isPaused && this.bgmSound && !this.bgmSound.isPlaying) {
-          this.bgmSound.resume();
+        // 切換為開啟音樂
+        // 如果遊戲仍在暫停，只更新狀態與圖片，不立即播放
+        if (!this.isPaused) {
+          if (this.bgmSound && this.bgmSound.isPaused === true) {
+            this.bgmSound.resume();
+          } else if (this.bgmSound && this.bgmSound.isPlaying === false) {
+            this.bgmSound.play();
+          }
         }
       } else {
+        // 切換為關閉音樂
         if (this.bgmSound && this.bgmSound.isPlaying) {
           this.bgmSound.pause();
         }
@@ -2108,6 +2115,15 @@ class GameScene extends Phaser.Scene {
       // 設定為非暫停狀態
       this.isPaused = false
 
+      // 恢復背景音樂，僅在 isMusicOn 為 true 時處理
+      if (this.isMusicOn && this.bgmSound) {
+        if (this.bgmSound.isPaused === true) {
+          this.bgmSound.resume();
+        } else if (this.bgmSound.isPlaying === false) {
+          this.bgmSound.play();
+        }
+      }
+
       // 顯示並啟用設定按鈕
       if (this.settingsButton) {
         this.settingsButton.setVisible(true)
@@ -2128,9 +2144,6 @@ class GameScene extends Phaser.Scene {
       this.tweens.resumeAll()
 
       // 恢復背景音樂
-      if (this.isMusicOn && this.bgmSound && !this.bgmSound.isPlaying) {
-        this.bgmSound.resume();
-      }
 
       // 允許玩家操作
       this.canShoot = true
@@ -4131,7 +4144,7 @@ class GameScene extends Phaser.Scene {
      }
      
      // 播放掉落音效 (只播放一次)
-     this.sound.play('drop', { volume: 1 })
+     this.playSfx('drop', { volume: 1 })
 
       for (const bubble of floatingBubbles) {
         // 停止所有進行中的狀態圖片抖動動畫
@@ -4545,7 +4558,7 @@ class GameScene extends Phaser.Scene {
      if (this.bgmSound && this.bgmSound.isPlaying) {
        this.bgmSound.stop()
      }
-     this.sound.play('game_over', { volume: 1 })
+     this.playSfx('game_over', { volume: 1 })
 
      // 黑色半透明遮罩
      const overlay = this.add.graphics().setDepth(20)
@@ -4739,7 +4752,7 @@ class GameScene extends Phaser.Scene {
       }
 
        // 播放一般獎勵音效
-       this.sound.play('reward_effect', { volume: 1 })
+       this.playSfx('reward_effect', { volume: 1 })
      }
     }
 
