@@ -184,6 +184,9 @@ class BootScene extends Phaser.Scene {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
+    // 建立自訂游標
+    this.customCursor = new CustomCursor(this);
+
     // BootScene 載入完成，直接切換到 LoadingScene
     this.scene.start('LoadingScene')
   }
@@ -271,6 +274,10 @@ class LoadingScene extends Phaser.Scene {
 
     // ===== 加載所有遊戲資源 =====
     this.load.image('bg_start', 'assets/images/bg_start.png')
+
+    this.load.image('ui_cursor', 'assets/images/ui_cursor.png')
+    this.load.image('ui_cursor_hover', 'assets/images/ui_cursor_hover.png')
+    this.load.image('ui_cursor_click', 'assets/images/ui_cursor_click.png')
     this.load.image('logo_game', 'assets/images/logo_game.png')
     
     this.load.image('bubble_rice', 'assets/images/bubble_rice.png')
@@ -440,11 +447,16 @@ class IntroScene extends Phaser.Scene {
     this.skipButtonText = null
     this.autoTransitionTimer = null
     this.isTransitioning = false // 防止重複點擊
+    this.customCursor = null // 新增自訂游標實例
+    this.customCursor = null // 新增自訂游標實例
   }
 
   create() {
-    // 設定背景色
-    this.cameras.main.setBackgroundColor('#1a1a2e')
+    // 隱藏系統游標
+    this.game.canvas.style.cursor = 'none';
+
+    // 建立自訂游標
+    this.customCursor = new CustomCursor(this);
 
     // 使用原生 HTML img 元素顯示 APNG 動畫
     const introImageElement = document.createElement('img')
@@ -486,10 +498,24 @@ class IntroScene extends Phaser.Scene {
     this.skipButtonBg.on('pointerdown', () => this.skipIntro())
     this.skipButtonText.on('pointerdown', () => this.skipIntro())
 
+    // 處理滑鼠互動來更新自訂游標狀態
+    const interactiveElements = [this.skipButtonBg, this.skipButtonText];
+    interactiveElements.forEach(element => {
+        element.on('pointerover', () => this.customCursor.setHoverState(true));
+        element.on('pointerout', () => this.customCursor.setHoverState(false));
+    });
+
     // 設置自動進入 StartScene（3 秒後）
     this.autoTransitionTimer = this.time.delayedCall(3000, () => {
       this.transitionToStartScene()
     })
+  }
+
+  update() {
+    // 更新自訂游標位置
+    if (this.customCursor) {
+        this.customCursor.updateCursorPosition(this.input.activePointer);
+    }
   }
 
   skipIntro() {
@@ -563,6 +589,12 @@ class IntroScene extends Phaser.Scene {
       this.skipButtonText.destroy()
       this.skipButtonText = null
     }
+
+    // 銷毀自訂游標
+    if (this.customCursor) {
+      this.customCursor.destroy();
+      this.customCursor = null;
+    }
   }
 }
 
@@ -573,10 +605,14 @@ class StartScene extends Phaser.Scene {
      this.isPopupOpen = false
      this.mainButtons = [] // 用於儲存主介面按鈕的引用
      this.bgmTitleSound = null // 開始場景背景音樂
+     this.customCursor = null // 新增自訂游標實例
    }
 
     create() {
-       // 停止並移除所有遊戲場景的 bgm_game_normal 實例
+       // 建立自訂游標
+     this.customCursor = new CustomCursor(this);
+
+     // 停止並移除所有遊戲場景的 bgm_game_normal 實例
        const allSounds = this.sound.sounds
        for (let i = allSounds.length - 1; i >= 0; i--) {
          const sound = allSounds[i]
@@ -676,6 +712,16 @@ class StartScene extends Phaser.Scene {
      instructionsButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
      instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
 
+     // 處理按鈕的滑鼠互動來更新自訂游標狀態
+     const allInteractiveElements = [
+       startGameButton, startGameText,
+       instructionsButton, instructionsText
+     ];
+     allInteractiveElements.forEach(element => {
+       element.on('pointerover', () => this.customCursor.setHoverState(true));
+       element.on('pointerout', () => this.customCursor.setHoverState(false));
+     });
+
      this.setGifBackground(); // Set GIF background when entering StartScene
 
 
@@ -691,6 +737,12 @@ class StartScene extends Phaser.Scene {
        }
        console.log('StartScene shutdown: bgm_title 已停止並移除')
        this.clearGifBackground(); // Clear GIF background when leaving StartScene
+
+       // 銷毀自訂游標
+       if (this.customCursor) {
+         this.customCursor.destroy();
+         this.customCursor = null;
+       }
      })
 
      this.events.once('destroy', () => {
@@ -704,7 +756,20 @@ class StartScene extends Phaser.Scene {
        }
        console.log('StartScene destroy: bgm_title 已完全移除')
        this.clearGifBackground(); // Clear GIF background when StartScene is destroyed
+
+       // 銷毀自訂游標
+       if (this.customCursor) {
+         this.customCursor.destroy();
+         this.customCursor = null;
+       }
      })
+   }
+
+   update() {
+     // 更新自訂游標位置
+     if (this.customCursor) {
+       this.customCursor.updateCursorPosition(this.input.activePointer);
+     }
    }
 
    // 設定 GIF 背景
@@ -941,10 +1006,11 @@ class GameScene extends Phaser.Scene {
 
          // 任務卡動畫相關屬性
          this.taskCardContainers = [] // 儲存任務卡容器的引用
-         this.taskCardOriginalPositions = [] // 儲存任務卡原始位置
-         this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
-         this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
-       }
+          this.taskCardOriginalPositions = [] // 儲存任務卡原始位置
+          this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
+          this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
+          this.customCursor = null; // 新增自訂游標實例
+        }
 
     // ===== 重設所有遊戲狀態 =====
    resetGameState() {
@@ -1566,6 +1632,9 @@ class GameScene extends Phaser.Scene {
 
    // 建立遊戲物件
    create() {
+     // 建立自訂游標
+     this.customCursor = new CustomCursor(this);
+
      // 重設所有遊戲狀態
      this.resetGameState()
 
@@ -1614,6 +1683,12 @@ class GameScene extends Phaser.Scene {
           this.bgmSound = null
         }
         console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
+
+        // 銷毀自訂游標
+        if (this.customCursor) {
+          this.customCursor.destroy();
+          this.customCursor = null;
+        }
       })
 
       // 在右上角新增設定按鈕
@@ -5143,6 +5218,149 @@ class GameScene extends Phaser.Scene {
     })
   }
 
+}
+
+// ===== 自訂游標類別 =====
+class CustomCursor {
+  constructor(scene) {
+    this.scene = scene;
+    this.cursorImage = null;
+    this.isHoveringInteractive = false; // 追蹤是否懸停在互動元素上
+    this.isHidden = false; // 追蹤游標是否被隱藏
+    this.activePointers = 0; // 追蹤活動的 pointer 數量
+
+    this.initCursor();
+  }
+
+  initCursor() {
+    // 隱藏系統游標
+    this.scene.game.canvas.style.cursor = 'none';
+
+    // 建立自訂游標圖片
+    this.cursorImage = this.scene.add.image(0, 0, 'ui_cursor')
+      .setOrigin(0.1, 0.1) // 調整 Origin，讓游標尖端與點擊位置一致
+      .setDisplaySize(64, 64) // 固定顯示尺寸
+      .setDepth(10000) // 設定最高深度
+      .setScrollFactor(0); // 不隨相機捲動
+
+    this.isHidden = false;
+
+    // 監聽 pointermove 事件來更新游標位置
+    this.scene.input.on('pointermove', this.updateCursorPosition, this);
+    // 監聽 pointerdown 和 pointerup 事件來切換游標圖片
+    this.scene.input.on('pointerdown', this.onPointerDown, this);
+    this.scene.input.on('pointerup', this.onPointerUp, this);
+    this.scene.input.on('gameout', this.onGameOut, this); // 滑鼠離開遊戲視窗
+    this.scene.input.on('gameover', this.onGameOver, this); // 滑鼠進入遊戲視窗
+  }
+
+  // 更新游標位置
+  updateCursorPosition(pointer) {
+    if (this.cursorImage && !this.isHidden) {
+      this.cursorImage.x = pointer.x;
+      this.cursorImage.y = pointer.y;
+
+      // 檢查是否懸停在互動元素上，並更新游標外觀
+      // 這裡需要一個方法來判斷當前 pointer 是否在任何 interactive 物件上
+      // 由於 Phaser 沒有直接暴露這個狀態，我們需要手動追蹤
+      // 暫時先假設 this.isHoveringInteractive 已經被外部管理
+      if (this.isHoveringInteractive) {
+        this.setCursor('hover');
+      } else {
+        this.setCursor('normal');
+      }
+    }
+  }
+
+  // 設定游標圖片
+  setCursor(type) {
+    if (!this.cursorImage) return;
+
+    let textureKey;
+    switch (type) {
+      case 'hover':
+        textureKey = 'ui_cursor_hover';
+        break;
+      case 'click':
+        textureKey = 'ui_cursor_click';
+        break;
+      case 'normal':
+      default:
+        textureKey = 'ui_cursor';
+        break;
+    }
+    // 避免重複設定相同的貼圖
+    if (this.cursorImage.texture.key !== textureKey) {
+      this.cursorImage.setTexture(textureKey);
+    }
+  }
+
+  // 處理 pointerdown 事件
+  onPointerDown(pointer) {
+    if (pointer.primaryDown && this.cursorImage && !this.isHidden) {
+      this.setCursor('click');
+    }
+  }
+
+  // 處理 pointerup 事件
+  onPointerUp(pointer) {
+    if (this.cursorImage && !this.isHidden) {
+      // 根據是否懸停在互動元素上來決定恢復 hover 或 normal 狀態
+      if (this.isHoveringInteractive) {
+        this.setCursor('hover');
+      } else {
+        this.setCursor('normal');
+      }
+    }
+  }
+
+  // 處理滑鼠離開遊戲視窗
+  onGameOut() {
+    if (this.cursorImage) {
+      this.cursorImage.setVisible(false);
+      this.isHidden = true;
+    }
+    // 恢復系統游標（備用方案）
+    this.scene.game.canvas.style.cursor = 'default';
+  }
+
+  // 處理滑鼠進入遊戲視窗
+  onGameOver() {
+    if (this.cursorImage) {
+      this.cursorImage.setVisible(true);
+      this.isHidden = false;
+      this.updateCursorPosition(this.scene.input.activePointer); // 進入時更新一次位置
+    }
+    // 隱藏系統游標
+    this.scene.game.canvas.style.cursor = 'none';
+  }
+
+  // 銷毀游標物件和事件監聽
+  destroy() {
+    // 恢復系統游標
+    this.scene.game.canvas.style.cursor = 'default';
+
+    // 移除事件監聽
+    this.scene.input.off('pointermove', this.updateCursorPosition, this);
+    this.scene.input.off('pointerdown', this.onPointerDown, this);
+    this.scene.input.off('pointerup', this.onPointerUp, this);
+    this.scene.input.off('gameout', this.onGameOut, this);
+    this.scene.input.off('gameover', this.onGameOver, this);
+
+    // 銷毀圖片
+    if (this.cursorImage) {
+      this.cursorImage.destroy();
+      this.cursorImage = null;
+    }
+  }
+
+  // 讓場景能夠設定游標的 hover 狀態
+  setHoverState(isHovering) {
+    this.isHoveringInteractive = isHovering;
+    if (!this.scene.input.activePointer.isDown) { // 如果沒有按下滑鼠，才更新外觀
+      this.setCursor(isHovering ? 'hover' : 'normal');
+    }
+  }
 }
 
 // ===== 加載場景 =====
