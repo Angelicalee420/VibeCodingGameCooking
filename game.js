@@ -291,6 +291,9 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('icon_level', 'assets/images/icon_level.png')
     this.load.image('pot_launcher', 'assets/images/pot_launcher.png')
     this.load.image('chef', 'assets/images/chef.png')
+    this.load.image('chef_idle_01', 'assets/images/chef_idle_01.png')
+    this.load.image('chef_idle_02', 'assets/images/chef_idle_02.png')
+    this.load.image('chef_idle_03', 'assets/images/chef_idle_03.png')
     
     this.load.image('customer_01', 'assets/images/customer_01.png')
     this.load.image('customer_01_angry', 'assets/images/customer_01_angry.png')
@@ -1615,9 +1618,26 @@ class GameScene extends Phaser.Scene {
     // this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' }) // M11-4: 隱藏發射區文字
 
     // 小廚師圖片 (M11-4)
-    const chefX = 210
-    const chefY = 525
-    this.add.image(chefX, chefY, 'chef').setDisplaySize(90, 123).setOrigin(0.5).setDepth(1); // 廚師圖片放置於底部
+    // 廚師圖像 (靜態替換為動畫)
+    if (!this.anims.exists('chef_idle')) {
+      this.anims.create({
+        key: 'chef_idle',
+        frames: [
+          { key: 'chef_idle_01' },
+          { key: 'chef_idle_02' },
+          { key: 'chef_idle_03' }
+        ],
+        frameRate: 7, // 每秒 7 幀
+        repeat: -1 // 無限循環
+      });
+    }
+    const chefX = 210; // Original chefX
+    const chefY = 525; // Original chefY
+    const chef = this.add.sprite(chefX, chefY, 'chef_idle_01');
+    chef.play('chef_idle');
+    chef.setDisplaySize(90, 123); // Original display size
+    chef.setOrigin(0.5); // Original origin
+    chef.setDepth(1); // Original depth
 
     // 鍋子（發射器）圖片 (M11-4)
     this.add.image(LAUNCHER_X, LAUNCHER_Y - 10, 'pot_launcher').setDisplaySize(112, 70).setOrigin(0.5).setDepth(1);
