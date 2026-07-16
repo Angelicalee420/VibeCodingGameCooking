@@ -1195,29 +1195,37 @@ class GameScene extends Phaser.Scene {
 
     // ===== 切換背景音樂狀態 =====
     toggleMusic() {
-      this.isMusicOn = !this.isMusicOn
-        if (this.isMusicOn) {
-          // 只有在遊戲未暫停時才播放音樂
-          if (!this.isPaused && this.bgmSound && !this.bgmSound.isPlaying) {
-            this.bgmSound.resume() // 改為 resume，如果之前暫停過
-          }
-        } else {
+      this.isMusicOn = !this.isMusicOn;
+      if (this.isMusicOn) {
+        if (!this.isPaused && this.bgmSound && !this.bgmSound.isPlaying) {
+          this.bgmSound.resume();
+        }
+      } else {
         if (this.bgmSound && this.bgmSound.isPlaying) {
-          this.bgmSound.pause() // 暫停背景音樂
+          this.bgmSound.pause();
         }
       }
-      // 更新音樂按鈕外觀
       if (this.musicButton) {
-        this.musicButton.setTexture(this.isMusicOn ? 'btn_music_on' : 'btn_music_off')
+        this.musicButton.setTexture(this.isMusicOn ? 'btn_music_on' : 'btn_music_off');
       }
     }
 
     // ===== 切換遊戲音效狀態 =====
     toggleSound() {
-      this.isSoundOn = !this.isSoundOn
-      // 更新音效按鈕外觀
+      this.isSoundOn = !this.isSoundOn;
+      if (!this.isSoundOn) {
+        // 如果音效關閉，停止倒數警告音
+        this.stopCountdownWarning();
+      }
       if (this.soundButton) {
-        this.soundButton.setTexture(this.isSoundOn ? 'btn_sound_on' : 'btn_sound_off')
+        this.soundButton.setTexture(this.isSoundOn ? 'btn_sound_on' : 'btn_sound_off');
+      }
+    }
+
+    // ===== 安全音效播放方法 =====
+    playSfx(key, config) {
+      if (this.isSoundOn) {
+        this.sound.play(key, config);
       }
     }
 
@@ -1276,7 +1284,7 @@ class GameScene extends Phaser.Scene {
       }
 
       // 播放一般獎勵音效
-      this.sound.play('reward_effect', { volume: 1 })
+      this.playSfx('reward_effect', { volume: 1 })
 
       // 此獎勵不執行浮空判定
       // 此獎勵不增加任何分數
@@ -1321,7 +1329,7 @@ class GameScene extends Phaser.Scene {
       }
 
       // 播放一般獎勵音效
-      this.sound.play('reward_effect', { volume: 1 })
+      this.playSfx('reward_effect', { volume: 1 })
     }
    }
 
@@ -1366,8 +1374,8 @@ class GameScene extends Phaser.Scene {
        console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
      }
 
-     // 播放一般獎勵音效
-     this.sound.play('reward_effect', { volume: 1 })
+      // 播放一般獎勵音效
+      this.playSfx('reward_effect', { volume: 1 })
    }
 
 
@@ -1417,7 +1425,7 @@ class GameScene extends Phaser.Scene {
 
      // 播放爆炸獎勵音效（老爺爺特殊音效）
      if (this.isSoundOn) {
-       this.sound.play('reward_explosion', { volume: 1 })
+       this.playSfx('reward_explosion', { volume: 1 })
      }
    }
 
@@ -1509,7 +1517,7 @@ class GameScene extends Phaser.Scene {
 
           // 播放一般獎勵音效
       if (this.isSoundOn) {
-        this.sound.play('reward_effect', { volume: 1 })
+        this.playSfx('reward_effect', { volume: 1 })
       }
       } else {
         console.log('沒有冷凍或燒焦泡泡可處理，運動員獎勵無效')
@@ -1540,12 +1548,12 @@ class GameScene extends Phaser.Scene {
        // 清除完成後執行浮空泡泡判定
        const floatingRemoved = this.removeFloatingBubbles()
        if (floatingRemoved > 0) {
-         this.addScore(floatingRemoved * 20) // 浮空泡泡得分
-         console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
-       }
+       this.addScore(floatingRemoved * 20) // 浮空泡泡得分
+       console.log(`清除 ${floatingRemoved} 顆浮空泡泡`)
+     }
 
-       // 播放一般獎勵音效
-       this.sound.play('reward_effect', { volume: 1 })
+     // 播放一般獎勵音效
+     this.playSfx('reward_effect', { volume: 1 })
      }
    }
 
@@ -1582,9 +1590,11 @@ class GameScene extends Phaser.Scene {
       this.bgmSound = this.sound.add('bgm_game_normal', {
         volume: 0.4, // 背景音樂音量為 40%（音效的 40%）
         loop: true
-      })
-      this.bgmSound.play()
-      console.log('GameScene: bgm_game_normal 新建並開始播放')
+      });
+      if (this.isMusicOn) {
+        this.bgmSound.play();
+      }
+      console.log('GameScene: bgm_game_normal 新建並開始播放');
 
       // 監聽 GameScene 的 shutdown 與 destroy 事件
       this.events.on('shutdown', () => {
@@ -2055,7 +2065,7 @@ class GameScene extends Phaser.Scene {
         .setDepth(52)
         .setStrokeStyle(2, 0xffffff)
         .setInteractive({ useHandCursor: true })
-      homeBtn.on('pointerdown', () => { if (this.isPaused) this.gotoStartScene(); }) // Modified to gotoStartScene
+      homeBtn.on('pointerdown', () => { if (this.isPaused) this.backToStartScene(); })
       this.pauseUI.push(homeBtn)
       this.pauseButtons.home = homeBtn
 
@@ -2118,8 +2128,8 @@ class GameScene extends Phaser.Scene {
       this.tweens.resumeAll()
 
       // 恢復背景音樂
-      if (this.bgmSound && !this.bgmSound.isPlaying) {
-        this.bgmSound.resume()
+      if (this.isMusicOn && this.bgmSound && !this.bgmSound.isPlaying) {
+        this.bgmSound.resume();
       }
 
       // 允許玩家操作
@@ -2566,8 +2576,10 @@ class GameScene extends Phaser.Scene {
        // 停止上一個警告音（如果還在播放）
        this.stopCountdownWarning();
        // 播放警告音
-       this.countdownWarningSound = this.sound.add('countdown_warning', { volume: 1 });
-       this.countdownWarningSound.play();
+       if (this.isSoundOn) {
+         this.countdownWarningSound = this.sound.add('countdown_warning', { volume: 1 });
+         this.countdownWarningSound.play();
+       }
 
        // 倒數文字動態效果
        this.clearCountdownTextAnimation(); // 先停止前一個動畫，並恢復基本狀態
@@ -2630,7 +2642,7 @@ class GameScene extends Phaser.Scene {
       this.time.delayedCall(2100, () => {
         // 延遲約 0.3 秒播放顧客成功音效
         this.time.delayedCall(300, () => {
-          this.sound.play('customer_success', { volume: 1 })
+          this.playSfx('customer_success', { volume: 1 })
         })
         
         this.resetCustomerAndOrders()
@@ -2699,9 +2711,9 @@ class GameScene extends Phaser.Scene {
           // 播放冷凍懲罰音效：先播放 customer_fail_sad，約 0.3 秒後播放 freeze
           if (!this.hasPlayedCurrentCustomerFailSound && bubblesToFreeze.length > 0) {
             this.hasPlayedCurrentCustomerFailSound = true
-            this.sound.play('customer_fail_sad', { volume: 1 })
+            this.playSfx('customer_fail_sad', { volume: 1 })
             this.time.delayedCall(300, () => {
-              this.sound.play('freeze', { volume: 1 })
+              this.playSfx('freeze', { volume: 1 })
             })
           }
         } else {
@@ -2730,9 +2742,9 @@ class GameScene extends Phaser.Scene {
           // 播放燒焦懲罰音效：先播放 customer_fail_angry，約 0.3 秒後播放 burn
           if (!this.hasPlayedCurrentCustomerFailSound && bubblesToBurn.length > 0) {
             this.hasPlayedCurrentCustomerFailSound = true
-            this.sound.play('customer_fail_angry', { volume: 1 })
+            this.playSfx('customer_fail_angry', { volume: 1 })
             this.time.delayedCall(300, () => {
-              this.sound.play('burn', { volume: 1 })
+              this.playSfx('burn', { volume: 1 })
             })
           }
         }
@@ -3568,8 +3580,8 @@ class GameScene extends Phaser.Scene {
       // 隱藏目前泡泡
       this.currentBubbleSprite.setVisible(false)
 
-      // 播放發射音效
-      this.sound.play('shoot', { volume: 1 })
+    // 播放發射音效
+    this.playSfx('shoot', { volume: 1 })
 
      // 鎖定發射與交換
      this.canShoot = false
@@ -3749,7 +3761,7 @@ class GameScene extends Phaser.Scene {
          this.addScore(normalBubblesRemoved * 10)
          
          // 播放三消音效
-         this.sound.play('match', { volume: 1 })
+          this.playSfx('match', { volume: 1 })
          
          // 延遲移除泡泡，讓動畫播放（約160ms）
          this.time.delayedCall(170, () => {
@@ -3806,7 +3818,7 @@ class GameScene extends Phaser.Scene {
        
        // 如果沒有三消也沒有浮空，播放泡泡吸附音效
        if (!matchFound && floatingRemoved === 0) {
-         this.sound.play('bubble_hit', { volume: 1 })
+          this.playSfx('bubble_hit', { volume: 1 })
        }
 
        // 3. Game Over 檢查（吸附後）
@@ -3995,8 +4007,8 @@ class GameScene extends Phaser.Scene {
 
    // 【新增】料理完成後的結算流程（確保料理泡泡完全移除後才執行）
    completeRecipeAndSettle() {
-     // 播放料理完成音效
-     this.sound.play('dish_complete', { volume: 1 })
+    // 播放料理完成音效
+    this.playSfx('dish_complete', { volume: 1 })
      
      // 【修正】在浮空消除開始前，料理動畫尚未完成前：
      // 不可執行浮空判定、下壓、恢復發射等後續流程
@@ -4332,7 +4344,10 @@ class GameScene extends Phaser.Scene {
     stopCountdownWarning() {
       if (this.countdownWarningSound && this.countdownWarningSound.isPlaying) {
         this.countdownWarningSound.stop();
-        this.countdownWarningSound = null;
+        if (this.countdownWarningSound) {
+        this.countdownWarningSound.destroy(); // 銷毀音效實例以釋放資源
+      }
+      this.countdownWarningSound = null; // 清空引用
       }
     }
 
@@ -4673,10 +4688,10 @@ class GameScene extends Phaser.Scene {
           this.addScore(floatingRemoved * 20) // 浮空泡泡得分
           console.log(`小朋友獎勵：浮空判定清除了 ${floatingRemoved} 顆浮空泡泡。`)
         }
-      }
+       }
 
-      // 播放一般獎勵音效
-      this.sound.play('reward_effect', { volume: 1 })
+       // 播放一般獎勵音效
+       this.playSfx('reward_effect', { volume: 1 })
     } else {
       // 如果盤面完全沒有燒焦泡泡，進行保底清除效果
       console.log('盤面上沒有燒焦泡泡，執行保底隨機清除效果')
@@ -4696,8 +4711,8 @@ class GameScene extends Phaser.Scene {
       // 若盤面完全沒有泡泡，則不進行隨機清除，交由既有的盤面清空獎勵流程處理
       if (allBubbles.length === 0) {
         console.log('盤面完全沒有泡泡，不進行隨機清除')
-        // 播放一般獎勵音效
-        this.sound.play('reward_effect', { volume: 1 })
+       // 播放一般獎勵音效
+       this.playSfx('reward_effect', { volume: 1 })
         return
       }
 
