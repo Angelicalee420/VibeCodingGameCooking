@@ -334,6 +334,11 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png')
     
     this.load.image('ui_order_title', 'assets/images/ui_order_title.png')
+    this.load.image('btn_settings', 'assets/images/btn_settings.png')
+    this.load.image('btn_music_on', 'assets/images/btn_music_on.png')
+    this.load.image('btn_music_off', 'assets/images/btn_music_off.png')
+    this.load.image('btn_sound_on', 'assets/images/btn_sound_on.png')
+    this.load.image('btn_sound_off', 'assets/images/btn_sound_off.png')
     this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
     this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
 
@@ -833,6 +838,12 @@ class GameScene extends Phaser.Scene {
     // 是否允許發射/交換
     this.canShoot = true
     this.canSwap = true
+    if (this.isMusicOn && this.bgmSound && !this.bgmSound.isPlaying) {
+      this.bgmSound.resume() // 恢復背景音樂
+    }
+    if (this.isMusicOn && this.bgmSound && !this.bgmSound.isPlaying) {
+      this.bgmSound.resume()
+    }
 
     // 泡泡圖形物件引用
     this.currentBubbleSprite = null
@@ -926,6 +937,12 @@ class GameScene extends Phaser.Scene {
          this.pauseButtons = {} // 儲存三個按鈕的參考
          this.escKey = null // ESC 鍵的引用
 
+         // 音樂和音效狀態管理
+         this.isMusicOn = true
+         this.isSoundOn = true
+         this.musicButton = null // 音樂按鈕引用
+         this.soundButton = null // 音效按鈕引用
+
          // 任務卡動畫相關屬性
          this.taskCardContainers = [] // 儲存任務卡容器的引用
          this.taskCardOriginalPositions = [] // 儲存任務卡原始位置
@@ -976,13 +993,15 @@ class GameScene extends Phaser.Scene {
       this.hudTimeText = null // HUD 時間文字引用
       this.playTimerEvent = null // 遊玩時間計時器引用
 
-       // 重設音效相關狀態
-        this.hasPlayedGameOverSound = false
-        this.lastSettlementResult = null
-        this.hasPlayedCountdownWarning = false
-        this.hasPlayedCurrentCustomerFailSound = false
-        
-        // 重設盤面清空獎勵狀態
+         // 重設音效相關狀態
+         this.hasPlayedGameOverSound = false
+         this.lastSettlementResult = null
+         this.hasPlayedCountdownWarning = false
+         this.hasPlayedCurrentCustomerFailSound = false
+         this.isMusicOn = true // 重設音樂狀態
+         this.isSoundOn = true // 重設音效狀態
+
+         // 重設盤面清空獎勵狀態
         this.isBoardClearRewardTriggered = false
       }
 
@@ -1176,6 +1195,34 @@ class GameScene extends Phaser.Scene {
       this.canSwap = true
       if (this.customerTimerEvent) {
         this.customerTimerEvent.paused = false
+      }
+    }
+
+    // ===== 切換背景音樂狀態 =====
+    toggleMusic() {
+      this.isMusicOn = !this.isMusicOn
+      if (this.isMusicOn) {
+        // 只有在遊戲未暫停時才播放音樂
+        if (!this.isPaused && this.bgmSound && !this.bgmSound.isPlaying) {
+          this.bgmSound.play()
+        }
+      } else {
+        if (this.bgmSound && this.bgmSound.isPlaying) {
+          this.bgmSound.pause() // 暫停背景音樂
+        }
+      }
+      // 更新音樂按鈕外觀
+      if (this.musicButton) {
+        this.musicButton.setTexture(this.isMusicOn ? 'btn_music_on' : 'btn_music_off')
+      }
+    }
+
+    // ===== 切換遊戲音效狀態 =====
+    toggleSound() {
+      this.isSoundOn = !this.isSoundOn
+      // 更新音效按鈕外觀
+      if (this.soundButton) {
+        this.soundButton.setTexture(this.isSoundOn ? 'btn_sound_on' : 'btn_sound_off')
       }
     }
 
@@ -1552,6 +1599,33 @@ class GameScene extends Phaser.Scene {
         }
         console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
       })
+
+      // 在右上角新增設定按鈕
+      const settingsButton = this.add.image(this.game.config.width - 15 - 20, 15 + 20, 'btn_settings')
+        .setOrigin(0.5)
+        .setDisplaySize(40, 40)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(99) // 高於 HUD (通常 Depth 會是 1~10，這裡設定 99 確保高於一般 HUD)
+
+      settingsButton.on('pointerdown', () => {
+        // 如果遊戲已暫停，則不重複執行暫停邏輯
+        if (this.isPaused) return;
+
+        // Game Over 或顧客轉場期間不可開啟設定選單
+        if (this.isGameOver || this.isCustomerTransitioning) return;
+
+        this.togglePause();
+      });
+
+      this.settingsButton = settingsButton; // 儲存設定按鈕的引用，以便後續管理
+
+      // 監聽 ESC 鍵的按下事件
+      this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+      this.escKey.on('down', () => {
+        if (!this.isGameOver && !this.isCustomerTransitioning) {
+          this.togglePause();
+        }
+      });
 
       this.events.on('destroy', () => {
         // 場景銷毀時完全清理
