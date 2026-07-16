@@ -184,21 +184,8 @@ class BootScene extends Phaser.Scene {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 檢查游標紋理是否存在
-    const cursorTexturesExist = this.textures.exists('ui_cursor') &&
-                                this.textures.exists('ui_cursor_hover') &&
-                                this.textures.exists('ui_cursor_click');
-
-    if (cursorTexturesExist) {
-      // 隱藏系統游標
-      this.game.canvas.style.cursor = 'none';
-      // 建立自訂游標
-      this.customCursor = new CustomCursor(this);
-    } else {
-      // 紋理不存在時，恢復系統預設箭頭
-      this.game.canvas.style.cursor = 'default';
-      console.warn('Custom cursor textures not found. Using default system cursor.');
-    }
+    // 隱藏系統游標
+    this.game.canvas.style.cursor = 'none';
 
     // BootScene 載入完成，直接切換到 LoadingScene
     this.scene.start('LoadingScene')
@@ -525,8 +512,8 @@ class IntroScene extends Phaser.Scene {
     // 處理滑鼠互動來更新自訂游標狀態
     const interactiveElements = [this.skipButtonBg, this.skipButtonText];
     interactiveElements.forEach(element => {
-        element.on('pointerover', () => this.customCursor.setHoverState(true));
-        element.on('pointerout', () => this.customCursor.setHoverState(false));
+       element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
+       element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
     });
 
     // 設置自動進入 StartScene（3 秒後）
@@ -632,9 +619,23 @@ class StartScene extends Phaser.Scene {
      this.customCursor = null // 新增自訂游標實例
    }
 
-    create() {
-    // 隱藏系統游標
-    this.game.canvas.style.cursor = 'none';
+     create() {
+    // 檢查游標紋理是否存在
+    const cursorTexturesExist = this.textures.exists('ui_cursor') &&
+                                this.textures.exists('ui_cursor_hover') &&
+                                this.textures.exists('ui_cursor_click');
+
+    if (cursorTexturesExist) {
+      // 隱藏系統游標
+      this.game.canvas.style.cursor = 'none';
+      // 建立自訂游標
+      this.customCursor = new CustomCursor(this);
+    } else {
+      // 紋理不存在時，恢復系統預設箭頭
+      this.game.canvas.style.cursor = 'default';
+      console.warn('Custom cursor textures not found. Using default system cursor.');
+      this.customCursor = null; // 確保 customCursor 為 null
+    }
 
      // 停止並移除所有遊戲場景的 bgm_game_normal 實例
        const allSounds = this.sound.sounds
