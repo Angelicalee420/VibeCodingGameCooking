@@ -1733,13 +1733,15 @@ class GameScene extends Phaser.Scene {
       const settingsButton = this.add.image(this.game.config.width - 15 - 20, 15 + 20, 'btn_settings')
         .setOrigin(0.5)
         .setDisplaySize(40, 40)
-        .setInteractive({ useHandCursor: true })
-        .setDepth(99) // 高於 HUD (通常 Depth 會是 1~10，這裡設定 99 確保高於一般 HUD)
+        .setInteractive() // 高於 HUD (通常 Depth 會是 1~10，這裡設定 99 確保高於一般 HUD)
 
       settingsButton.on('pointerdown', () => {
         // Game Over 或顧客轉場期間不可開啟設定選單（會由 togglePause 處理）
         this.togglePause();
       });
+
+      settingsButton.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
+      settingsButton.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
 
       this.settingsButton = settingsButton; // 儲存設定按鈕的引用，以便後續管理
 
@@ -2148,8 +2150,7 @@ class GameScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(52)
         .setStrokeStyle(2, 0xffffff)
-        .setInteractive({ useHandCursor: true })
-      resumeBtn.on('pointerdown', () => { if (this.isPaused) this.resumeGame(); })
+        .setInteractive()
       this.pauseUI.push(resumeBtn)
       this.pauseButtons.resume = resumeBtn
 
@@ -2166,8 +2167,7 @@ class GameScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(52)
         .setStrokeStyle(2, 0xffffff)
-        .setInteractive({ useHandCursor: true })
-      restartBtn.on('pointerdown', () => { if (this.isPaused) this.restartGame(); })
+        .setInteractive()
       this.pauseUI.push(restartBtn)
       this.pauseButtons.restart = restartBtn
 
@@ -2184,8 +2184,7 @@ class GameScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(52)
         .setStrokeStyle(2, 0xffffff)
-        .setInteractive({ useHandCursor: true })
-      homeBtn.on('pointerdown', () => { if (this.isPaused) this.backToStartScene(); })
+        .setInteractive()
       this.pauseUI.push(homeBtn)
       this.pauseButtons.home = homeBtn
 
@@ -2198,24 +2197,36 @@ class GameScene extends Phaser.Scene {
       this.pauseUI.push(homeText)
 
       // 音樂開關按鈕
-      this.musicButton = this.add.image(350, 450, this.isMusicOn ? 'btn_music_on' : 'btn_music_off')
-        .setDepth(52)
-        .setScale(0.8)
-        .setInteractive({ useHandCursor: true })
-      this.musicButton.on('pointerdown', () => {
-        if (this.isPaused) this.toggleMusic()
-      })
-      this.pauseUI.push(this.musicButton)
+       this.musicButton = this.add.image(350, 450, this.isMusicOn ? 'btn_music_on' : 'btn_music_off')
+         .setDepth(52)
+         .setScale(0.8)
+         .setInteractive()
+         .on('pointerdown', () => {
+           this.toggleMusic()
+         })
+       this.pauseUI.push(this.musicButton)
 
       // 音效開關按鈕
-      this.soundButton = this.add.image(450, 450, this.isSoundOn ? 'btn_sound_on' : 'btn_sound_off')
-        .setDepth(52)
-        .setScale(0.8)
-        .setInteractive({ useHandCursor: true })
-      this.soundButton.on('pointerdown', () => {
-        if (this.isPaused) this.toggleSound()
-      })
-      this.pauseUI.push(this.soundButton)
+       this.soundButton = this.add.image(450, 450, this.isSoundOn ? 'btn_sound_on' : 'btn_sound_off')
+         .setDepth(52)
+         .setScale(0.8)
+         .setInteractive()
+         .on('pointerdown', () => {
+           this.toggleSound()
+         })
+       this.pauseUI.push(this.soundButton)
+
+      // 為所有暫停選單按鈕及其文字設定自訂游標 Hover 狀態
+      const pauseInteractiveElements = [
+        resumeBtn, resumeText,
+        restartBtn, restartText,
+        homeBtn, homeText,
+        this.musicButton, this.soundButton
+      ];
+      pauseInteractiveElements.forEach(element => {
+         element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
+         element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
+      });
     }
 
     // 恢復遊戲
@@ -4738,6 +4749,16 @@ class GameScene extends Phaser.Scene {
      retryButtonText.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
      homeButtonBg.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
      homeButtonText.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+
+     // 處理按鈕的滑鼠互動來更新自訂游標狀態
+     const gameOverInteractiveElements = [
+       retryButtonBg, retryButtonText,
+       homeButtonBg, homeButtonText
+     ];
+     gameOverInteractiveElements.forEach(element => {
+        element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
+        element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
+     });
 
      // 綁定按鈕事件
      const onRetryClick = () => {
