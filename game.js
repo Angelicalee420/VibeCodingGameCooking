@@ -2216,13 +2216,18 @@ class GameScene extends Phaser.Scene {
          })
        this.pauseUI.push(this.soundButton)
 
-      // 為所有暫停選單按鈕及其文字設定自訂游標 Hover 狀態
+      // 為所有暫停選單按鈕設定自訂游標 Hover 狀態和 PointerDown 事件
       const pauseInteractiveElements = [
-        resumeBtn, resumeText,
-        restartBtn, restartText,
-        homeBtn, homeText,
+        resumeBtn,
+        restartBtn,
+        homeBtn,
         this.musicButton, this.soundButton
       ];
+
+      resumeBtn.on('pointerdown', () => this.resumeGame());
+      restartBtn.on('pointerdown', () => this.restartGame());
+      homeBtn.on('pointerdown', () => this.backToStartScene());
+
       pauseInteractiveElements.forEach(element => {
          element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
          element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
