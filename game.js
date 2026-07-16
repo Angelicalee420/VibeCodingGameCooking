@@ -670,8 +670,8 @@ class StartScene extends Phaser.Scene {
      this.setGifBackground(); // Set GIF background when entering StartScene
 
 
-     // 監聽 StartScene 的 shutdown 與 destroy 事件
-     this.events.on('shutdown', () => {
+     // 監聽 StartScene 的 shutdown 與 destroy 事件 (使用 once 避免重複綁定)
+     this.events.once('shutdown', () => {
        // 場景關閉時清理
        if (this.bgmTitleSound) {
          if (this.bgmTitleSound.isPlaying) {
@@ -684,7 +684,7 @@ class StartScene extends Phaser.Scene {
        this.clearGifBackground(); // Clear GIF background when leaving StartScene
      })
 
-     this.events.on('destroy', () => {
+     this.events.once('destroy', () => {
        // 場景銷毀時完全清理
        if (this.bgmTitleSound) {
          if (this.bgmTitleSound.isPlaying) {
@@ -694,6 +694,7 @@ class StartScene extends Phaser.Scene {
          this.bgmTitleSound = null
        }
        console.log('StartScene destroy: bgm_title 已完全移除')
+       this.clearGifBackground(); // Clear GIF background when StartScene is destroyed
      })
    }
 
