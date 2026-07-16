@@ -184,8 +184,21 @@ class BootScene extends Phaser.Scene {
     // 設定背景色
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 建立自訂游標
-    this.customCursor = new CustomCursor(this);
+    // 檢查游標紋理是否存在
+    const cursorTexturesExist = this.textures.exists('ui_cursor') &&
+                                this.textures.exists('ui_cursor_hover') &&
+                                this.textures.exists('ui_cursor_click');
+
+    if (cursorTexturesExist) {
+      // 隱藏系統游標
+      this.game.canvas.style.cursor = 'none';
+      // 建立自訂游標
+      this.customCursor = new CustomCursor(this);
+    } else {
+      // 紋理不存在時，恢復系統預設箭頭
+      this.game.canvas.style.cursor = 'default';
+      console.warn('Custom cursor textures not found. Using default system cursor.');
+    }
 
     // BootScene 載入完成，直接切換到 LoadingScene
     this.scene.start('LoadingScene')
@@ -207,6 +220,8 @@ class LoadingScene extends Phaser.Scene {
   }
 
   preload() {
+    // 隱藏系統游標
+    this.game.canvas.style.cursor = 'none';
     // 設定背景色 (立即顯示)
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
@@ -448,15 +463,24 @@ class IntroScene extends Phaser.Scene {
     this.autoTransitionTimer = null
     this.isTransitioning = false // 防止重複點擊
     this.customCursor = null // 新增自訂游標實例
-    this.customCursor = null // 新增自訂游標實例
   }
 
   create() {
-    // 隱藏系統游標
-    this.game.canvas.style.cursor = 'none';
+    // 檢查游標紋理是否存在
+    const cursorTexturesExist = this.textures.exists('ui_cursor') &&
+                                this.textures.exists('ui_cursor_hover') &&
+                                this.textures.exists('ui_cursor_click');
 
-    // 建立自訂游標
-    this.customCursor = new CustomCursor(this);
+    if (cursorTexturesExist) {
+      // 隱藏系統游標
+      this.game.canvas.style.cursor = 'none';
+      // 建立自訂游標
+      this.customCursor = new CustomCursor(this);
+    } else {
+      // 紋理不存在時，恢復系統預設箭頭
+      this.game.canvas.style.cursor = 'default';
+      console.warn('Custom cursor textures not found. Using default system cursor.');
+    }
 
     // 使用原生 HTML img 元素顯示 APNG 動畫
     const introImageElement = document.createElement('img')
@@ -609,8 +633,8 @@ class StartScene extends Phaser.Scene {
    }
 
     create() {
-       // 建立自訂游標
-     this.customCursor = new CustomCursor(this);
+    // 隱藏系統游標
+    this.game.canvas.style.cursor = 'none';
 
      // 停止並移除所有遊戲場景的 bgm_game_normal 實例
        const allSounds = this.sound.sounds
@@ -1632,8 +1656,21 @@ class GameScene extends Phaser.Scene {
 
    // 建立遊戲物件
    create() {
-     // 建立自訂游標
-     this.customCursor = new CustomCursor(this);
+    // 檢查游標紋理是否存在
+    const cursorTexturesExist = this.textures.exists('ui_cursor') &&
+                                this.textures.exists('ui_cursor_hover') &&
+                                this.textures.exists('ui_cursor_click');
+
+    if (cursorTexturesExist) {
+      // 隱藏系統游標
+      this.game.canvas.style.cursor = 'none';
+      // 建立自訂游標
+      this.customCursor = new CustomCursor(this);
+    } else {
+      // 紋理不存在時，恢復系統預設箭頭
+      this.game.canvas.style.cursor = 'default';
+      console.warn('Custom cursor textures not found. Using default system cursor.');
+    }
 
      // 重設所有遊戲狀態
      this.resetGameState()
@@ -5238,8 +5275,8 @@ class CustomCursor {
 
     // 建立自訂游標圖片
     this.cursorImage = this.scene.add.image(0, 0, 'ui_cursor')
-      .setOrigin(0.1, 0.1) // 調整 Origin，讓游標尖端與點擊位置一致
-      .setDisplaySize(64, 64) // 固定顯示尺寸
+      .setOrigin(0.13, 0.13) // 調整 Origin，讓游標尖端與點擊位置一致
+      .setDisplaySize(48, 48) // 固定顯示尺寸
       .setDepth(10000) // 設定最高深度
       .setScrollFactor(0); // 不隨相機捲動
 
@@ -5337,9 +5374,6 @@ class CustomCursor {
 
   // 銷毀游標物件和事件監聽
   destroy() {
-    // 恢復系統游標
-    this.scene.game.canvas.style.cursor = 'default';
-
     // 移除事件監聽
     this.scene.input.off('pointermove', this.updateCursorPosition, this);
     this.scene.input.off('pointerdown', this.onPointerDown, this);
