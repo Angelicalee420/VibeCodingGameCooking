@@ -335,6 +335,7 @@ class LoadingScene extends Phaser.Scene {
     
     this.load.image('ui_order_title', 'assets/images/ui_order_title.png')
     this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
+    this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
 
     this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
     this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
@@ -924,6 +925,12 @@ class GameScene extends Phaser.Scene {
          this.pauseMenuBg = null // 儲存菜單背景的參考
          this.pauseButtons = {} // 儲存三個按鈕的參考
          this.escKey = null // ESC 鍵的引用
+
+         // 任務卡動畫相關屬性
+         this.taskCardContainers = [] // 儲存任務卡容器的引用
+         this.taskCardOriginalPositions = [] // 儲存任務卡原始位置
+         this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
+         this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
        }
 
     // ===== 重設所有遊戲狀態 =====
@@ -951,7 +958,13 @@ class GameScene extends Phaser.Scene {
      this.isCustomerTransitioning = false
      this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
 
-     // 本局遊玩時間相關
+     // 重設任務卡動畫相關狀態
+     this.taskCardContainers = []
+     this.taskCardOriginalPositions = []
+     this.taskCardDoneStatus = []
+     this.nextCustomerInfo = null
+
+       // 本局遊玩時間相關
      this.sessionSeconds = 0 // 重設為 0
      if (this.playTimerEvent) {
        this.playTimerEvent.remove(false)
@@ -2150,7 +2163,13 @@ class GameScene extends Phaser.Scene {
   }
 
   // ===== 初始化任務資料 =====
-  initOrders() {
+   initOrders(playAnimation = true) {
+    // 清除舊的任務卡容器、位置和狀態
+    this.taskCardContainers.forEach(container => container.destroy());
+    this.taskCardContainers = [];
+    this.taskCardOriginalPositions = [];
+    this.taskCardDoneStatus = [];
+
     let numOrders = 0;
     const customerNumber = this.customerCount + 1; // 從 1 開始計算顧客數
 
@@ -2308,8 +2327,93 @@ class GameScene extends Phaser.Scene {
          this.currentOrders[i].required = assignedCounts[i];
        }
        
-        this.completedDishes = []
-        this.completedDishNames = [] // 清空已完成料理名稱
+         this.completedDishes = []
+         this.completedDishNames = [] // 清空已完成料理名稱
+
+    // 清空舊的任務卡顯示物件
+    this.taskCards.forEach(card => {
+      card.cardBg.destroy();
+      // card.contentContainer.destroy(); // contentContainer 現在由 taskCardContainers 管理
+    });
+    this.taskCards = [];
+
+    // 在這裡處理任務卡的創建與動畫
+    const cardWidth = 185;
+    const cardHeight = 56;
+    const cardGap = 10;
+    const cardStartX = 687;
+    const cardStartY = 294;
+
+    for (let i = 0; i < numOrders; i++) { // 只創建 numOrders 數量的任務卡
+      const cardY = cardStartY + i * (cardHeight + cardGap);
+
+      // 儲存原始位置
+      this.taskCardOriginalPositions.push({ x: cardStartX, y: cardY });
+
+      // 任務卡背景圖
+      const cardBg = this.add.image(0, 0, 'ui_order_card') // 相對於容器的座標
+        .setDisplaySize(cardWidth, cardHeight)
+        .setDepth(0); // 在容器內部的深度
+
+      // 容器，用於包裝食材圖片、加號、料理名稱、完成份數，方便整體置中
+      const contentContainer = this.add.container(cardStartX, cardY)
+        .setDepth(6) // 容器的深度
+        .setVisible(false); // 初始隱藏
+      
+      const textStartX = -cardWidth / 2 + 10;
+
+      // 食材圖片群組
+      const ingredientGroup = this.add.container(textStartX, -10); // 相對於 contentContainer 的偏移，整體向上移動 10px
+
+      // 料理名稱
+      const nameText = this.add.text(textStartX + 3, 15, '', { // 相對於 contentContainer 的偏移
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold', align: 'left'
+      }).setOrigin(0, 0.5);
+
+      // 進度計數
+      const countText = this.add.text(cardWidth / 2 - 15, 15, '', { // 相對於 contentContainer 的偏移，靠右對齊
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
+      }).setOrigin(1, 0.5); // 右中對齊
+
+      contentContainer.add(cardBg); // 將背景加入容器
+      contentContainer.add(ingredientGroup);
+      contentContainer.add(nameText);
+      contentContainer.add(countText);
+      
+      this.taskCards.push({
+        cardBg: cardBg,
+        contentContainer: contentContainer,
+        ingredientGroup: ingredientGroup,
+        nameText: nameText,
+        countText: countText
+      });
+      this.taskCardContainers.push(contentContainer); // 儲存容器引用
+
+      if (playAnimation) {
+        // 設定初始動畫狀態
+        contentContainer.x = cardStartX + 35; // 從右側 35px 處開始
+        contentContainer.alpha = 0;
+        contentContainer.setVisible(true);
+
+        // 進場動畫
+        this.tweens.add({
+          targets: contentContainer,
+          x: cardStartX,
+          alpha: 1,
+          duration: 250,
+          ease: 'Cubic.easeOut',
+          delay: i * 80,
+          onComplete: () => {
+            // 動畫結束後確保位置和透明度精準
+            contentContainer.x = cardStartX;
+            contentContainer.alpha = 1;
+          }
+        });
+      } else {
+        // 如果不播放動畫，則直接設定為可見
+        contentContainer.setVisible(true);
+      }
+    }
   }
 
    // ===== 初始化顧客資料 =====
@@ -2593,76 +2697,180 @@ class GameScene extends Phaser.Scene {
 
   // ===== 重設顧客與訂單 =====
   resetCustomerAndOrders() {
-    console.log('進入 resetCustomerAndOrders 函式')
+    console.log('進入 resetCustomerAndOrders 函式');
+
+    // 設置過渡狀態為 true，阻止遊戲操作
+    this.isCustomerTransitioning = true;
+
     // 清空情緒區並重設為正常
-    // 重設情緒為正常，並隱藏 emotionImage
     if (this.emotionImage) {
       this.emotionImage.setVisible(false);
     }
     this.currentEmotion = 'happy'; // 內部狀態設為 happy
+
+    // 停止顧客計時器
+    if (this.customerTimerEvent) {
+      this.customerTimerEvent.remove(false);
+    }
+
+    // 停止倒數警告音和清理文字動畫
+    this.stopCountdownWarning();
+    this.clearCountdownTextAnimation();
+
+    // 檢查是否有任務卡需要離場動畫
+    const activeCardCount = this.taskCardContainers.filter(container => container.visible).length;
+
+    if (activeCardCount > 0) {
+      let completedAnimations = 0;
+      this.taskCardContainers.forEach((container, index) => {
+        if (container.visible) {
+          this.tweens.add({
+            targets: container,
+            x: container.x - 35, // 往左滑出 35px
+            alpha: 0, // 淡出
+            duration: 200, // 動畫 200ms
+            ease: 'Cubic.easeOut',
+            delay: index * 60, // 每張間隔 60ms
+            onComplete: () => {
+              container.setVisible(false);
+              completedAnimations++;
+              if (completedAnimations === activeCardCount) {
+                // 所有卡片離場後，才重設顧客與任務資料
+                this.performCustomerAndOrderReset();
+              }
+            }
+          });
+        }
+      });
+    } else {
+      // 如果沒有活躍的卡片，直接重設
+      this.performCustomerAndOrderReset();
+    }
+  }
+
+  // 執行顧客和訂單的實際重設邏輯
+  performCustomerAndOrderReset() {
     // 重新初始化顧客
-    this.initCustomer()
-    this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
-    // 重新初始化訂單
-    this.initOrders()
-    this.updateTaskCards()
+    this.initCustomer();
+    this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion);
+    // 重新初始化訂單，並播放進場動畫
+    this.initOrders(true);
+    this.updateTaskCards(); // 更新卡片內容
     // 清空已完成料理區
-    this.completedDishNames = []
-    this.updateCompletedDishes()
+    this.completedDishNames = [];
+    this.updateCompletedDishes();
     // 重設倒數計時
-    this.initCustomerTimer()
+    this.initCustomerTimer();
     // 重設盤面清空獎勵狀態，為下一位顧客準備
-    this.isBoardClearRewardTriggered = false
+    this.isBoardClearRewardTriggered = false;
+
+    // 重設過渡狀態為 false
+    this.isCustomerTransitioning = false;
   }
 
 
+
+  // ===== 播放任務卡完成動畫 (單張) =====
+  playTaskCardCompleteAnimation(cardIndex) {
+    if (this.taskCardDoneStatus[cardIndex]) {
+      return; // 如果已經播放過，則不再重複播放
+    }
+
+    const container = this.taskCardContainers[cardIndex];
+    if (!container) return;
+
+    // 將背景圖切換為 ui_order_done
+    const cardBg = this.taskCards[cardIndex].cardBg;
+    if (cardBg) {
+      cardBg.setTexture('ui_order_done');
+    }
+
+    // 卡片放大縮小動畫
+    this.tweens.add({
+      targets: container,
+      scaleX: 1.05,
+      scaleY: 1.05,
+      duration: 125,
+      ease: 'Sine.easeOut',
+      yoyo: true,
+      onComplete: () => {
+        container.setScale(1);
+      }
+    });
+
+    // 星光效果
+    const sparkleCount = Phaser.Math.Between(4, 6);
+    for (let i = 0; i < sparkleCount; i++) {
+      const startAngle = Phaser.Math.Between(0, 360);
+      const distance = Phaser.Math.Between(10, 30);
+      const endX = container.x + distance * Math.cos(Phaser.Math.DEG_TO_RAD * startAngle);
+      const endY = container.y + distance * Math.sin(Phaser.Math.DEG_TO_RAD * startAngle);
+
+      const sparkle = this.add.circle(container.x, container.y, Phaser.Math.Between(2, 4), 0xFFD700); // 金色星光
+      sparkle.setAlpha(1);
+      sparkle.setDepth(10);
+
+      this.tweens.add({
+        targets: sparkle,
+        x: endX,
+        y: endY,
+        radius: 0, // 縮小
+        alpha: 0, // 淡出
+        duration: Phaser.Math.Between(300, 600), // 隨機動畫時間
+        ease: 'Cubic.easeOut',
+        onComplete: () => {
+          sparkle.destroy();
+        }
+      });
+    }
+
+    this.taskCardDoneStatus[cardIndex] = true; // 標記為已播放
+  }
+
+  // ===== 更新任務卡顯示 =====
   // ===== 更新任務卡顯示 =====
   updateTaskCards() {
-    for (let i = 0; i < 5; i++) {
-      const taskCard = this.taskCards[i];
-      // 一、移除任務卡更新流程對舊資料的使用
-      // 更新前先隱藏所有任務卡
-      taskCard.cardBg.setVisible(false);
-      taskCard.contentContainer.setVisible(false);
-      taskCard.ingredientGroup.removeAll(true); // 清空每張卡片內原有的食材圖片與加號
+    for (let i = 0; i < this.taskCardContainers.length; i++) {
+      const container = this.taskCardContainers[i];
+      const taskCardData = this.taskCards[i]; // 舊有的 taskCards 儲存方式
+      const order = this.currentOrders[i];
 
-      if (i < this.currentOrders.length) {
-        const order = this.currentOrders[i];
+      if (order) {
+        // 如果有訂單，確保容器可見
+        container.setVisible(true);
 
-        // 顯示對應卡片背景與內容容器
-        taskCard.cardBg.setVisible(true);
-        taskCard.contentContainer.setVisible(true);
+        // 更新料理名稱和份數
+        taskCardData.nameText.setText(order.name);
+        taskCardData.countText.setText(`${order.progress}/${order.required}`);
 
-        // 更新料理名稱
-        taskCard.nameText.setText(order.name);
+        // 處理任務卡底圖和完成動畫
+        if (order.progress >= order.required) {
+          if (!this.taskCardDoneStatus[i]) { // 只有第一次完成時播放動畫
+            this.playTaskCardCompleteAnimation(i);
+          }
+        } else {
+          // 未完成的卡片底圖應為 ui_order_card
+          if (taskCardData.cardBg.texture.key !== 'ui_order_card') {
+            taskCardData.cardBg.setTexture('ui_order_card');
+            this.taskCardDoneStatus[i] = false; // 重設播放狀態，確保下次完成仍可播放
+          }
+        }
 
-        // 更新完成份數
-        taskCard.countText.setText(`${order.progress}/${order.required}`);
-
-        // 四、食材改為泡泡圖片
+        // 清空並重新添加食材圖片和加號
+        taskCardData.ingredientGroup.removeAll(true);
         const ingredients = order.ingredients;
         const ingredientBubbleSize = 26;
         const plusSignFontSize = 22;
         const plusSignColor = '#46260a';
 
-        // 計算總寬度以水平置中
-        let totalIngredientWidth = 0;
-        // 每張泡泡圖片寬度
-        totalIngredientWidth += ingredients.length * ingredientBubbleSize;
-        // 每個加號的粗估寬度 (字體大小)
-        totalIngredientWidth += (ingredients.length - 1) * plusSignFontSize; // 估計值，實際可能略有差異
-
-        let currentX = 0; // 從食材群組的左側起點開始
-
+        let currentX = 0;
         ingredients.forEach((ingredient, index) => {
-          // 添加泡泡圖片
           const bubble = this.add.image(currentX + ingredientBubbleSize / 2, 0, `bubble_${ingredient}`)
             .setDisplaySize(ingredientBubbleSize, ingredientBubbleSize)
             .setOrigin(0.5);
-          taskCard.ingredientGroup.add(bubble);
+          taskCardData.ingredientGroup.add(bubble);
           currentX += ingredientBubbleSize;
 
-          // 添加加號 (如果不是最後一個食材)
           if (index < ingredients.length - 1) {
             const plus = this.add.text(currentX + plusSignFontSize / 2, 0, '+', {
               fontSize: `${plusSignFontSize}px`,
@@ -2670,10 +2878,14 @@ class GameScene extends Phaser.Scene {
               fontFamily: 'Arial',
               fontStyle: 'bold'
             }).setOrigin(0.5);
-            taskCard.ingredientGroup.add(plus);
-            currentX += plusSignFontSize; // 增加加號的空間
+            taskCardData.ingredientGroup.add(plus);
+            currentX += plusSignFontSize;
           }
         });
+
+      } else {
+        // 如果沒有對應的訂單，則隱藏該容器
+        container.setVisible(false);
       }
     }
   }
