@@ -2840,8 +2840,13 @@ class GameScene extends Phaser.Scene {
         container.setVisible(true);
 
         // 更新料理名稱和份數
-        taskCardData.nameText.setText(order.name);
-        taskCardData.countText.setText(`${order.progress}/${order.required}`);
+          taskCardData.nameText.setText(order.name);
+          taskCardData.countText.setText(`${order.progress}/${order.required}`);
+
+          // 根據任務完成狀態設定文字顏色
+          const textColor = order.progress >= order.required ? '#FFFFFF' : '#46260a';
+          taskCardData.nameText.setColor(textColor);
+          taskCardData.countText.setColor(textColor);
 
         // 處理任務卡底圖和完成動畫
         if (order.progress >= order.required) {
@@ -2861,7 +2866,7 @@ class GameScene extends Phaser.Scene {
         const ingredients = order.ingredients;
         const ingredientBubbleSize = 26;
         const plusSignFontSize = 22;
-        const plusSignColor = '#46260a';
+        const plusSignColor = order.progress >= order.required ? '#FFFFFF' : '#46260a';
 
         let currentX = 0;
         ingredients.forEach((ingredient, index) => {
