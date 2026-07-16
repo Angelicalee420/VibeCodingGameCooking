@@ -838,12 +838,7 @@ class GameScene extends Phaser.Scene {
     // 是否允許發射/交換
     this.canShoot = true
     this.canSwap = true
-    if (this.isMusicOn && this.bgmSound && !this.bgmSound.isPlaying) {
-      this.bgmSound.resume() // 恢復背景音樂
-    }
-    if (this.isMusicOn && this.bgmSound && !this.bgmSound.isPlaying) {
-      this.bgmSound.resume()
-    }
+
 
     // 泡泡圖形物件引用
     this.currentBubbleSprite = null
@@ -936,6 +931,7 @@ class GameScene extends Phaser.Scene {
          this.pauseMenuBg = null // 儲存菜單背景的參考
          this.pauseButtons = {} // 儲存三個按鈕的參考
          this.escKey = null // ESC 鍵的引用
+         this.settingsButton = null // 設定按鈕的引用
 
          // 音樂和音效狀態管理
          this.isMusicOn = true
@@ -998,8 +994,7 @@ class GameScene extends Phaser.Scene {
          this.lastSettlementResult = null
          this.hasPlayedCountdownWarning = false
          this.hasPlayedCurrentCustomerFailSound = false
-         this.isMusicOn = true // 重設音樂狀態
-         this.isSoundOn = true // 重設音效狀態
+
 
          // 重設盤面清空獎勵狀態
         this.isBoardClearRewardTriggered = false
@@ -1201,12 +1196,12 @@ class GameScene extends Phaser.Scene {
     // ===== 切換背景音樂狀態 =====
     toggleMusic() {
       this.isMusicOn = !this.isMusicOn
-      if (this.isMusicOn) {
-        // 只有在遊戲未暫停時才播放音樂
-        if (!this.isPaused && this.bgmSound && !this.bgmSound.isPlaying) {
-          this.bgmSound.play()
-        }
-      } else {
+        if (this.isMusicOn) {
+          // 只有在遊戲未暫停時才播放音樂
+          if (!this.isPaused && this.bgmSound && !this.bgmSound.isPlaying) {
+            this.bgmSound.resume() // 改為 resume，如果之前暫停過
+          }
+        } else {
         if (this.bgmSound && this.bgmSound.isPlaying) {
           this.bgmSound.pause() // 暫停背景音樂
         }
@@ -1421,7 +1416,9 @@ class GameScene extends Phaser.Scene {
      }
 
      // 播放爆炸獎勵音效（老爺爺特殊音效）
-     this.sound.play('reward_explosion', { volume: 1 })
+     if (this.isSoundOn) {
+       this.sound.play('reward_explosion', { volume: 1 })
+     }
    }
 
    // ===== 優先處理冷凍或燒焦泡泡獎勵 (運動員) =====
@@ -1511,7 +1508,9 @@ class GameScene extends Phaser.Scene {
           }
 
           // 播放一般獎勵音效
-          this.sound.play('reward_effect', { volume: 1 })
+      if (this.isSoundOn) {
+        this.sound.play('reward_effect', { volume: 1 })
+      }
       } else {
         console.log('沒有冷凍或燒焦泡泡可處理，運動員獎勵無效')
       }
@@ -1608,12 +1607,7 @@ class GameScene extends Phaser.Scene {
         .setDepth(99) // 高於 HUD (通常 Depth 會是 1~10，這裡設定 99 確保高於一般 HUD)
 
       settingsButton.on('pointerdown', () => {
-        // 如果遊戲已暫停，則不重複執行暫停邏輯
-        if (this.isPaused) return;
-
-        // Game Over 或顧客轉場期間不可開啟設定選單
-        if (this.isGameOver || this.isCustomerTransitioning) return;
-
+        // Game Over 或顧客轉場期間不可開啟設定選單（會由 togglePause 處理）
         this.togglePause();
       });
 
@@ -1622,11 +1616,9 @@ class GameScene extends Phaser.Scene {
       // 監聽 ESC 鍵的按下事件
       this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
       this.escKey.on('down', () => {
-        if (!this.isGameOver && !this.isCustomerTransitioning) {
-          this.togglePause();
-        }
+        this.togglePause();
       });
-
+      
       this.events.on('destroy', () => {
         // 場景銷毀時完全清理
         if (this.bgmSound) {
@@ -1637,6 +1629,12 @@ class GameScene extends Phaser.Scene {
           this.bgmSound = null
         }
         console.log('GameScene destroy: bgm_game_normal 已完全移除')
+
+        // 移除 ESC 鍵盤監聽，避免重新開始遊戲後累積多組鍵盤事件
+        if (this.escKey) {
+          this.escKey.destroy();
+          this.escKey = null;
+        }
       })
 
      // M11-1A: 設定正式背景圖片
@@ -1781,23 +1779,6 @@ class GameScene extends Phaser.Scene {
            this.updateNextBubble()
          }
        })
-
-     // 綁定 ESC 鍵暫停遊戲
-     this.input.keyboard.on('keydown-ESC', () => {
-       // 檢查遊戲是否已經 Game Over
-       if (this.isGameOver || this.isCustomerTransitioning) {
-         return // 遊戲已結束，忽略 ESC 按鍵
-       }
-       
-       // 檢查目前是否暫停
-       if (this.isPaused) {
-         this.resumeGame() // 已暫停，執行恢復
-       } else {
-         this.pauseGame() // 未暫停，執行暫停
-       }
-     })
-
-
 
     this.customerImageContainer = this.add.container(695, 97)
 
@@ -1946,6 +1927,20 @@ class GameScene extends Phaser.Scene {
 
     // ===== 暫停功能相關函數 =====
 
+    // 切換遊戲暫停/恢復狀態
+    togglePause() {
+      // 如果遊戲已經 Game Over 或顧客轉場中，則不允許暫停/恢復
+      if (this.isGameOver || this.isCustomerTransitioning) {
+        return;
+      }
+
+      if (this.isPaused) {
+        this.resumeGame();
+      } else {
+        this.pauseGame();
+      }
+    }
+
     // 暫停遊戲並顯示暫停菜單
     pauseGame() {
       // 檢查是否已經暫停
@@ -1956,6 +1951,11 @@ class GameScene extends Phaser.Scene {
       // 設定暫停狀態
       this.isPaused = true
 
+      // 隱藏並禁用設定按鈕
+      if (this.settingsButton) {
+        this.settingsButton.setVisible(false)
+        this.settingsButton.disableInteractive()
+      }
       // 暫停計時器
       if (this.customerTimerEvent) {
         this.customerTimerEvent.paused = true
@@ -1995,7 +1995,7 @@ class GameScene extends Phaser.Scene {
       this.pauseUI.push(this.pauseOverlay)
 
       // 元素 2：菜單背景
-      this.pauseMenuBg = this.add.rectangle(400, 300, 400, 350, 0x444444)
+      this.pauseMenuBg = this.add.rectangle(400, 300, 400, 450, 0x444444) // Increased height
         .setOrigin(0.5)
         .setDepth(51)
         .setStrokeStyle(3, 0x0066cc)
@@ -2055,7 +2055,7 @@ class GameScene extends Phaser.Scene {
         .setDepth(52)
         .setStrokeStyle(2, 0xffffff)
         .setInteractive({ useHandCursor: true })
-      homeBtn.on('pointerdown', () => { if (this.isPaused) this.backToStartScene(); })
+      homeBtn.on('pointerdown', () => { if (this.isPaused) this.gotoStartScene(); }) // Modified to gotoStartScene
       this.pauseUI.push(homeBtn)
       this.pauseButtons.home = homeBtn
 
@@ -2066,6 +2066,26 @@ class GameScene extends Phaser.Scene {
         fontStyle: 'bold'
       }).setOrigin(0.5).setDepth(52)
       this.pauseUI.push(homeText)
+
+      // 音樂開關按鈕
+      this.musicButton = this.add.image(350, 450, this.isMusicOn ? 'btn_music_on' : 'btn_music_off')
+        .setDepth(52)
+        .setScale(0.8)
+        .setInteractive({ useHandCursor: true })
+      this.musicButton.on('pointerdown', () => {
+        if (this.isPaused) this.toggleMusic()
+      })
+      this.pauseUI.push(this.musicButton)
+
+      // 音效開關按鈕
+      this.soundButton = this.add.image(450, 450, this.isSoundOn ? 'btn_sound_on' : 'btn_sound_off')
+        .setDepth(52)
+        .setScale(0.8)
+        .setInteractive({ useHandCursor: true })
+      this.soundButton.on('pointerdown', () => {
+        if (this.isPaused) this.toggleSound()
+      })
+      this.pauseUI.push(this.soundButton)
     }
 
     // 恢復遊戲
@@ -2078,6 +2098,11 @@ class GameScene extends Phaser.Scene {
       // 設定為非暫停狀態
       this.isPaused = false
 
+      // 顯示並啟用設定按鈕
+      if (this.settingsButton) {
+        this.settingsButton.setVisible(true)
+        this.settingsButton.setInteractive()
+      }
       // 銷毀暫停 UI
       this.destroyPauseUI()
 
@@ -2130,9 +2155,6 @@ class GameScene extends Phaser.Scene {
       // 銷毀暫停 UI
       this.destroyPauseUI()
 
-      // 移除 ESC 鍵盤監聽
-      this.input.keyboard.off('keydown-ESC')
-
       // 重新啟動場景
       this.scene.restart()
     }
@@ -2164,9 +2186,6 @@ class GameScene extends Phaser.Scene {
 
       // 銷毀暫停 UI
       this.destroyPauseUI()
-
-      // 移除 ESC 鍵盤監聽
-      this.input.keyboard.off('keydown-ESC')
 
       // 停止當前場景後啟動首頁場景
       this.scene.stop()
