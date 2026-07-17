@@ -316,11 +316,43 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('customer_04', 'assets/images/customer_04.png')
     this.load.image('customer_04_angry', 'assets/images/customer_04_angry.png')
     this.load.image('customer_04_sad', 'assets/images/customer_04_sad.png')
-    this.load.image('customer_05', 'assets/images/customer_05.png')
-    this.load.image('customer_05_angry', 'assets/images/customer_05_angry.png')
-    this.load.image('customer_05_sad', 'assets/images/customer_05_sad.png')
+     this.load.image('customer_05', 'assets/images/customer_05.png')
+     this.load.image('customer_05_angry', 'assets/images/customer_05_angry.png')
+     this.load.image('customer_05_sad', 'assets/images/customer_05_sad.png')
 
-    this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
+     // 載入顧客圖片輪播幀 (M9-6: 正常圖片輪播)
+     // customer_01 default 幀
+     this.load.image('customer_01_default_01', 'assets/images/customer_01_default_01.png')
+     this.load.image('customer_01_default_02', 'assets/images/customer_01_default_02.png')
+     this.load.image('customer_01_default_03', 'assets/images/customer_01_default_03.png')
+     this.load.image('customer_01_default_04', 'assets/images/customer_01_default_04.png')
+     this.load.image('customer_01_default_05', 'assets/images/customer_01_default_05.png')
+     // customer_02 default 幀
+     this.load.image('customer_02_default_01', 'assets/images/customer_02_default_01.png')
+     this.load.image('customer_02_default_02', 'assets/images/customer_02_default_02.png')
+     this.load.image('customer_02_default_03', 'assets/images/customer_02_default_03.png')
+     this.load.image('customer_02_default_04', 'assets/images/customer_02_default_04.png')
+     this.load.image('customer_02_default_05', 'assets/images/customer_02_default_05.png')
+     // customer_03 default 幀
+     this.load.image('customer_03_default_01', 'assets/images/customer_03_default_01.png')
+     this.load.image('customer_03_default_02', 'assets/images/customer_03_default_02.png')
+     this.load.image('customer_03_default_03', 'assets/images/customer_03_default_03.png')
+     this.load.image('customer_03_default_04', 'assets/images/customer_03_default_04.png')
+     this.load.image('customer_03_default_05', 'assets/images/customer_03_default_05.png')
+     // customer_04 default 幀
+     this.load.image('customer_04_default_01', 'assets/images/customer_04_default_01.png')
+     this.load.image('customer_04_default_02', 'assets/images/customer_04_default_02.png')
+     this.load.image('customer_04_default_03', 'assets/images/customer_04_default_03.png')
+     this.load.image('customer_04_default_04', 'assets/images/customer_04_default_04.png')
+     this.load.image('customer_04_default_05', 'assets/images/customer_04_default_05.png')
+     // customer_05 default 幀
+     this.load.image('customer_05_default_01', 'assets/images/customer_05_default_01.png')
+     this.load.image('customer_05_default_02', 'assets/images/customer_05_default_02.png')
+     this.load.image('customer_05_default_03', 'assets/images/customer_05_default_03.png')
+     this.load.image('customer_05_default_04', 'assets/images/customer_05_default_04.png')
+     this.load.image('customer_05_default_05', 'assets/images/customer_05_default_05.png')
+
+     this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
     this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
     this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png')
     this.load.image('dish_rice_meat', 'assets/images/dish_rice_meat.png')
@@ -978,12 +1010,16 @@ class GameScene extends Phaser.Scene {
     this.customerTimerText = null
     this.customerTimerEvent = null // 計時器事件
 
-    this.customerImage = null // 用於顯示顧客圖片
+     this.customerImage = null // 用於顯示顧客圖片
 
-    // 顧客圖片容器，用於縮放
-    this.customerImageContainer = null
+     // 顧客圖片容器，用於縮放
+     this.customerImageContainer = null
 
-    // 下壓機制
+     // 顧客圖片輪播計時器
+     this.customerImageCarouselTimer = null // 圖片切換 Timer
+     this.customerImagePauseTimer = null // 停留 3 秒 Timer
+
+     // 下壓機制
     this.shootCount = 0 // 有效發射計數（每完成 8 次下壓一次）
     this.SHOOTS_PER_PRESS = 8 // 每 8 次有效發射下壓一次
 
@@ -1058,11 +1094,21 @@ class GameScene extends Phaser.Scene {
      this.currentCustomer = null
      this.customerTimer = 30
      this.customerTimerEvent = null
-     this.shootCount = 0
-     this.isCustomerTransitioning = false
-     this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
+      this.shootCount = 0
+      this.isCustomerTransitioning = false
+      this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
 
-     // 重設任務卡動畫相關狀態
+      // 重設顧客圖片輪播計時器
+      if (this.customerImageCarouselTimer) {
+        this.customerImageCarouselTimer.remove(false);
+        this.customerImageCarouselTimer = null;
+      }
+      if (this.customerImagePauseTimer) {
+        this.customerImagePauseTimer.remove(false);
+        this.customerImagePauseTimer = null;
+      }
+
+      // 重設任務卡動畫相關狀態
      this.taskCardContainers = []
      this.taskCardOriginalPositions = []
      this.taskCardDoneStatus = []
@@ -3609,41 +3655,89 @@ class GameScene extends Phaser.Scene {
 
   // ===== 更新顧客圖片顯示 =====
    updateCustomerImage(customerId, emotion = 'normal') {
-     // 移除舊的顧客圖片
-     if (this.customerImage) {
-       this.customerImage.destroy();
-       this.customerImage = null;
-     }
+      // 停止舊的圖片輪播 Timer
+      if (this.customerImageCarouselTimer) {
+        this.customerImageCarouselTimer.remove(false);
+        this.customerImageCarouselTimer = null;
+      }
+      if (this.customerImagePauseTimer) {
+        this.customerImagePauseTimer.remove(false);
+        this.customerImagePauseTimer = null;
+      }
 
-     let imageKey = customerId;
-     if (emotion === 'angry') {
-       imageKey = `${customerId}_angry`;
-     } else if (emotion === 'sad') {
-       imageKey = `${customerId}_sad`;
-     }
+      // 移除舊的顧客圖片
+      if (this.customerImage) {
+        this.customerImage.destroy();
+        this.customerImage = null;
+      }
 
-     // 建立新的顧客圖片
-     if (customerId && this.textures.exists(imageKey)) {
-       this.customerImage = this.add.image(0, 0, imageKey); // 圖片原點為 container 中心
-       this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
+      let imageKey = customerId;
+      if (emotion === 'angry') {
+        imageKey = `${customerId}_angry`;
+      } else if (emotion === 'sad') {
+        imageKey = `${customerId}_sad`;
+      }
 
-       // 計算縮放比例
-       const targetWidth = 57;
-       const targetHeight = 68;
-       const originalWidth = this.customerImage.width;
-       const originalHeight = this.customerImage.height;
+      // 建立新的顧客圖片
+      if (customerId && this.textures.exists(imageKey)) {
+        this.customerImage = this.add.image(0, 0, imageKey); // 圖片原點為 container 中心
+        this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
 
-       let scale = 1;
-       if (originalWidth > targetWidth || originalHeight > targetHeight) {
-         const scaleX = targetWidth / originalWidth;
-         const scaleY = targetHeight / originalHeight;
-         scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
-       }
-       this.customerImage.setScale(scale);
-       this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
-       this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
-     }
-   }
+        // 計算縮放比例
+        const targetWidth = 57;
+        const targetHeight = 68;
+        const originalWidth = this.customerImage.width;
+        const originalHeight = this.customerImage.height;
+
+        let scale = 1;
+        if (originalWidth > targetWidth || originalHeight > targetHeight) {
+          const scaleX = targetWidth / originalWidth;
+          const scaleY = targetHeight / originalHeight;
+          scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
+        }
+        this.customerImage.setScale(scale);
+        this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
+        this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
+
+        // 僅在 normal 狀態下啟動圖片輪播
+        if (emotion === 'normal') {
+          // 輪播幀序列：01、02、03、04、05，每張 180ms
+          let currentFrameIndex = 0; // 0 = default_01, 1 = default_02, ..., 4 = default_05
+          const frames = [1, 2, 3, 4, 5]; // 幀編號
+          const frameDuration = 180; // ms
+
+          const nextFrame = () => {
+            // 顯示下一張圖片
+            const frameNumber = frames[currentFrameIndex];
+            const textureKey = `${customerId}_default_${String(frameNumber).padStart(2, '0')}`;
+            
+            if (this.customerImage && this.textures.exists(textureKey)) {
+              this.customerImage.setTexture(textureKey);
+            }
+
+            currentFrameIndex++;
+            
+            if (currentFrameIndex < frames.length) {
+              // 繼續播放下一張
+              this.customerImageCarouselTimer = this.time.delayedCall(frameDuration, nextFrame);
+            } else {
+              // 已播放完所有 5 張，等待 3 秒後重新開始
+              this.customerImagePauseTimer = this.time.delayedCall(3000, () => {
+                // 重新啟動輪播
+                if (this.customerImage && !this.isGameOver) {
+                  currentFrameIndex = 0;
+                  nextFrame();
+                }
+              });
+            }
+          };
+
+          // 開始輪播（先顯示 default_01）
+          currentFrameIndex = 0;
+          nextFrame();
+        }
+      }
+    }
 
   // ===== 計算瞄準角度（從發射器到滑鼠）=====
   getAimAngle() {
