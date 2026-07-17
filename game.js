@@ -2062,7 +2062,7 @@ class GameScene extends Phaser.Scene {
       }
 
       // 監聽 GameScene 的 shutdown 與 destroy 事件
-      this.events.on('shutdown', () => {
+      this.events.once('shutdown', () => {
         // 場景關閉時清理
         if (this.bgmSound) {
           if (this.bgmSound.isPlaying) {
@@ -2112,7 +2112,7 @@ class GameScene extends Phaser.Scene {
         this.togglePause();
       });
       
-      this.events.on('destroy', () => {
+      this.events.once('destroy', () => {
         // 場景銷毀時完全清理
         if (this.bgmSound) {
           if (this.bgmSound.isPlaying) {
