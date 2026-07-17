@@ -1166,7 +1166,12 @@ class GameScene extends Phaser.Scene {
       // 只有在生氣或傷心時才顯示立繪
       if (messageType === 'angry' || messageType === 'sad') {
         this.notificationImage = this.add.image(0, 0, emotionImageKey).setAlpha(0).setDepth(20)
-        this.notificationImage.setDisplaySize(115, 137) // 固定寬高
+        // 顧客 default 圖片固定為 setDisplaySize(57, 68)
+        if (emotionImageKey.includes("default")) {
+          this.notificationImage.setDisplaySize(57, 68);
+        } else {
+          this.notificationImage.setDisplaySize(115, 137); // 固定寬高
+        }
       } else {
         this.notificationImage = null // 不顯示立繪時設為 null
       }
@@ -3683,19 +3688,23 @@ class GameScene extends Phaser.Scene {
         this.customerImage = this.add.image(0, 0, imageKey); // 圖片原點為 container 中心
         this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
 
-        // 計算縮放比例
-        const targetWidth = 57;
-        const targetHeight = 68;
-        const originalWidth = this.customerImage.width;
-        const originalHeight = this.customerImage.height;
+        if (imageKey.includes("default")) { // Check if it's a default customer image
+          this.customerImage.setDisplaySize(57, 68);
+        } else {
+          // Keep the existing logic for other images
+          const targetWidth = 57;
+          const targetHeight = 68;
+          const originalWidth = this.customerImage.width;
+          const originalHeight = this.customerImage.height;
 
-        let scale = 1;
-        if (originalWidth > targetWidth || originalHeight > targetHeight) {
-          const scaleX = targetWidth / originalWidth;
-          const scaleY = targetHeight / originalHeight;
-          scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
+          let scale = 1;
+          if (originalWidth > targetWidth || originalHeight > targetHeight) {
+            const scaleX = targetWidth / originalWidth;
+            const scaleY = targetHeight / originalHeight;
+            scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
+          }
+          this.customerImage.setScale(scale);
         }
-        this.customerImage.setScale(scale);
         this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
         this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
 
