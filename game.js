@@ -2630,7 +2630,8 @@ class GameScene extends Phaser.Scene {
         contentContainer: contentContainer,
         ingredientGroup: ingredientGroup,
         nameText: nameText,
-        countText: countText
+        countText: countText,
+        doneOverlay: null
       });
       this.taskCardContainers.push(contentContainer); // 儲存容器引用
 
@@ -3026,11 +3027,15 @@ class GameScene extends Phaser.Scene {
     const container = this.taskCardContainers[cardIndex];
     if (!container) return;
 
-    // 將背景圖切換為 ui_order_done
-    const cardBg = this.taskCards[cardIndex].cardBg;
-    if (cardBg) {
-      cardBg.setTexture('ui_order_done');
+    // 創建 ui_order_done.png 作為完成印章，疊加在最上層
+    if (!taskCardData.doneOverlay) {
+      taskCardData.doneOverlay = this.add.image(0, 0, 'ui_order_done') // 初始隱藏
+        .setDisplaySize(cardBg.displayWidth, cardBg.displayHeight)
+        .setDepth(10) // 確保高於所有內容
+        .setVisible(false);
+      container.add(taskCardData.doneOverlay);
     }
+    taskCardData.doneOverlay.setVisible(true);
 
     // 卡片放大縮小動畫
     this.tweens.add({
@@ -3091,21 +3096,26 @@ class GameScene extends Phaser.Scene {
           taskCardData.countText.setText(`${order.progress}/${order.required}`);
 
           // 根據任務完成狀態設定文字顏色
-          const textColor = order.progress >= order.required ? '#FFFFFF' : '#46260a';
-          taskCardData.nameText.setColor(textColor);
-          taskCardData.countText.setColor(textColor);
+          // 完成後不再將文字顏色改成白色，所有文字請維持目前未完成時的顏色即可。
+          // 保持文字顏色為原始的 #46260a
+          taskCardData.nameText.setColor('#46260a');
+          taskCardData.countText.setColor('#46260a');
 
         // 處理任務卡底圖和完成動畫
         if (order.progress >= order.required) {
           if (!this.taskCardDoneStatus[i]) { // 只有第一次完成時播放動畫
             this.playTaskCardCompleteAnimation(i);
           }
-        } else {
-          // 未完成的卡片底圖應為 ui_order_card
-          if (taskCardData.cardBg.texture.key !== 'ui_order_card') {
-            taskCardData.cardBg.setTexture('ui_order_card');
-            this.taskCardDoneStatus[i] = false; // 重設播放狀態，確保下次完成仍可播放
+          if (taskCardData.doneOverlay) {
+            taskCardData.doneOverlay.setVisible(true);
           }
+        } else {
+          // 未完成時隱藏 ui_order_done，並確保 cardBg 仍是 ui_order_card
+          if (taskCardData.doneOverlay) {
+            taskCardData.doneOverlay.setVisible(false);
+          }
+          // 由於 ui_order_card 不再被替換，所以這裡不需要 setTexture
+          this.taskCardDoneStatus[i] = false; // 重設播放狀態，確保下次完成仍可播放
         }
 
         // 清空並重新添加食材圖片和加號
