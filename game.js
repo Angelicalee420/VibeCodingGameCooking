@@ -678,19 +678,19 @@ class IntroScene extends Phaser.Scene {
     // 綁定跳過按鈕事件
     this.skipButtonPointerDownHandler = () => this.skipIntro();
     this.skipButtonPointerOverHandler = () => {
-      // 不操作 CustomCursor
-      // 不呼叫 setHoverState()
-      // 只維持 DOM 按鈕的系統 pointer 游標
+      this.skipButtonDOM.style.transition = 'transform 120ms ease-out, opacity 120ms ease-out';
+      this.skipButtonDOM.style.transform = 'scale(1.08) translateY(-1px)';
+      this.skipButtonDOM.style.opacity = '0.92';
     };
     this.skipButtonPointerOutHandler = () => {
-      // 不操作 CustomCursor
-      // 不呼叫 setVisible()
-      // 不需要修改 Canvas 游標
-      // 離開 DOM 按鈕後，由原本 Phaser Canvas 的自訂游標流程自然恢復
+      this.skipButtonDOM.style.transition = 'transform 120ms ease-out, opacity 120ms ease-out';
+      this.skipButtonDOM.style.transform = 'scale(1) translateY(0)';
+      this.skipButtonDOM.style.opacity = '1';
     };
 
     this.skipButtonDOM.addEventListener('pointerdown', this.skipButtonPointerDownHandler);
-    // 移除 pointerover 和 pointerout 事件綁定
+    this.skipButtonDOM.addEventListener('pointerover', this.skipButtonPointerOverHandler);
+    this.skipButtonDOM.addEventListener('pointerout', this.skipButtonPointerOutHandler);
 
     // 播放背景音樂
     this.transformSound = this.sound.add('transform', { volume: 0.5, loop: false })
