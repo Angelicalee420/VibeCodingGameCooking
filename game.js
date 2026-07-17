@@ -727,7 +727,9 @@ class IntroScene extends Phaser.Scene {
     // 檢查音訊是否能播放，並設定安全備援
       // M9-5: transform.wav 保持正常播放，音效播放完成仍可呼叫 transitionToStartScene()
       this.transformSound.once('complete', () => {
-        this.transitionToStartScene();
+        // 移除 transformSound complete 事件中的場景切換。
+        // 音效播放完成時，不可呼叫 transitionToStartScene()
+        // 場景切換現在由 fallbackTimer (4000ms) 或玩家按下 Skip 處理。
       });
 
       // 處理音訊播放失敗的情況
