@@ -1214,8 +1214,9 @@ class GameScene extends Phaser.Scene {
 
     // 舊版顏色（保留相容性）
     // 是否允許發射/交換
-    this.canShoot = true
-    this.canSwap = true
+     this.canShoot = true
+     this.canSwap = true
+     this.startCurrentBubbleIdleAnimation();
 
 
     // 泡泡圖形物件引用
@@ -4513,8 +4514,9 @@ class GameScene extends Phaser.Scene {
            // 5. 允許再次發射
            this.currentBubbleSprite.setVisible(true)
            this.updateCurrentBubble()
-           this.canShoot = true
-           this.canSwap = true
+        this.canShoot = true
+        this.canSwap = true
+        this.startCurrentBubbleIdleAnimation();
            this.startCurrentBubbleIdleAnimation();
            
            // 檢查盤面清空獎勵（所有動畫結束後）
