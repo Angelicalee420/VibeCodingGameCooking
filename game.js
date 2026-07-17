@@ -348,6 +348,7 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('chef_idle_01', 'assets/images/chef_idle_01.png')
     this.load.image('chef_idle_02', 'assets/images/chef_idle_02.png')
     this.load.image('chef_idle_03', 'assets/images/chef_idle_03.png')
+    this.load.image('chef_idle_04', 'assets/images/chef_idle_04.png')
     
     this.load.image('customer_01', 'assets/images/customer_01.png')
     this.load.image('customer_01_angry', 'assets/images/customer_01_angry.png')
@@ -1390,9 +1391,14 @@ class GameScene extends Phaser.Scene {
          this.hasPlayedCurrentCustomerFailSound = false
 
 
-         // 重設盤面清空獎勵狀態
-        this.isBoardClearRewardTriggered = false
-      }
+          // 重設盤面清空獎勵狀態
+         this.isBoardClearRewardTriggered = false
+
+         // 重啟廚師待機動畫（從 chef_idle_01 開始）
+         if (this.chefSprite) {
+           this.startChefIdleAnimation()
+         }
+       }
 
     // ===== 顯示客户通知訊息 =====
     showCustomerNotification(messageType) {
@@ -2038,6 +2044,10 @@ class GameScene extends Phaser.Scene {
         }
         console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
 
+        // 清除廚師動畫 Timer
+        this.clearChefAnimationTimers()
+        console.log('GameScene shutdown: 廚師動畫 Timer 已清除')
+
         // 銷毀自訂游標
         if (this.customCursor) {
           this.customCursor.destroy();
@@ -2077,6 +2087,10 @@ class GameScene extends Phaser.Scene {
           this.bgmSound = null
         }
         console.log('GameScene destroy: bgm_game_normal 已完全移除')
+
+        // 清除廚師動畫 Timer
+        this.clearChefAnimationTimers()
+        console.log('GameScene destroy: 廚師動畫 Timer 已完全清除')
 
         // 移除 ESC 鍵盤監聽，避免重新開始遊戲後累積多組鍵盤事件
         if (this.escKey) {
@@ -2151,26 +2165,16 @@ class GameScene extends Phaser.Scene {
     // this.add.text(10, 528, '發射區', { fontSize: '12px', color: '#e74c3c', fontFamily: 'Arial' }) // M11-4: 隱藏發射區文字
 
     // 小廚師圖片 (M11-4)
-    // 廚師圖像 (靜態替換為動畫)
-    if (!this.anims.exists('chef_idle')) {
-      this.anims.create({
-        key: 'chef_idle',
-        frames: [
-          { key: 'chef_idle_01' },
-          { key: 'chef_idle_02' },
-          { key: 'chef_idle_03' }
-        ],
-        frameRate: 7, // 每秒 7 幀
-        repeat: -1 // 無限循環
-      });
-    }
+    // 廚師圖像 (使用 Timer 控制的自訂動畫)
     const chefX = 210; // Original chefX
     const chefY = 525; // Original chefY
-    const chef = this.add.sprite(chefX, chefY, 'chef_idle_01');
-    chef.play('chef_idle');
-    chef.setDisplaySize(90, 123); // Original display size
-    chef.setOrigin(0.5); // Original origin
-    chef.setDepth(1); // Original depth
+    this.chefSprite = this.add.image(chefX, chefY, 'chef_idle_01');
+    this.chefSprite.setDisplaySize(90, 123); // Original display size
+    this.chefSprite.setOrigin(0.5); // Original origin
+    this.chefSprite.setDepth(1); // Original depth
+    
+    // 啟動廚師待機動畫邏輯
+    this.startChefIdleAnimation();
 
     // 鍋子（發射器）圖片 (M11-4)
     this.add.image(LAUNCHER_X, LAUNCHER_Y - 10, 'pot_launcher').setDisplaySize(112, 70).setOrigin(0.5).setDepth(1);
@@ -3436,9 +3440,50 @@ class GameScene extends Phaser.Scene {
        // 如果沒有活躍的卡片，直接重設
        this.performCustomerAndOrderReset();
      }
-   }
+    }
 
-   // ===== 清除廚師動畫所有計時器 =====
+    // ===== 廚師待機動畫 (Timer 控制) =====
+    startChefIdleAnimation() {
+      // 清除舊 Timer
+      if (this.chefAnimationTimer) {
+        this.chefAnimationTimer.remove();
+        this.chefAnimationTimer = null;
+      }
+
+      // 動畫序列定義
+      // 播放順序: 01 → 02 → 03 → 04 → 停留3秒 → 03 → 02 → 01 → 停留3秒 → 重複
+      const animationSequence = [
+        { texture: 'chef_idle_01', duration: 150 },
+        { texture: 'chef_idle_02', duration: 150 },
+        { texture: 'chef_idle_03', duration: 150 },
+        { texture: 'chef_idle_04', duration: 150 },
+        { texture: 'chef_idle_04', duration: 3000 }, // 停留 3 秒
+        { texture: 'chef_idle_03', duration: 150 },
+        { texture: 'chef_idle_02', duration: 150 },
+        { texture: 'chef_idle_01', duration: 150 },
+        { texture: 'chef_idle_01', duration: 3000 }  // 停留 3 秒
+      ];
+
+      let currentFrameIndex = 0;
+
+      const playNextFrame = () => {
+        if (!this.chefSprite || !this.chefSprite.active) {
+          return; // 如果 sprite 已銷毀或不活躍，停止動畫
+        }
+
+        const frameData = animationSequence[currentFrameIndex];
+        this.chefSprite.setTexture(frameData.texture);
+
+        currentFrameIndex = (currentFrameIndex + 1) % animationSequence.length;
+
+        this.chefAnimationTimer = this.time.delayedCall(frameData.duration, playNextFrame);
+      };
+
+      // 啟動第一幀
+      playNextFrame();
+    }
+
+    // ===== 清除廚師動畫所有計時器 =====
     clearChefAnimationTimers() {
       if (this.chefAnimationTimer) {
         this.chefAnimationTimer.remove();
