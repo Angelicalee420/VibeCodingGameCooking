@@ -2838,7 +2838,30 @@ class GameScene extends Phaser.Scene {
             case 5: maxPossible = 8; break; // 5 張任務：最高 8 份
             default: maxPossible = this.currentOrders.length * 2 + 1; break; // 其他情況保持不變
           }
-          totalRequiredAmount = Phaser.Math.Between(minRequired, maxPossible);
+          let minAmount, maxAmount;
+          switch (numOrders) {
+            case 2:
+              minAmount = 2;
+              maxAmount = 3;
+              break;
+            case 3:
+              minAmount = 3;
+              maxAmount = 4;
+              break;
+            case 4:
+              minAmount = 4;
+              maxAmount = 6;
+              break;
+            case 5:
+              minAmount = 5;
+              maxAmount = 8;
+              break;
+            default:
+              minAmount = minRequired;
+              maxAmount = maxPossible;
+              break;
+          }
+          totalRequiredAmount = Phaser.Math.Between(minAmount, maxAmount);
         }
        
        // 分配規則
