@@ -1062,11 +1062,23 @@ class GameScene extends Phaser.Scene {
      this.isCustomerTransitioning = false
      this.currentTopRowOffsetDirection = 0 // 重設為初始狀態
 
-     // 重設任務卡動畫相關狀態
-     this.taskCardContainers = []
-     this.taskCardOriginalPositions = []
-     this.taskCardDoneStatus = []
-     this.nextCustomerInfo = null
+      // 重設任務卡動畫相關狀態
+      this.taskCardContainers.forEach(container => container.destroy());
+      this.taskCardContainers = []
+
+      // 銷毀所有任務卡的 doneStamp
+      if (this.taskCards) {
+        this.taskCards.forEach(cardData => {
+          if (cardData.doneStamp) {
+            cardData.doneStamp.destroy();
+            cardData.doneStamp = null;
+          }
+        });
+      }
+      this.taskCards = []; // 清空 taskCards 陣列
+      this.taskCardOriginalPositions = []
+      this.taskCardDoneStatus = []
+      this.nextCustomerInfo = null
 
        // 本局遊玩時間相關
      this.sessionSeconds = 0 // 重設為 0
@@ -3026,10 +3038,29 @@ class GameScene extends Phaser.Scene {
     const container = this.taskCardContainers[cardIndex];
     if (!container) return;
 
-    // 將背景圖切換為 ui_order_done
     const cardBg = this.taskCards[cardIndex].cardBg;
     if (cardBg) {
-      cardBg.setTexture('ui_order_done');
+      // 添加 ui_order_done.png 作為印章，不替換原有的 cardBg 紋理
+      const doneStamp = this.add.image(cardBg.x, cardBg.y, 'ui_order_done');
+      doneStamp.setDepth(cardBg.depth + 10); // 確保在卡片上層，並高於其他元素
+      doneStamp.setScale(1.5); // 初始放大
+      doneStamp.setAlpha(0); // 初始透明
+      // 將 doneStamp 的引用儲存起來，方便後續管理和銷毀
+      this.taskCards[cardIndex].doneStamp = doneStamp;
+
+      // 印章動畫：從放大透明到正常大小不透明，並帶有輕微彈跳
+      this.tweens.add({
+        targets: doneStamp,
+        scaleX: 1, // 恢復正常大小
+        scaleY: 1, // 恢復正常大小
+        alpha: 1, // 完全不透明
+        ease: 'Back.easeOut', // 彈跳效果
+        duration: 400,
+        onComplete: () => {
+          // 完成後可以考慮播放一個音效
+          this.playSfx('reward_effect'); // 假設有一個獎勵音效
+        }
+      });
     }
 
     // 卡片放大縮小動畫
@@ -3095,18 +3126,23 @@ class GameScene extends Phaser.Scene {
           taskCardData.nameText.setColor(textColor);
           taskCardData.countText.setColor(textColor);
 
-        // 處理任務卡底圖和完成動畫
-        if (order.progress >= order.required) {
-          if (!this.taskCardDoneStatus[i]) { // 只有第一次完成時播放動畫
-            this.playTaskCardCompleteAnimation(i);
-          }
-        } else {
-          // 未完成的卡片底圖應為 ui_order_card
-          if (taskCardData.cardBg.texture.key !== 'ui_order_card') {
-            taskCardData.cardBg.setTexture('ui_order_card');
+          // 處理任務卡底圖和完成動畫
+          if (order.progress >= order.required) {
+            if (!this.taskCardDoneStatus[i]) { // 只有第一次完成時播放動畫
+              this.playTaskCardCompleteAnimation(i);
+            }
+          } else {
+            // 如果任務卡之前有完成印章，現在未完成，則銷毀印章
+            if (taskCardData.doneStamp) {
+              taskCardData.doneStamp.destroy();
+              taskCardData.doneStamp = null;
+            }
+            // 未完成的卡片底圖應為 ui_order_card (如果之前被改過的話，現在改回)
+            if (taskCardData.cardBg.texture.key !== 'ui_order_card') {
+              taskCardData.cardBg.setTexture('ui_order_card');
+            }
             this.taskCardDoneStatus[i] = false; // 重設播放狀態，確保下次完成仍可播放
           }
-        }
 
         // 清空並重新添加食材圖片和加號
         taskCardData.ingredientGroup.removeAll(true);
