@@ -2602,7 +2602,6 @@ class GameScene extends Phaser.Scene {
            this.tweens.add({
              targets: element,
              scale: 1.08,
-             alpha: 1,
              duration: 120,
              ease: 'Back.easeOut'
            })
@@ -2614,7 +2613,6 @@ class GameScene extends Phaser.Scene {
            this.tweens.add({
              targets: element,
              scale: 1,
-             alpha: 1,
              duration: 120,
              ease: 'Back.easeOut'
            })
