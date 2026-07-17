@@ -1964,11 +1964,8 @@ class GameScene extends Phaser.Scene {
       console.warn('Custom cursor textures not found. Using default system cursor.');
     }
 
-     // 重設所有遊戲狀態
+      // 重設所有遊戲狀態
      this.resetGameState()
-
-      // 初始化 HUD 階段顯示
-      this.updateLevelHUD()
 
        // ===== 啟動背景音樂 (在狀態重設後) =====
        // 停止並移除所有開始場景的 bgm_title 實例
