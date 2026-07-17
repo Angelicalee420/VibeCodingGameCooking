@@ -1348,6 +1348,19 @@ class GameScene extends Phaser.Scene {
      // 火焰動畫相關屬性
      this.fireAnimationTimer = null; // 火焰動畫計時器引用
      this.fireSprite = null; // 火焰 sprite 引用
+     this.fireAnimationSequence = [ // 火焰動畫序列定義
+       { texture: 'fire_01', duration: 100 },
+       { texture: 'fire_02', duration: 100 },
+       { texture: 'fire_03', duration: 100 },
+       { texture: 'fire_04', duration: 100 },
+       { texture: 'fire_05', duration: 100 },
+       { texture: 'fire_06', duration: 100 },
+       { texture: 'fire_07', duration: 100 },
+       { texture: 'fire_08', duration: 100 },
+       { texture: 'fire_09', duration: 100 },
+       { texture: 'fire_10', duration: 3000 } // 停留 3 秒
+     ];
+     this.currentFireFrameIndex = 0; // 當前火焰動畫幀索引
      }
 
     // ===== 重設所有遊戲狀態 =====
@@ -1410,30 +1423,11 @@ class GameScene extends Phaser.Scene {
          this.hasPlayedCurrentCustomerFailSound = false
 
 
-           // 重設盤面清空獎勵狀態
-          this.isBoardClearRewardTriggered = false
+           // 重啟廚師待機動畫（從 chef_idle_01 開始）
+           if (this.chefSprite) {
 
-          // 重設火焰動畫計時器，重新開始遊戲時重新播放
-          if (this.fireAnimationTimer) {
-            this.fireAnimationTimer.remove(false);
-            this.fireAnimationTimer = null;
-          }
-          // 重新啟動火焰動畫（從 fire_01 開始）
-          if (this.fireSprite) {
-            this.fireSprite.setTexture('fire_01');
-            // 延遲後啟動動畫
-            this.time.delayedCall(50, () => {
-              if (this.fireSprite && this.fireSprite.active) {
-                this.startFireAnimation();
-              }
-            });
-          }
-
-          // 重啟廚師待機動畫（從 chef_idle_01 開始）
-          if (this.chefSprite) {
-
-          }
-       }
+           }
+        }
 
     // ===== 顯示客户通知訊息 =====
     showCustomerNotification(messageType) {
@@ -2083,9 +2077,9 @@ class GameScene extends Phaser.Scene {
          this.clearChefAnimationTimers()
          console.log('GameScene shutdown: 廚師動畫 Timer 已清除')
 
-         // 清除火焰動畫 Timer
-         this.clearFireAnimationTimers()
-         console.log('GameScene shutdown: 火焰動畫 Timer 已清除')
+          // 清除火焰動畫 Timer
+          this.destroyFireAnimation()
+          console.log('GameScene shutdown: 火焰動畫 Timer 已清除')
 
         // 銷毀自訂游標
         if (this.customCursor) {
@@ -2133,9 +2127,9 @@ class GameScene extends Phaser.Scene {
          this.clearChefAnimationTimers()
          console.log('GameScene destroy: 廚師動畫 Timer 已完全清除')
 
-         // 清除火焰動畫 Timer
-         this.clearFireAnimationTimers()
-         console.log('GameScene destroy: 火焰動畫 Timer 已完全清除')
+          // 清除火焰動畫 Timer
+          this.destroyFireAnimation()
+          console.log('GameScene destroy: 火焰動畫 Timer 已完全清除')
 
         // 移除 ESC 鍵盤監聽，避免重新開始遊戲後累積多組鍵盤事件
         if (this.escKey) {
@@ -3557,44 +3551,33 @@ class GameScene extends Phaser.Scene {
      }
 
      // ===== 火焰動畫系統 =====
-     // 啟動火焰動畫
-     startFireAnimation() {
-       // 清除舊 Timer
-       this.clearFireAnimationTimers();
+      // 啟動火焰動畫
+      startFireAnimation() {
+        // 如果 fireAnimationTimer 存在，移除舊的 Timer
+        if (this.fireAnimationTimer) {
+          this.fireAnimationTimer.remove();
+          this.fireAnimationTimer = null;
+        }
 
-       // 火焰動畫序列定義
-       // 播放順序: fire_01→02→03→04→05→06→07→08→09→10(停留3秒)→重複
-       const fireAnimationSequence = [
-         { texture: 'fire_01', duration: 100 },
-         { texture: 'fire_02', duration: 100 },
-         { texture: 'fire_03', duration: 100 },
-         { texture: 'fire_04', duration: 100 },
-         { texture: 'fire_05', duration: 100 },
-         { texture: 'fire_06', duration: 100 },
-         { texture: 'fire_07', duration: 100 },
-         { texture: 'fire_08', duration: 100 },
-         { texture: 'fire_09', duration: 100 },
-         { texture: 'fire_10', duration: 3000 } // 停留 3 秒
-       ];
+        // 重設當前幀索引
+        this.currentFireFrameIndex = 0;
 
-       let currentFrameIndex = 0;
+        const playNextFrame = () => {
+          if (!this.fireSprite || !this.fireSprite.active) {
+            return; // 如果 sprite 已銷毀或不活躍，停止動畫
+          }
 
-       const playNextFrame = () => {
-         if (!this.fireSprite || !this.fireSprite.active) {
-           return; // 如果 sprite 已銷毀或不活躍，停止動畫
-         }
+          const frameData = this.fireAnimationSequence[this.currentFireFrameIndex];
+          this.fireSprite.setTexture(frameData.texture);
 
-         const frameData = fireAnimationSequence[currentFrameIndex];
-         this.fireSprite.setTexture(frameData.texture);
+          this.currentFireFrameIndex = (this.currentFireFrameIndex + 1) % this.fireAnimationSequence.length;
 
-         currentFrameIndex = (currentFrameIndex + 1) % fireAnimationSequence.length;
+          this.fireAnimationTimer = this.time.delayedCall(frameData.duration, playNextFrame);
+        };
 
-         this.fireAnimationTimer = this.time.delayedCall(frameData.duration, playNextFrame);
-       };
-
-       // 啟動第一幀
-       playNextFrame();
-     }
+        // 啟動第一幀
+        playNextFrame();
+      }
 
      // 停止火焰動畫
      stopFireAnimation() {
@@ -3608,17 +3591,25 @@ class GameScene extends Phaser.Scene {
        }
      }
 
-     // ===== 清除火焰動畫所有計時器 =====
-     clearFireAnimationTimers() {
-       if (this.fireAnimationTimer) {
-         this.fireAnimationTimer.remove();
-         this.fireAnimationTimer = null;
-       }
-       if (this.fireSprite) {
-         this.fireSprite.destroy(); // 完全銷毀 Sprite
-         this.fireSprite = null; // 清空引用
-       }
-     }
+      // ===== 清除火焰動畫所有計時器 (只清除 Timer，不銷毀 Sprite) =====
+      clearFireAnimationTimers() {
+        if (this.fireAnimationTimer) {
+          this.fireAnimationTimer.remove();
+          this.fireAnimationTimer = null;
+        }
+      }
+
+      // ===== 銷毀火焰動畫相關資源 (停止 Timer 並銷毀 Sprite) =====
+      destroyFireAnimation() {
+        if (this.fireAnimationTimer) {
+          this.fireAnimationTimer.remove();
+          this.fireAnimationTimer = null;
+        }
+        if (this.fireSprite) {
+          this.fireSprite.destroy();
+          this.fireSprite = null;
+        }
+      }
 
   // 執行顧客和訂單的實際重設邏輯
   performCustomerAndOrderReset() {
