@@ -5215,27 +5215,34 @@ class GameScene extends Phaser.Scene {
       chefSprite.setDepth(21)
       chefSprite.setOrigin(0.5)
 
-      // 廚師動畫循環：循環每個幀 80ms，停留 3 秒後重複
+       // 廚師動畫循環：循環每個幀 80ms，停留 3 秒後重複
+       let chefAnimationTimer = null
+       let chefPauseTimer = null
+
+      const playNextFrame = () => {
+        if (currentChefFrameIndex < chefFrames.length) {
+          chefSprite.setTexture(chefFrames[currentChefFrameIndex])
+          currentChefFrameIndex++
+          chefAnimationTimer = this.time.delayedCall(80, playNextFrame, [], this)
+        } else {
+          // 動畫播放完成，停留 3 秒
+          currentChefFrameIndex = 0 // 重設幀索引以便下次循環
+          chefPauseTimer = this.time.delayedCall(3000, animateChef, [], this)
+        }
+      }
+
       const animateChef = () => {
-        // 播放動畫序列
-        let frameIndex = 0
-        const frameInterval = this.time.addEvent({
-          delay: 80,
-          callback: () => {
-            if (frameIndex < chefFrames.length) {
-              chefSprite.setTexture(chefFrames[frameIndex])
-              frameIndex++
-            } else {
-              // 動畫播放完成，停留 3 秒
-              frameInterval.remove()
-              this.time.delayedCall(3000, () => {
-                // 3 秒後重複動畫
-                animateChef()
-              })
-            }
-          },
-          repeat: chefFrames.length - 1
-        })
+        // 清除之前的計時器，避免重複
+        if (chefAnimationTimer) {
+          chefAnimationTimer.remove()
+          chefAnimationTimer = null
+        }
+        if (chefPauseTimer) {
+          chefPauseTimer.remove()
+          chefPauseTimer = null
+        }
+        currentChefFrameIndex = 0 // 確保每次動畫開始都從第一幀開始
+        playNextFrame()
       }
       animateChef()
 
