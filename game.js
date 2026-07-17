@@ -304,17 +304,21 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('chef_idle_02', 'assets/images/chef_idle_02.png')
     this.load.image('chef_idle_03', 'assets/images/chef_idle_03.png')
     
-    // 載入 customer_XX_default_YY.png 動畫幀
-    for (let i = 1; i <= 5; i++) {
-      for (let j = 1; j <= 5; j++) {
-        this.load.image(`customer_0${i}_default_0${j}`, `assets/images/customer_0${i}_default_0${j}.png`);
-      }
-    }
-    // 載入 customer_XX_angry.png 和 customer_XX_sad.png
-    for (let i = 1; i <= 5; i++) {
-      this.load.image(`customer_0${i}_angry`, `assets/images/customer_0${i}_angry.png`);
-      this.load.image(`customer_0${i}_sad`, `assets/images/customer_0${i}_sad.png`);
-    }
+    this.load.image('customer_01', 'assets/images/customer_01.png')
+    this.load.image('customer_01_angry', 'assets/images/customer_01_angry.png')
+    this.load.image('customer_01_sad', 'assets/images/customer_01_sad.png')
+    this.load.image('customer_02', 'assets/images/customer_02.png')
+    this.load.image('customer_02_angry', 'assets/images/customer_02_angry.png')
+    this.load.image('customer_02_sad', 'assets/images/customer_02_sad.png')
+    this.load.image('customer_03', 'assets/images/customer_03.png')
+    this.load.image('customer_03_angry', 'assets/images/customer_03_angry.png')
+    this.load.image('customer_03_sad', 'assets/images/customer_03_sad.png')
+    this.load.image('customer_04', 'assets/images/customer_04.png')
+    this.load.image('customer_04_angry', 'assets/images/customer_04_angry.png')
+    this.load.image('customer_04_sad', 'assets/images/customer_04_sad.png')
+    this.load.image('customer_05', 'assets/images/customer_05.png')
+    this.load.image('customer_05_angry', 'assets/images/customer_05_angry.png')
+    this.load.image('customer_05_sad', 'assets/images/customer_05_sad.png')
 
     this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
     this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
@@ -415,27 +419,6 @@ class LoadingScene extends Phaser.Scene {
       this.progressBarFill.fillStyle(0xFFA500, 1)
       this.progressBarFill.fillRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
       this.chefRunner.x = progressBarX + progressBarWidth / 2 - 30 // 將廚師移動到最右端
-
-      // 建立顧客正常狀態動畫
-      for (let i = 1; i <= 5; i++) {
-        const customerId = `customer_0${i}`;
-        const animKey = `${customerId}_default`;
-        const frames = [];
-        for (let j = 1; j <= 5; j++) {
-          frames.push({ key: `${customerId}_default_0${j}` });
-        }
-
-        this.anims.create({
-          key: animKey,
-          frames: frames,
-          frameRate: 6, // 150-200ms per frame -> 5 frames * 200ms = 1000ms = 1 second. 5 frames/second = frameRate of 5.  Let's try 6 frames per second as a starting point. Adjust as needed.
-          repeat: 0, // 動畫本身只播放一次，循環邏輯在 Sprite 上處理
-          hideOnComplete: false // 播放完畢不隱藏
-        });
-
-        // 設置每個動畫的自定義循環事件
-
-      }
 
       // 停留 200ms 後進入 IntroScene
       this.time.delayedCall(200, () => {
@@ -1051,12 +1034,11 @@ class GameScene extends Phaser.Scene {
           this.taskCardOriginalPositions = [] // 儲存任務卡原始位置
           this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
           this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
-    this.customerIdleDelayEvent = null; // 新增：顧客待機動畫的延遲事件
+          this.customCursor = null; // 新增自訂游標實例
         }
 
     // ===== 重設所有遊戲狀態 =====
    resetGameState() {
-     this.clearCustomerIdleDelayEvent(); // 重設遊戲狀態時清除顧客動畫延遲事件
      this.currentBubbleType = 'rice'
      this.nextBubbleType = 'meat'
      this.canShoot = true
@@ -1730,7 +1712,6 @@ class GameScene extends Phaser.Scene {
 
       // 監聽 GameScene 的 shutdown 與 destroy 事件
       this.events.on('shutdown', () => {
-        this.clearCustomerIdleDelayEvent(); // 清除顧客動畫延遲事件
         // 場景關閉時清理
         if (this.bgmSound) {
           if (this.bgmSound.isPlaying) {
@@ -1771,7 +1752,6 @@ class GameScene extends Phaser.Scene {
       });
       
       this.events.on('destroy', () => {
-        this.clearCustomerIdleDelayEvent(); // 清除顧客動畫延遲事件
         // 場景銷毀時完全清理
         if (this.bgmSound) {
           if (this.bgmSound.isPlaying) {
@@ -3629,82 +3609,39 @@ class GameScene extends Phaser.Scene {
 
   // ===== 更新顧客圖片顯示 =====
    updateCustomerImage(customerId, emotion = 'normal') {
-     // 確保在切換顧客或情緒時清除舊的延遲事件
-     this.clearCustomerIdleDelayEvent();
-
-     // 如果有舊的 customerImage，先銷毀
+     // 移除舊的顧客圖片
      if (this.customerImage) {
        this.customerImage.destroy();
        this.customerImage = null;
      }
 
-     // 檢查 customerImageContainer 是否存在，如果不存在則創建
-     if (!this.customerImageContainer) {
-       this.customerImageContainer = this.add.container(695, 120); // 確保位置在右上角
-       this.customerImageContainer.setDepth(10);
+     let imageKey = customerId;
+     if (emotion === 'angry') {
+       imageKey = `${customerId}_angry`;
+     } else if (emotion === 'sad') {
+       imageKey = `${customerId}_sad`;
      }
 
-     const container = this.customerImageContainer;
-     container.removeAll(true); // 清除容器內所有舊的內容
+     // 建立新的顧客圖片
+     if (customerId && this.textures.exists(imageKey)) {
+       this.customerImage = this.add.image(0, 0, imageKey); // 圖片原點為 container 中心
+       this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
 
-     // 預設圖片路徑
-     let imageKey = `${customerId}_default_01`; // 正常情況下的預設第一幀
+       // 計算縮放比例
+       const targetWidth = 57;
+       const targetHeight = 68;
+       const originalWidth = this.customerImage.width;
+       const originalHeight = this.customerImage.height;
 
-     if (emotion === 'angry' || emotion === 'sad') {
-       // angry 或 sad 時，只顯示單張圖片，不播放動畫
-       imageKey = `${customerId}_${emotion}`;
-       this.customerImage = this.add.image(0, 0, imageKey);
-       // 清除 default 動畫的等待事件
-       this.clearCustomerIdleDelayEvent();
-
-     } else {
-       // 正常狀態 (normal, happy 或未傳入 emotion)
-       // 建立 Sprite 並播放 default 動畫
-       this.customerImage = this.add.sprite(0, 0, imageKey); // 使用 default_01 作為初始幀
-
-       const animKey = `${customerId}_default`;
-       if (this.anims.exists(animKey)) {
-         this.customerImage.play(animKey);
-
-         // 綁定動畫完成事件到 Sprite 上
-         this.customerImage.on('animationcomplete', (animation, frame) => {
-           // 確保是 default 動畫完成，並且是最後一幀
-           if (animation.key === animKey && frame.index === animation.frames.length - 1) {
-             // 播放完後停留在 default_05
-             this.customerImage.anims.stop(); // 停止動畫
-             this.customerImage.setFrame(`${customerId}_default_05`); // 停留在最後一幀
-
-             // 安排 5 秒延遲再次播放
-             this.customerIdleDelayEvent = this.time.delayedCall(5000, () => {
-               // 檢查 customerImage 仍存在、仍是目前這位顧客、且目前不是 angry 或 sad
-               if (this.customerImage &&
-                   this.currentCustomer &&
-                   this.currentCustomer.id === customerId &&
-                   this.currentEmotion !== 'angry' &&
-                   this.currentEmotion !== 'sad') {
-                 this.customerImage.anims.restart(); // 從頭播放
-                 this.customerImage.play(animKey);
-               }
-             }, [], this);
-           }
-         }, this);
-       } else {
-         console.warn(`Animation ${animKey} does not exist.`);
+       let scale = 1;
+       if (originalWidth > targetWidth || originalHeight > targetHeight) {
+         const scaleX = targetWidth / originalWidth;
+         const scaleY = targetHeight / originalHeight;
+         scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
        }
-     }
-
-     if (this.customerImage) {
-       this.customerImage.setOrigin(0.5, 1); // 設置原點在圖片底部中央
-       this.customerImage.setDisplaySize(57, 68); // 固定顧客顯示大小
-       container.add(this.customerImage);
-     }
-   }
-
-   // ===== 清除顧客動畫延遲事件 =====
-   clearCustomerIdleDelayEvent() {
-     if (this.customerIdleDelayEvent) {
-       this.customerIdleDelayEvent.remove(false); // 移除計時器，不觸發回調
-       this.customerIdleDelayEvent = null;
+       this.customerImage.setScale(scale);
+       this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
+       this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
      }
    }
 
