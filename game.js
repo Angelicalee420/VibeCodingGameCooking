@@ -426,6 +426,9 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('btn_sound_off', 'assets/images/btn_sound_off.png')
     this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
     this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
+    this.load.image('passanimation_button', 'assets/images/passanimation_button.png')
+
+    this.load.audio('transform', 'assets/audio/transform.wav')
 
     this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
     this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
@@ -652,42 +655,30 @@ class IntroScene extends Phaser.Scene {
     this.introDOM.setDepth(0)
 
     // 建立「跳過動畫」按鈕背景（半透明深色圓角）
-    this.skipButtonBg = this.add.graphics()
-    this.skipButtonBg.fillStyle(0x000000, 0.6)
-    this.skipButtonBg.fillRoundedRect(680, 15, 110, 40, 8)
-    this.skipButtonBg.lineStyle(2, 0xffffff, 1)
-    this.skipButtonBg.strokeRoundedRect(680, 15, 110, 40, 8)
-    this.skipButtonBg.setDepth(2)
-    this.skipButtonBg.setInteractive(
-      new Phaser.Geom.Rectangle(680, 15, 110, 40),
-      Phaser.Geom.Rectangle.Contains
-    )
-
-    // 建立「跳過動畫」按鈕文字
-    this.skipButtonText = this.add.text(735, 35, '跳過動畫', {
-      fontSize: '14px',
-      color: '#ffffff',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold'
-    })
-    this.skipButtonText.setOrigin(0.5)
-    this.skipButtonText.setDepth(3)
-    this.skipButtonText.setInteractive()
+    // 建立「跳過動畫」按鈕圖片
+    this.skipButton = this.add.image(800 - 15 - 120 / 2, 15 + 38 / 2, 'passanimation_button')
+    this.skipButton.setDisplaySize(120, 38)
+    this.skipButton.setDepth(2)
+    this.skipButton.setInteractive()
+    this.skipButton.setOrigin(0.5) // 設定原點為中心
 
     // 綁定跳過按鈕事件
-    this.skipButtonBg.on('pointerdown', () => this.skipIntro())
-    this.skipButtonText.on('pointerdown', () => this.skipIntro())
+    this.skipButton.on('pointerdown', () => this.skipIntro())
 
     // 處理滑鼠互動來更新自訂游標狀態
-    const interactiveElements = [this.skipButtonBg, this.skipButtonText];
+    const interactiveElements = [this.skipButton];
     interactiveElements.forEach(element => {
        element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
        element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
     });
 
-    // 設置自動進入 StartScene（3 秒後）
-    this.autoTransitionTimer = this.time.delayedCall(3000, () => {
-      this.transitionToStartScene()
+    // 播放背景音樂
+    this.transformSound = this.sound.add('transform', { volume: 0.5, loop: false });
+    this.transformSound.play();
+
+    // 設置自動進入 StartScene（5 秒後）
+    this.autoTransitionTimer = this.time.delayedCall(5000, () => {
+      this.transitionToStartScene();
     })
   }
 
@@ -704,9 +695,15 @@ class IntroScene extends Phaser.Scene {
     this.isTransitioning = true
 
     // 取消自動轉換計時器
+    // 取消自動轉換計時器
     if (this.autoTransitionTimer) {
       this.autoTransitionTimer.remove()
       this.autoTransitionTimer = null
+    }
+
+    // 停止音樂
+    if (this.transformSound && this.transformSound.isPlaying) {
+      this.transformSound.stop();
     }
 
     this.transitionToStartScene()
@@ -726,13 +723,14 @@ class IntroScene extends Phaser.Scene {
     }
 
     // 銷毀跳過按鈕
-    if (this.skipButtonBg) {
-      this.skipButtonBg.destroy()
-      this.skipButtonBg = null
+    if (this.skipButton) {
+      this.skipButton.destroy()
+      this.skipButton = null
     }
-    if (this.skipButtonText) {
-      this.skipButtonText.destroy()
-      this.skipButtonText = null
+
+    // 停止音樂
+    if (this.transformSound && this.transformSound.isPlaying) {
+      this.transformSound.stop();
     }
 
     // 進入 StartScene
@@ -761,13 +759,15 @@ class IntroScene extends Phaser.Scene {
       this.introDOM.destroy()
       this.introDOM = null
     }
-    if (this.skipButtonBg) {
-      this.skipButtonBg.destroy()
-      this.skipButtonBg = null
+    if (this.skipButton) {
+      this.skipButton.destroy()
+      this.skipButton = null
     }
-    if (this.skipButtonText) {
-      this.skipButtonText.destroy()
-      this.skipButtonText = null
+
+    if (this.transformSound) {
+      this.transformSound.stop();
+      this.transformSound.destroy();
+      this.transformSound = null;
     }
 
     // 銷毀自訂游標
@@ -785,7 +785,8 @@ class StartScene extends Phaser.Scene {
      this.isPopupOpen = false
      this.mainButtons = [] // 用於儲存主介面按鈕的引用
      this.bgmTitleSound = null // 開始場景背景音樂
-     this.customCursor = null // 新增自訂游標實例
+    this.customCursor = null // 新增自訂游標實例
+    this.transformSound = null // 新增音效實例
    }
 
      create() {
