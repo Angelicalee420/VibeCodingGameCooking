@@ -453,14 +453,6 @@ class LoadingScene extends Phaser.Scene {
     this.load.audio('burn', 'assets/audio/burn.wav')
     this.load.audio('freeze', 'assets/audio/freeze.wav')
     this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
-
-    // Game Over 相關素材
-    this.load.image('the_end_bg', 'assets/images/the_end_bg.png')
-    this.load.image('the_end_btn_home', 'assets/images/the_end_btn_home.png')
-    this.load.image('the_end_btn_retry', 'assets/images/the_end_btn_retry.png')
-    this.load.image('the_end_chef_01', 'assets/images/the_end_chef_01.png')
-    this.load.image('the_end_chef_02', 'assets/images/the_end_chef_02.png')
-    this.load.image('the_end_chef_03', 'assets/images/the_end_chef_03.png')
     this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
 
     // 監聽載入進度事件
@@ -5180,7 +5172,7 @@ class GameScene extends Phaser.Scene {
      if (this.hasPlayedGameOverSound) return
      this.hasPlayedGameOverSound = true
      
-      this.isGameOver = true
+     this.isGameOver = true
      this.canShoot = false
      this.canSwap = false
      if (this.customerTimerEvent) {
@@ -5197,198 +5189,108 @@ class GameScene extends Phaser.Scene {
        this.bgmSound.stop()
      }
      this.playSfx('game_over', { volume: 1 })
-     this.showGameOverScene()
-   }
 
-   // ===== 顯示遊戲結束場景 =====
-   showGameOverScene() {
-    // 背景
-    this.add.image(400, 300, 'the_end_bg').setDisplaySize(800, 600)
+     // 黑色半透明遮罩
+     const overlay = this.add.graphics().setDepth(20)
+     overlay.fillStyle(0x000000, 0.7)
+     overlay.fillRect(0, 0, 800, 600)
 
-    // 廚師動畫
-    if (!this.anims.exists('chef_anim')) {
-      this.anims.create({
-        key: 'chef_anim',
-        frames: [
-          { key: 'the_end_chef_01' },
-          { key: 'the_end_chef_02' },
-          { key: 'the_end_chef_03' },
-          { key: 'the_end_chef_02' }
-        ],
-        frameRate: 8,
-        repeat: -1,
-        yoyo: true // 從後往前播放，達成 the_end_chef_03 → the_end_chef_02 → the_end_chef_01
-      });
-    }
+     // 「今日打烊」標題
+     this.add.text(400, 100, '今日打烊', {
+       fontSize: '48px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
 
-    this.chefAnimation = this.add.sprite(111, 435, 'the_end_chef_01').setOrigin(0.5, 1); // 調整 origin 讓圖片底部對齊 Y 座標
-    this.chefAnimation.play('chef_anim');
+     // 「本日業績」副標題
+     this.add.text(400, 160, '本日業績', {
+       fontSize: '28px', color: '#f39c12', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
 
-    // 播放完成後停留 3 秒再重複循環
-    this.time.addEvent({
-      delay: 3000,
-      loop: true,
-      callback: () => {
-        this.chefAnimation.play('chef_anim');
-      }
-    });
+     // 總分
+     this.add.text(400, 220, `總分：${this.score}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
 
-    // 顯示分數
-    const scoreStyle = {
-      fontSize: '50px',
-      color: '#4d2606',
-      fontFamily: 'Arial',
-      stroke: '#4d2606',
-      strokeThickness: 1
-    };
-    this.add.text(391, 220, this.score, scoreStyle).setOrigin(0.5);
-    this.add.text(444, 298, this.customerCount, scoreStyle).setOrigin(0.5);
-    this.add.text(444, 382, this.totalCompletedDishCount, scoreStyle).setOrigin(0.5);
+     // 完成顧客
+     this.add.text(400, 270, `完成顧客：${this.customerCount}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
 
+     // 完成料理
+     this.add.text(400, 320, `完成料理：${this.totalCompletedDishCount}`, {
+       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
+     }).setOrigin(0.5).setDepth(21)
 
-    // 重玩按鈕
-    const retryButton = this.add.image(312, 490, 'the_end_btn_retry').setDisplaySize(192, 78).setInteractive();
-    const homeButton = this.add.image(514, 490, 'the_end_btn_home').setDisplaySize(192, 78).setInteractive();
+     // 「重新挑戰」按鈕
+     const buttonWidth = 140
+     const buttonHeight = 45
+     const buttonSpacing = 70
+     const buttonStartY = 400
 
-    // 通用按鈕 Hover 特效
-    const addButtonHoverEffect = (button) => {
-      button.on('pointerover', () => {
-        if (this.customCursor) {
-          this.customCursor.setHoverState(true);
-        }
-        this.tweens.add({
-          targets: button,
-          scaleX: 1.08,
-          scaleY: 1.08,
-          duration: 120,
-          ease: 'Power2'
-        });
-      });
+     const retryButtonBg = this.add.graphics().setDepth(21)
+     retryButtonBg.fillStyle(0x2ecc71, 1)
+     retryButtonBg.fillRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
+     retryButtonBg.lineStyle(2, 0xffffff, 1)
+     retryButtonBg.strokeRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
 
-      button.on('pointerout', () => {
-        if (this.customCursor) {
-          this.customCursor.setHoverState(false);
-        }
-        this.tweens.add({
-          targets: button,
-          scaleX: 1,
-          scaleY: 1,
-          duration: 120,
-          ease: 'Power2'
-        });
-      });
+     const retryButtonText = this.add.text(250, buttonStartY + buttonHeight / 2, '重新挑戰', {
+       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
 
-      button.on('pointerdown', () => {
-        if (this.customCursor) {
-          this.customCursor.setClickState(true);
-        }
-      });
-      button.on('pointerup', () => {
-        if (this.customCursor) {
-          this.customCursor.setClickState(false);
-        }
-      });
-    };
+     // 「返回首頁」按鈕
+     const homeButtonBg = this.add.graphics().setDepth(21)
+     homeButtonBg.fillStyle(0x3498db, 1)
+     homeButtonBg.fillRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
+     homeButtonBg.lineStyle(2, 0xffffff, 1)
+     homeButtonBg.strokeRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
 
-    addButtonHoverEffect(retryButton);
-    addButtonHoverEffect(homeButton);
+     const homeButtonText = this.add.text(550, buttonStartY + buttonHeight / 2, '返回首頁', {
+       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
+     }).setOrigin(0.5).setDepth(21)
 
+     // 設定按鈕互動
+     const retryHitZone = new Phaser.Geom.Rectangle(180, buttonStartY, buttonWidth, buttonHeight)
+     const homeHitZone = new Phaser.Geom.Rectangle(480, buttonStartY, buttonWidth, buttonHeight)
 
-    retryButton.on('pointerdown', () => this.scene.restart());
-    homeButton.on('pointerdown', () => this.scene.start('StartScene'));
+     retryButtonBg.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
+     retryButtonText.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
+     homeButtonBg.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+     homeButtonText.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
 
-     // If currentCustomer is set, this implies a specific customer failure/success. Play their sound.
-     // Otherwise, if this is a general game over, play a general sound or no specific customer sound.
-     // We should also ensure the customer image from the main game is destroyed.
-
-     // Destroy customer image and related elements if they exist from GameScene
-     if (this.customerImage) {
-         this.customerImage.destroy();
-         this.customerImage = null;
-     }
-     if (this.customerImageContainer) {
-         this.customerImageContainer.destroy();
-         this.customerImageContainer = null;
-     }
-     if (this.customerNameText) {
-         this.customerNameText.destroy();
-         this.customerNameText = null;
-     }
-     if (this.customerTimerText) {
-         this.customerTimerText.destroy();
-         this.customerTimerText = null;
-     }
-     if (this.emotionImage) {
-         this.emotionImage.destroy();
-         this.emotionImage = null;
-     }
-
-     // Ensure the game over sound is played only once and correctly
-     if (!this.hasPlayedGameOverSound) {
-         this.playSfx('game_over', { volume: 1 });
-         this.hasPlayedGameOverSound = true;
-     }
-
-     // Clean up any remaining bubbles on the grid
-     for (let row = 0; row < this.grid.length; row++) {
-         if (this.grid[row]) {
-             for (let col = 0; col < this.grid[row].length; col++) {
-                 const bubble = this.grid[row][col];
-                 if (bubble && bubble.sprite) {
-                     bubble.sprite.destroy();
-                     if (bubble.frozenOverlay) bubble.frozenOverlay.destroy();
-                     if (bubble.burnedOverlay) bubble.burnedOverlay.destroy();
-                 }
-             }
-         }
-     }
-     this.grid = []; // Clear the grid data
-
-     // Stop all tweens in case any are still running from GameScene
-     this.tweens.killAll();
-
-     // Clear any active timers from GameScene
-     if (this.customerTimerEvent) {
-         this.customerTimerEvent.remove(false);
-         this.customerTimerEvent = null;
-     }
-     if (this.playTimerEvent) {
-         this.playTimerEvent.remove(false);
-         this.playTimerEvent = null;
-     }
-
-     // Ensure cursor state is reset to normal
-     if (this.customCursor) {
-         this.customCursor.setHoverState(false);
-         this.customCursor.setClickState(false);
-     }
-
-     // Finally, ensure all sounds are stopped before transitioning or restarting
-     this.sound.stopAll();
-
-     // Clear notification if active
-     if (this.isNotificationActive) {
-         this.clearNotification();
-     }
-
-     // Reset game over flag
-     this.isGameOver = false; // Reset for next game start
-
-     // Hide game scene elements
-     this.children.getAll().forEach(child => {
-         if (child !== retryButton && child !== homeButton && child !== this.chefAnimation) {
-             child.setVisible(false);
-         }
+     // 處理按鈕的滑鼠互動來更新自訂游標狀態
+     const gameOverInteractiveElements = [
+       retryButtonBg, retryButtonText,
+       homeButtonBg, homeButtonText
+     ];
+     gameOverInteractiveElements.forEach(element => {
+        element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
+        element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
      });
 
-      // Set a timeout to clear elements after game over sound (optional, but good for clean transitions)
-      this.time.delayedCall(1000, () => {
-          // Further cleanup if necessary or scene transition
-      });
+     // 綁定按鈕事件
+     const onRetryClick = () => {
+       // 停止背景音樂
+       if (this.bgmSound && this.bgmSound.isPlaying) {
+         this.bgmSound.stop()
+       }
+       this.scene.restart()
+     }
+
+     const onHomeClick = () => {
+       // 停止背景音樂
+       if (this.bgmSound && this.bgmSound.isPlaying) {
+         this.bgmSound.stop()
+       }
+       this.scene.start('StartScene')
+     }
+
+     retryButtonBg.on('pointerdown', onRetryClick)
+     retryButtonText.on('pointerdown', onRetryClick)
+     homeButtonBg.on('pointerdown', onHomeClick)
+     homeButtonText.on('pointerdown', onHomeClick)
    }
 
-   // ===== 遊戲更新迴圈 =====
-   update(time, delta) {
+  // ===== 遊戲更新迴圈 =====
+  update(time, delta) {
     if (this.isGameOver) return
     if (this.isCustomerTransitioning) return
 
