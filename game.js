@@ -3059,7 +3059,8 @@ class GameScene extends Phaser.Scene {
   performCustomerAndOrderReset() {
     // 重新初始化顧客
     this.initCustomer();
-    this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion);
+    // 移除重複的 updateCustomerImage() 呼叫，因為 initCustomer() 內部已經會呼叫一次 normal 狀態的 updateCustomerImage()
+    // 避免 happy 狀態立即覆蓋掉剛啟動的 normal 輪播
     // 重新初始化訂單，並播放進場動畫
     this.initOrders(true);
     this.updateTaskCards(); // 更新卡片內容
