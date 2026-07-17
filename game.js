@@ -304,21 +304,17 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('chef_idle_02', 'assets/images/chef_idle_02.png')
     this.load.image('chef_idle_03', 'assets/images/chef_idle_03.png')
     
-    this.load.image('customer_01', 'assets/images/customer_01.png')
-    this.load.image('customer_01_angry', 'assets/images/customer_01_angry.png')
-    this.load.image('customer_01_sad', 'assets/images/customer_01_sad.png')
-    this.load.image('customer_02', 'assets/images/customer_02.png')
-    this.load.image('customer_02_angry', 'assets/images/customer_02_angry.png')
-    this.load.image('customer_02_sad', 'assets/images/customer_02_sad.png')
-    this.load.image('customer_03', 'assets/images/customer_03.png')
-    this.load.image('customer_03_angry', 'assets/images/customer_03_angry.png')
-    this.load.image('customer_03_sad', 'assets/images/customer_03_sad.png')
-    this.load.image('customer_04', 'assets/images/customer_04.png')
-    this.load.image('customer_04_angry', 'assets/images/customer_04_angry.png')
-    this.load.image('customer_04_sad', 'assets/images/customer_04_sad.png')
-    this.load.image('customer_05', 'assets/images/customer_05.png')
-    this.load.image('customer_05_angry', 'assets/images/customer_05_angry.png')
-    this.load.image('customer_05_sad', 'assets/images/customer_05_sad.png')
+    // 載入 customer_XX_default_YY.png 動畫幀
+    for (let i = 1; i <= 5; i++) {
+      for (let j = 1; j <= 5; j++) {
+        this.load.image(`customer_0${i}_default_0${j}`, `assets/images/customer_0${i}_default_0${j}.png`);
+      }
+    }
+    // 載入 customer_XX_angry.png 和 customer_XX_sad.png
+    for (let i = 1; i <= 5; i++) {
+      this.load.image(`customer_0${i}_angry`, `assets/images/customer_0${i}_angry.png`);
+      this.load.image(`customer_0${i}_sad`, `assets/images/customer_0${i}_sad.png`);
+    }
 
     this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
     this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
@@ -419,6 +415,40 @@ class LoadingScene extends Phaser.Scene {
       this.progressBarFill.fillStyle(0xFFA500, 1)
       this.progressBarFill.fillRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
       this.chefRunner.x = progressBarX + progressBarWidth / 2 - 30 // 將廚師移動到最右端
+
+      // 建立顧客正常狀態動畫
+      for (let i = 1; i <= 5; i++) {
+        const customerId = `customer_0${i}`;
+        const animKey = `${customerId}_default`;
+        const frames = [];
+        for (let j = 1; j <= 5; j++) {
+          frames.push({ key: `${customerId}_default_0${j}` });
+        }
+
+        this.anims.create({
+          key: animKey,
+          frames: frames,
+          frameRate: 6, // 150-200ms per frame -> 5 frames * 200ms = 1000ms = 1 second. 5 frames/second = frameRate of 5.  Let's try 6 frames per second as a starting point. Adjust as needed.
+          repeat: -1, // 先設定為無限循環，之後會手動控制循環邏輯
+          hideOnComplete: false // 播放完畢不隱藏
+        });
+
+        // 設置每個動畫的自定義循環事件
+        this.anims.get(animKey).on('complete', (animation, frame) => {
+          if (frame.index === animation.frames.length - 1) { // 如果是最後一幀
+            const sprite = animation.targets[0];
+            if (sprite && sprite.getData('currentAnimationKey') === animKey) { // 確保是當前活躍動畫
+              sprite.anims.pause();
+              this.time.delayedCall(5000, () => { // 停頓 5 秒
+                if (sprite && sprite.getData('currentAnimationKey') === animKey) { // 再次檢查是否仍是當前活躍動畫
+                  sprite.anims.restart();
+                  sprite.anims.play(animKey);
+                }
+              }, [], this);
+            }
+          }
+        });
+      }
 
       // 停留 200ms 後進入 IntroScene
       this.time.delayedCall(200, () => {
