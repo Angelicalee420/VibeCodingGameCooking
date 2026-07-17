@@ -344,6 +344,19 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('icon_customer', 'assets/images/icon_customer.png')
     this.load.image('icon_level', 'assets/images/icon_level.png')
     this.load.image('pot_launcher', 'assets/images/pot_launcher.png')
+    
+    // 火焰動畫幀
+    this.load.image('fire_01', 'assets/images/fire_01.png')
+    this.load.image('fire_02', 'assets/images/fire_02.png')
+    this.load.image('fire_03', 'assets/images/fire_03.png')
+    this.load.image('fire_04', 'assets/images/fire_04.png')
+    this.load.image('fire_05', 'assets/images/fire_05.png')
+    this.load.image('fire_06', 'assets/images/fire_06.png')
+    this.load.image('fire_07', 'assets/images/fire_07.png')
+    this.load.image('fire_08', 'assets/images/fire_08.png')
+    this.load.image('fire_09', 'assets/images/fire_09.png')
+    this.load.image('fire_10', 'assets/images/fire_10.png')
+    
     this.load.image('chef', 'assets/images/chef.png')
     this.load.image('chef_idle_01', 'assets/images/chef_idle_01.png')
     this.load.image('chef_idle_02', 'assets/images/chef_idle_02.png')
@@ -1326,12 +1339,16 @@ class GameScene extends Phaser.Scene {
           this.taskCardOriginalPositions = [] // 儲存任務卡原始位置
           this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
           this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
-          this.customCursor = null; // 新增自訂游標實例
-        this.chefSprite = null; // 新增廚師 sprite 引用
-    this.chefAnimationTimer = null; // 新增廚師動畫計時器引用
-    this.currentBubbleIdleTween = null; // 新增泡泡待機動畫 Tween 引用
-    this.currentBubbleBaseState = { x: 0, y: 0, scaleX: 0, scaleY: 0, rotation: 0 }; // 儲存泡泡基準狀態
-    }
+           this.customCursor = null; // 新增自訂游標實例
+         this.chefSprite = null; // 新增廚師 sprite 引用
+     this.chefAnimationTimer = null; // 新增廚師動畫計時器引用
+     this.currentBubbleIdleTween = null; // 新增泡泡待機動畫 Tween 引用
+     this.currentBubbleBaseState = { x: 0, y: 0, scaleX: 0, scaleY: 0, rotation: 0 }; // 儲存泡泡基準狀態
+     
+     // 火焰動畫相關屬性
+     this.fireAnimationTimer = null; // 火焰動畫計時器引用
+     this.fireSprite = null; // 火焰 sprite 引用
+     }
 
     // ===== 重設所有遊戲狀態 =====
    resetGameState() {
@@ -1393,13 +1410,29 @@ class GameScene extends Phaser.Scene {
          this.hasPlayedCurrentCustomerFailSound = false
 
 
-          // 重設盤面清空獎勵狀態
-         this.isBoardClearRewardTriggered = false
+           // 重設盤面清空獎勵狀態
+          this.isBoardClearRewardTriggered = false
 
-         // 重啟廚師待機動畫（從 chef_idle_01 開始）
-         if (this.chefSprite) {
+          // 重設火焰動畫計時器，重新開始遊戲時重新播放
+          if (this.fireAnimationTimer) {
+            this.fireAnimationTimer.remove(false);
+            this.fireAnimationTimer = null;
+          }
+          // 重新啟動火焰動畫（從 fire_01 開始）
+          if (this.fireSprite) {
+            this.fireSprite.setTexture('fire_01');
+            // 延遲後啟動動畫
+            this.time.delayedCall(50, () => {
+              if (this.fireSprite && this.fireSprite.active) {
+                this.startFireAnimation();
+              }
+            });
+          }
 
-         }
+          // 重啟廚師待機動畫（從 chef_idle_01 開始）
+          if (this.chefSprite) {
+
+          }
        }
 
     // ===== 顯示客户通知訊息 =====
@@ -2046,9 +2079,13 @@ class GameScene extends Phaser.Scene {
         }
         console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
 
-        // 清除廚師動畫 Timer
-        this.clearChefAnimationTimers()
-        console.log('GameScene shutdown: 廚師動畫 Timer 已清除')
+         // 清除廚師動畫 Timer
+         this.clearChefAnimationTimers()
+         console.log('GameScene shutdown: 廚師動畫 Timer 已清除')
+
+         // 清除火焰動畫 Timer
+         this.clearFireAnimationTimers()
+         console.log('GameScene shutdown: 火焰動畫 Timer 已清除')
 
         // 銷毀自訂游標
         if (this.customCursor) {
@@ -2092,9 +2129,13 @@ class GameScene extends Phaser.Scene {
         }
         console.log('GameScene destroy: bgm_game_normal 已完全移除')
 
-        // 清除廚師動畫 Timer
-        this.clearChefAnimationTimers()
-        console.log('GameScene destroy: 廚師動畫 Timer 已完全清除')
+         // 清除廚師動畫 Timer
+         this.clearChefAnimationTimers()
+         console.log('GameScene destroy: 廚師動畫 Timer 已完全清除')
+
+         // 清除火焰動畫 Timer
+         this.clearFireAnimationTimers()
+         console.log('GameScene destroy: 火焰動畫 Timer 已完全清除')
 
         // 移除 ESC 鍵盤監聽，避免重新開始遊戲後累積多組鍵盤事件
         if (this.escKey) {
@@ -2181,8 +2222,11 @@ class GameScene extends Phaser.Scene {
     // 啟動廚師待機動畫邏輯
     this.startChefIdleAnimation();
 
-    // 鍋子（發射器）圖片 (M11-4)
-    this.add.image(LAUNCHER_X, LAUNCHER_Y - 10, 'pot_launcher').setDisplaySize(112, 70).setOrigin(0.5).setDepth(1);
+     // 鍋子（發射器）圖片 - 改為火焰動畫版本 (M11-4)
+     this.fireSprite = this.add.image(LAUNCHER_X, LAUNCHER_Y - 10, 'fire_01').setDisplaySize(112, 70).setOrigin(0.5).setDepth(1);
+     
+     // 啟動火焰動畫
+     this.startFireAnimation();
 
     // 目前泡泡（鍋子正上方）
     this.currentBubbleX = LAUNCHER_X
@@ -2419,13 +2463,17 @@ class GameScene extends Phaser.Scene {
         this.settingsButton.setVisible(false)
         this.settingsButton.disableInteractive()
       }
-      // 暫停計時器
-      if (this.customerTimerEvent) {
-        this.customerTimerEvent.paused = true
-      }
-      if (this.playTimerEvent) {
-        this.playTimerEvent.paused = true
-      }
+       // 暫停計時器
+       if (this.customerTimerEvent) {
+         this.customerTimerEvent.paused = true
+       }
+       if (this.playTimerEvent) {
+         this.playTimerEvent.paused = true
+       }
+       // 暫停火焰動畫計時器
+       if (this.fireAnimationTimer) {
+         this.fireAnimationTimer.paused = true
+       }
 
       // 暫停所有 Tween 動畫
       this.tweens.pauseAll()
@@ -2592,13 +2640,17 @@ class GameScene extends Phaser.Scene {
       // 銷毀暫停 UI
       this.destroyPauseUI()
 
-      // 恢復計時器
-      if (this.customerTimerEvent) {
-        this.customerTimerEvent.paused = false
-      }
-      if (this.playTimerEvent) {
-        this.playTimerEvent.paused = false
-      }
+       // 恢復計時器
+       if (this.customerTimerEvent) {
+         this.customerTimerEvent.paused = false
+       }
+       if (this.playTimerEvent) {
+         this.playTimerEvent.paused = false
+       }
+       // 恢復火焰動畫計時器
+       if (this.fireAnimationTimer) {
+         this.fireAnimationTimer.paused = false
+       }
 
       // 恢復所有 Tween 動畫
       this.tweens.resumeAll()
@@ -3492,17 +3544,81 @@ class GameScene extends Phaser.Scene {
       playNextFrame();
     }
 
-    // ===== 清除廚師動畫所有計時器 =====
-    clearChefAnimationTimers() {
-      if (this.chefAnimationTimer) {
-        this.chefAnimationTimer.remove();
-        this.chefAnimationTimer = null;
-      }
-      if (this.chefSprite) {
-        this.chefSprite.destroy(); // 完全銷毀 Sprite
-        this.chefSprite = null; // 清空引用
-      }
-    }
+     // ===== 清除廚師動畫所有計時器 =====
+     clearChefAnimationTimers() {
+       if (this.chefAnimationTimer) {
+         this.chefAnimationTimer.remove();
+         this.chefAnimationTimer = null;
+       }
+       if (this.chefSprite) {
+         this.chefSprite.destroy(); // 完全銷毀 Sprite
+         this.chefSprite = null; // 清空引用
+       }
+     }
+
+     // ===== 火焰動畫系統 =====
+     // 啟動火焰動畫
+     startFireAnimation() {
+       // 清除舊 Timer
+       this.clearFireAnimationTimers();
+
+       // 火焰動畫序列定義
+       // 播放順序: fire_01→02→03→04→05→06→07→08→09→10(停留3秒)→重複
+       const fireAnimationSequence = [
+         { texture: 'fire_01', duration: 100 },
+         { texture: 'fire_02', duration: 100 },
+         { texture: 'fire_03', duration: 100 },
+         { texture: 'fire_04', duration: 100 },
+         { texture: 'fire_05', duration: 100 },
+         { texture: 'fire_06', duration: 100 },
+         { texture: 'fire_07', duration: 100 },
+         { texture: 'fire_08', duration: 100 },
+         { texture: 'fire_09', duration: 100 },
+         { texture: 'fire_10', duration: 3000 } // 停留 3 秒
+       ];
+
+       let currentFrameIndex = 0;
+
+       const playNextFrame = () => {
+         if (!this.fireSprite || !this.fireSprite.active) {
+           return; // 如果 sprite 已銷毀或不活躍，停止動畫
+         }
+
+         const frameData = fireAnimationSequence[currentFrameIndex];
+         this.fireSprite.setTexture(frameData.texture);
+
+         currentFrameIndex = (currentFrameIndex + 1) % fireAnimationSequence.length;
+
+         this.fireAnimationTimer = this.time.delayedCall(frameData.duration, playNextFrame);
+       };
+
+       // 啟動第一幀
+       playNextFrame();
+     }
+
+     // 停止火焰動畫
+     stopFireAnimation() {
+       if (this.fireAnimationTimer) {
+         this.fireAnimationTimer.remove();
+         this.fireAnimationTimer = null;
+       }
+       // 重置為 fire_01
+       if (this.fireSprite && this.fireSprite.active) {
+         this.fireSprite.setTexture('fire_01');
+       }
+     }
+
+     // ===== 清除火焰動畫所有計時器 =====
+     clearFireAnimationTimers() {
+       if (this.fireAnimationTimer) {
+         this.fireAnimationTimer.remove();
+         this.fireAnimationTimer = null;
+       }
+       if (this.fireSprite) {
+         this.fireSprite.destroy(); // 完全銷毀 Sprite
+         this.fireSprite = null; // 清空引用
+       }
+     }
 
   // 執行顧客和訂單的實際重設邏輯
   performCustomerAndOrderReset() {
