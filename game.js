@@ -432,11 +432,19 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('btn_music_off', 'assets/images/btn_music_off.png')
     this.load.image('btn_sound_on', 'assets/images/btn_sound_on.png')
     this.load.image('btn_sound_off', 'assets/images/btn_sound_off.png')
-    this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
-    this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
-    this.load.image('passanimation_button', 'assets/images/passanimation_button.png')
+     this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
+     this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
+     this.load.image('passanimation_button', 'assets/images/passanimation_button.png')
 
-    this.load.audio('transform', 'assets/audio/transform.wav')
+     // ===== Game Over 場景圖片預載 =====
+     this.load.image('the_end_bg', 'assets/images/the_end_bg.png')
+     this.load.image('the_end_btn_home', 'assets/images/the_end_btn_home.png')
+     this.load.image('the_end_btn_retry', 'assets/images/the_end_btn_retry.png')
+     this.load.image('the_end_chef_01', 'assets/images/the_end_chef_01.png')
+     this.load.image('the_end_chef_02', 'assets/images/the_end_chef_02.png')
+     this.load.image('the_end_chef_03', 'assets/images/the_end_chef_03.png')
+
+     this.load.audio('transform', 'assets/audio/transform.wav')
 
     this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
     this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
@@ -5168,126 +5176,185 @@ class GameScene extends Phaser.Scene {
 
    // ===== 觸發 Game Over =====
    triggerGameOver() {
-     // 確保遊戲結束音效只播放一次
-     if (this.hasPlayedGameOverSound) return
-     this.hasPlayedGameOverSound = true
-     
-     this.isGameOver = true
-     this.canShoot = false
-     this.canSwap = false
-     if (this.customerTimerEvent) {
-       this.customerTimerEvent.remove(false)
-     }
+      // 確保遊戲結束音效只播放一次
+      if (this.hasPlayedGameOverSound) return
+      this.hasPlayedGameOverSound = true
+      
+      this.isGameOver = true
+      this.canShoot = false
+      this.canSwap = false
+      if (this.customerTimerEvent) {
+        this.customerTimerEvent.remove(false)
+      }
 
-     if (this.playTimerEvent) {
-       this.playTimerEvent.remove(false)
-       this.playTimerEvent = null
-     }
+      if (this.playTimerEvent) {
+        this.playTimerEvent.remove(false)
+        this.playTimerEvent = null
+      }
 
-     // 停止背景音樂並播放遊戲結束音效
-     if (this.bgmSound && this.bgmSound.isPlaying) {
-       this.bgmSound.stop()
-     }
-     this.playSfx('game_over', { volume: 1 })
+      // 停止背景音樂並播放遊戲結束音效
+      if (this.bgmSound && this.bgmSound.isPlaying) {
+        this.bgmSound.stop()
+      }
+      this.playSfx('game_over', { volume: 1 })
 
-     // 黑色半透明遮罩
-     const overlay = this.add.graphics().setDepth(20)
-     overlay.fillStyle(0x000000, 0.7)
-     overlay.fillRect(0, 0, 800, 600)
+      // ===== 背景 =====
+      // the_end_bg.png 800×600
+      const bg = this.add.image(400, 300, 'the_end_bg')
+      bg.setDisplaySize(800, 600)
+      bg.setDepth(20)
+      bg.setOrigin(0.5)
 
-     // 「今日打烊」標題
-     this.add.text(400, 100, '今日打烊', {
-       fontSize: '48px', color: '#e74c3c', fontFamily: 'Arial', fontStyle: 'bold'
-     }).setOrigin(0.5).setDepth(21)
+      // ===== 廚師動畫 =====
+      // 位置：X=111, Y=435，尺寸：150×298
+      const chefFrames = ['the_end_chef_01', 'the_end_chef_02', 'the_end_chef_03', 'the_end_chef_02', 'the_end_chef_01']
+      let currentChefFrameIndex = 0
+      
+      const chefSprite = this.add.image(111, 435, chefFrames[0])
+      chefSprite.setDisplaySize(150, 298)
+      chefSprite.setDepth(21)
+      chefSprite.setOrigin(0.5)
 
-     // 「本日業績」副標題
-     this.add.text(400, 160, '本日業績', {
-       fontSize: '28px', color: '#f39c12', fontFamily: 'Arial', fontStyle: 'bold'
-     }).setOrigin(0.5).setDepth(21)
+      // 廚師動畫循環：循環每個幀 80ms，停留 3 秒後重複
+      const animateChef = () => {
+        // 播放動畫序列
+        let frameIndex = 0
+        const frameInterval = this.time.addEvent({
+          delay: 80,
+          callback: () => {
+            if (frameIndex < chefFrames.length) {
+              chefSprite.setTexture(chefFrames[frameIndex])
+              frameIndex++
+            } else {
+              // 動畫播放完成，停留 3 秒
+              frameInterval.remove()
+              this.time.delayedCall(3000, () => {
+                // 3 秒後重複動畫
+                animateChef()
+              })
+            }
+          },
+          repeat: chefFrames.length - 1
+        })
+      }
+      animateChef()
 
-     // 總分
-     this.add.text(400, 220, `總分：${this.score}`, {
-       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
-     }).setOrigin(0.5).setDepth(21)
+      // ===== 統計數字（無標題） =====
+      const textStyle = {
+        fontSize: '50px',
+        color: '#4d2606',
+        fontFamily: 'Noto Sans TC',
+        fontStyle: 'bold',
+        stroke: '#4d2606',
+        strokeThickness: 1
+      }
 
-     // 完成顧客
-     this.add.text(400, 270, `完成顧客：${this.customerCount}`, {
-       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
-     }).setOrigin(0.5).setDepth(21)
+      // 總分 X=391, Y=220
+      this.add.text(391, 220, `${this.score}`, textStyle)
+        .setOrigin(0.5)
+        .setDepth(21)
 
-     // 完成料理
-     this.add.text(400, 320, `完成料理：${this.totalCompletedDishCount}`, {
-       fontSize: '24px', color: '#ffffff', fontFamily: 'Arial'
-     }).setOrigin(0.5).setDepth(21)
+      // 完成顧客 X=444, Y=298
+      this.add.text(444, 298, `${this.customerCount}`, textStyle)
+        .setOrigin(0.5)
+        .setDepth(21)
 
-     // 「重新挑戰」按鈕
-     const buttonWidth = 140
-     const buttonHeight = 45
-     const buttonSpacing = 70
-     const buttonStartY = 400
+      // 完成料理 X=444, Y=382
+      this.add.text(444, 382, `${this.totalCompletedDishCount}`, textStyle)
+        .setOrigin(0.5)
+        .setDepth(21)
 
-     const retryButtonBg = this.add.graphics().setDepth(21)
-     retryButtonBg.fillStyle(0x2ecc71, 1)
-     retryButtonBg.fillRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
-     retryButtonBg.lineStyle(2, 0xffffff, 1)
-     retryButtonBg.strokeRoundedRect(180, buttonStartY, buttonWidth, buttonHeight, 8)
+      // ===== Retry 按鈕 =====
+      // 圖片：the_end_btn_retry.png，尺寸：192×78，位置：X=312, Y=490
+      const retryButton = this.add.image(312, 490, 'the_end_btn_retry')
+      retryButton.setDisplaySize(192, 78)
+      retryButton.setDepth(21)
+      retryButton.setOrigin(0.5)
+      retryButton.setInteractive()
 
-     const retryButtonText = this.add.text(250, buttonStartY + buttonHeight / 2, '重新挑戰', {
-       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-     }).setOrigin(0.5).setDepth(21)
+      // Retry 按鈕 Hover 效果
+      retryButton.on('pointerover', () => {
+        if (this.customCursor) {
+          this.customCursor.setHoverState(true)
+        }
+        this.tweens.add({
+          targets: retryButton,
+          scaleX: 1.08,
+          scaleY: 1.08,
+          duration: 120,
+          ease: 'Back.easeOut'
+        })
+      })
 
-     // 「返回首頁」按鈕
-     const homeButtonBg = this.add.graphics().setDepth(21)
-     homeButtonBg.fillStyle(0x3498db, 1)
-     homeButtonBg.fillRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
-     homeButtonBg.lineStyle(2, 0xffffff, 1)
-     homeButtonBg.strokeRoundedRect(480, buttonStartY, buttonWidth, buttonHeight, 8)
+      retryButton.on('pointerout', () => {
+        if (this.customCursor) {
+          this.customCursor.setHoverState(false)
+        }
+        this.tweens.add({
+          targets: retryButton,
+          scaleX: 1,
+          scaleY: 1,
+          duration: 120,
+          ease: 'Back.easeOut'
+        })
+      })
 
-     const homeButtonText = this.add.text(550, buttonStartY + buttonHeight / 2, '返回首頁', {
-       fontSize: '16px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
-     }).setOrigin(0.5).setDepth(21)
+      retryButton.on('pointerdown', () => {
+        if (this.bgmSound && this.bgmSound.isPlaying) {
+          this.bgmSound.stop()
+        }
+        this.scene.restart()
+      })
 
-     // 設定按鈕互動
-     const retryHitZone = new Phaser.Geom.Rectangle(180, buttonStartY, buttonWidth, buttonHeight)
-     const homeHitZone = new Phaser.Geom.Rectangle(480, buttonStartY, buttonWidth, buttonHeight)
+      // ===== Home 按鈕 =====
+      // 圖片：the_end_btn_home.png，尺寸：192×78，位置：X=514, Y=490
+      const homeButton = this.add.image(514, 490, 'the_end_btn_home')
+      homeButton.setDisplaySize(192, 78)
+      homeButton.setDepth(21)
+      homeButton.setOrigin(0.5)
+      homeButton.setInteractive()
 
-     retryButtonBg.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
-     retryButtonText.setInteractive(retryHitZone, Phaser.Geom.Rectangle.Contains)
-     homeButtonBg.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
-     homeButtonText.setInteractive(homeHitZone, Phaser.Geom.Rectangle.Contains)
+      // Home 按鈕 Hover 效果
+      homeButton.on('pointerover', () => {
+        if (this.customCursor) {
+          this.customCursor.setHoverState(true)
+        }
+        this.tweens.add({
+          targets: homeButton,
+          scaleX: 1.08,
+          scaleY: 1.08,
+          duration: 120,
+          ease: 'Back.easeOut'
+        })
+      })
 
-     // 處理按鈕的滑鼠互動來更新自訂游標狀態
-     const gameOverInteractiveElements = [
-       retryButtonBg, retryButtonText,
-       homeButtonBg, homeButtonText
-     ];
-     gameOverInteractiveElements.forEach(element => {
-        element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
-        element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
-     });
+      homeButton.on('pointerout', () => {
+        if (this.customCursor) {
+          this.customCursor.setHoverState(false)
+        }
+        this.tweens.add({
+          targets: homeButton,
+          scaleX: 1,
+          scaleY: 1,
+          duration: 120,
+          ease: 'Back.easeOut'
+        })
+      })
 
-     // 綁定按鈕事件
-     const onRetryClick = () => {
-       // 停止背景音樂
-       if (this.bgmSound && this.bgmSound.isPlaying) {
-         this.bgmSound.stop()
-       }
-       this.scene.restart()
-     }
+      homeButton.on('pointerdown', () => {
+        if (this.bgmSound && this.bgmSound.isPlaying) {
+          this.bgmSound.stop()
+        }
+        this.scene.start('StartScene')
+      })
 
-     const onHomeClick = () => {
-       // 停止背景音樂
-       if (this.bgmSound && this.bgmSound.isPlaying) {
-         this.bgmSound.stop()
-       }
-       this.scene.start('StartScene')
-     }
-
-     retryButtonBg.on('pointerdown', onRetryClick)
-     retryButtonText.on('pointerdown', onRetryClick)
-     homeButtonBg.on('pointerdown', onHomeClick)
-     homeButtonText.on('pointerdown', onHomeClick)
-   }
+      // 處理按鈕的滑鼠互動來更新自訂游標狀態
+      const gameOverInteractiveElements = [retryButton, homeButton]
+      gameOverInteractiveElements.forEach(element => {
+        element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true) })
+        element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false) })
+      })
+    }
 
   // ===== 遊戲更新迴圈 =====
   update(time, delta) {
