@@ -3453,15 +3453,15 @@ class GameScene extends Phaser.Scene {
       // 動畫序列定義
       // 播放順序: 01 → 02 → 03 → 04 → 停留3秒 → 03 → 02 → 01 → 停留3秒 → 重複
       const animationSequence = [
-        { texture: 'chef_idle_01', duration: 150 },
-        { texture: 'chef_idle_02', duration: 150 },
-        { texture: 'chef_idle_03', duration: 150 },
-        { texture: 'chef_idle_04', duration: 150 },
-        { texture: 'chef_idle_04', duration: 3000 }, // 停留 3 秒
-        { texture: 'chef_idle_03', duration: 150 },
-        { texture: 'chef_idle_02', duration: 150 },
-        { texture: 'chef_idle_01', duration: 150 },
-        { texture: 'chef_idle_01', duration: 3000 }  // 停留 3 秒
+        { texture: 'chef_idle_01', duration: 75 },
+        { texture: 'chef_idle_02', duration: 75 },
+        { texture: 'chef_idle_03', duration: 75 },
+        { texture: 'chef_idle_04', duration: 75 },
+        { texture: 'chef_idle_04', duration: 1500 }, // 停留 1.5 秒
+        { texture: 'chef_idle_03', duration: 75 },
+        { texture: 'chef_idle_02', duration: 75 },
+        { texture: 'chef_idle_01', duration: 75 },
+        { texture: 'chef_idle_01', duration: 1500 }  // 停留 1.5 秒
       ];
 
       let currentFrameIndex = 0;
