@@ -1967,8 +1967,11 @@ class GameScene extends Phaser.Scene {
      // 重設所有遊戲狀態
      this.resetGameState()
 
-      // ===== 啟動背景音樂 (在狀態重設後) =====
-      // 停止並移除所有開始場景的 bgm_title 實例
+      // 初始化 HUD 階段顯示
+      this.updateLevelHUD()
+
+       // ===== 啟動背景音樂 (在狀態重設後) =====
+       // 停止並移除所有開始場景的 bgm_title 實例
       const allSounds = this.sound.sounds
       for (let i = allSounds.length - 1; i >= 0; i--) {
         const sound = allSounds[i]
@@ -2116,7 +2119,7 @@ class GameScene extends Phaser.Scene {
     levelX += iconSize + 5;
     const levelTitle = this.add.text(levelX, textY, '階段', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
     levelX += levelTitle.width + 5;
-    this.levelText = this.levelText =     this.levelText = this.add.text(levelX, textY, 'Lv1', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+    this.levelText = this.add.text(levelX, textY, 'Lv1', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
 
 
 
@@ -5697,27 +5700,9 @@ class GameScene extends Phaser.Scene {
       } else if (this.customerCount >= 41) {
         level = 5;
       }
-      this.levelText.setText(`Lv${level}`);
-    }
-
-    // ===== 更新 HUD 階段顯示 =====
-    updateLevelHUD() {
-      let level = 1;
-      if (this.customerCount >= 1 && this.customerCount <= 10) {
-        level = 1;
-      } else if (this.customerCount >= 11 && this.customerCount <= 20) {
-        level = 2;
-      } else if (this.customerCount >= 21 && this.customerCount <= 30) {
-        level = 3;
-      } else if (this.customerCount >= 31 && this.customerCount <= 40) {
-        level = 4;
-      } else if (this.customerCount >= 41) {
-        level = 5;
-      }
-      this.levelText.setText(`Lv${level}`);
-    }
-
-}
+       this.levelText.setText(`Lv${level}`);
+     }
+   }
 
 // ===== 自訂游標類別 =====
 class CustomCursor {
