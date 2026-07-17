@@ -2730,9 +2730,9 @@ class GameScene extends Phaser.Scene {
     } else if (customerNumber >= 11 && customerNumber <= 20) {
       numOrders = Phaser.Math.Between(1, 2); // 第 11～20 位顧客：隨機 1～2 張任務
     } else if (customerNumber >= 21 && customerNumber <= 30) {
-      numOrders = 2; // 第 21～30 位顧客：固定 2 張任務
+      numOrders = Phaser.Math.Between(2, 3); // 第 21～30 位顧客：隨機 2～3 張任務
     } else if (customerNumber >= 31 && customerNumber <= 40) {
-      numOrders = Phaser.Math.Between(2, 3); // 第 31～40 位顧客：隨機 2～3 張任務
+      numOrders = Phaser.Math.Between(2, 4); // 第 31～40 位顧客：隨機 2～4 張任務
     } else if (customerNumber >= 41) {
       numOrders = Phaser.Math.Between(2, 5); // 第 41 位顧客起：隨機 2～5 張任務
     }
@@ -2741,7 +2741,7 @@ class GameScene extends Phaser.Scene {
      let selectedRecipes = [];
      let numAdvanced = 0;
 
-     if (customerNumber >= 16) {
+     if (customerNumber >= 26) {
        // 第 16 位顧客開始，可同時從 RECIPES_BASIC 與 RECIPES_ADVANCED 抽取任務
        availableRecipes = availableRecipes.concat(RECIPES_ADVANCED.slice());
 
