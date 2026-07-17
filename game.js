@@ -2594,42 +2594,115 @@ class GameScene extends Phaser.Scene {
        this.musicButton.on('pointerdown', () => this.toggleMusic());
        this.soundButton.on('pointerdown', () => this.toggleSound());
 
-       // 為所有按鈕設定 Hover 動畫和游標狀態
-       pauseInteractiveElements.forEach(element => {
-         // Hover 進入：放大至 1.08，透明度 1，約 120ms
-         element.on('pointerover', () => {
+       // 輔助函式：設定按鈕的 Hover 互動效果
+       const setupButtonHoverEffects = (button, actionCallback = null) => {
+         // 立即記錄原始縮放值
+         button.originalScaleX = button.scaleX
+         button.originalScaleY = button.scaleY
+
+         // 停止當前按鈕的所有 Tween
+         const stopButtonTweens = () => {
+           this.tweens.killTweensOf(button)
+         }
+
+         // Hover 進入：放大至原始尺寸的 1.08 倍
+         button.on('pointerover', () => {
+           stopButtonTweens() // 先停止該按鈕目前正在執行的 Tween
            if (this.customCursor) this.customCursor.setHoverState(true)
            this.tweens.add({
-             targets: element,
-             scale: 1.08,
+             targets: button,
+             scaleX: button.originalScaleX * 1.08,
+             scaleY: button.originalScaleY * 1.08,
              alpha: 1,
              duration: 120,
              ease: 'Back.easeOut'
            })
          })
 
-         // Hover 移出：恢復至 scale 1，約 120ms
-         element.on('pointerout', () => {
+         // Hover 移出：恢復原始縮放
+         button.on('pointerout', () => {
+           stopButtonTweens() // 先停止該按鈕目前正在執行的 Tween
            if (this.customCursor) this.customCursor.setHoverState(false)
            this.tweens.add({
-             targets: element,
-             scale: 1,
+             targets: button,
+             scaleX: button.originalScaleX,
+             scaleY: button.originalScaleY,
              alpha: 1,
              duration: 120,
              ease: 'Back.easeOut'
            })
          })
 
-         // 按下時縮小至 0.95
-         element.on('pointerdown', () => {
+         // PointerDown：縮小至原始尺寸的 0.95 倍
+         button.on('pointerdown', () => {
+           stopButtonTweens() // 先停止該按鈕目前正在執行的 Tween
            this.tweens.add({
-             targets: element,
-             scale: 0.95,
-             duration: 80,
-             ease: 'Back.easeIn'
+             targets: button,
+             scaleX: button.originalScaleX * 0.95,
+             scaleY: button.originalScaleY * 0.95,
+             duration: 70,
+             ease: 'Sine.easeOut'
            })
          })
+
+         // PointerUp：判斷滑鼠是否仍在按鈕範圍內，恢復對應的縮放
+         button.on('pointerup', () => {
+           stopButtonTweens() // 先停止該按鈕目前正在執行的 Tween
+           if (button.input.pointerOver) { // 若滑鼠仍在按鈕範圍內
+             this.tweens.add({
+               targets: button,
+               scaleX: button.originalScaleX * 1.08,
+               scaleY: button.originalScaleY * 1.08,
+               duration: 80,
+               ease: 'Back.easeOut'
+             })
+           } else { // 若滑鼠已離開按鈕
+             this.tweens.add({
+               targets: button,
+               scaleX: button.originalScaleX,
+               scaleY: button.originalScaleY,
+               duration: 80,
+               ease: 'Back.easeOut'
+             })
+           }
+           // 執行按鈕功能，如果有定義的話
+           if (actionCallback) {
+             actionCallback()
+           }
+         })
+        }
+
+        // 綁定按鈕功能事件
+       // resumeBtn, restartBtn, homeBtn 需要延遲執行
+       setupButtonHoverEffects(resumeBtn, () => {
+         this.time.delayedCall(80, () => this.resumeGame())
        })
+       setupButtonHoverEffects(restartBtn, () => {
+         this.time.delayedCall(80, () => this.restartGame())
+       })
+       setupButtonHoverEffects(homeBtn, () => {
+         this.time.delayedCall(80, () => this.backToStartScene())
+       })
+
+       // musicButton, soundButton 立即執行功能
+       setupButtonHoverEffects(this.musicButton, () => {
+         this.toggleMusic()
+         // 特殊處理：切換圖片後，必須保留目前 Hover 縮放狀態
+         if (this.musicButton.input.pointerOver) {
+           this.musicButton.setScale(this.musicButton.originalScaleX * 1.08, this.musicButton.originalScaleY * 1.08)
+         } else {
+           this.musicButton.setScale(this.musicButton.originalScaleX, this.musicButton.originalScaleY)
+         }
+       })
+       setupButtonHoverEffects(this.soundButton, () => {
+         this.toggleSound()
+         // 特殊處理：切換圖片後，必須保留目前 Hover 縮放狀態
+         if (this.soundButton.input.pointerOver) {
+           this.soundButton.setScale(this.soundButton.originalScaleX * 1.08, this.soundButton.originalScaleY * 1.08)
+         } else {
+           this.soundButton.setScale(this.soundButton.originalScaleX, this.soundButton.originalScaleY)
+         }
+        })
      }
 
     // 恢復遊戲
