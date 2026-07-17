@@ -320,15 +320,6 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('customer_05_angry', 'assets/images/customer_05_angry.png')
     this.load.image('customer_05_sad', 'assets/images/customer_05_sad.png')
 
-    // 載入所有顧客正常狀態圖片輪播（25 張圖片）
-    for (let customerNum = 1; customerNum <= 5; customerNum++) {
-      const customerId = `customer_${String(customerNum).padStart(2, '0')}`
-      for (let frameNum = 1; frameNum <= 5; frameNum++) {
-        const textureKey = `${customerId}_default_${String(frameNum).padStart(2, '0')}`
-        this.load.image(textureKey, `assets/images/${textureKey}.png`)
-      }
-    }
-
     this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
     this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
     this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png')
@@ -1038,18 +1029,12 @@ class GameScene extends Phaser.Scene {
          this.musicButton = null // 音樂按鈕引用
          this.soundButton = null // 音效按鈕引用
 
-          // 任務卡動畫相關屬性
-          this.taskCardContainers = [] // 儲存任務卡容器的引用
-           this.taskCardOriginalPositions = [] // 儲存任務卡原始位置
-           this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
-           this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
-           this.customCursor = null; // 新增自訂游標實例
-
-         // ===== 顧客圖片輪播相關屬性 =====
-         this.customerImageCarouselTimer = null // 圖片切換計時器事件
-         this.customerImageWaitTimer = null // 等待 3 秒的計時器事件
-         this.currentCarouselCustomerId = null // 當前輪播的顧客 ID
-         this.currentCarouselVersion = 0 // 輪播版本編號，用於識別失效的舊回呼
+         // 任務卡動畫相關屬性
+         this.taskCardContainers = [] // 儲存任務卡容器的引用
+          this.taskCardOriginalPositions = [] // 儲存任務卡原始位置
+          this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
+          this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
+          this.customCursor = null; // 新增自訂游標實例
         }
 
     // ===== 重設所有遊戲狀態 =====
@@ -1102,14 +1087,9 @@ class GameScene extends Phaser.Scene {
          this.hasPlayedCurrentCustomerFailSound = false
 
 
-          // 重設盤面清空獎勵狀態
-         this.isBoardClearRewardTriggered = false
-
-         // 重設顧客圖片輪播相關狀態
-         this.stopCustomerImageLoop()
-         this.currentCarouselCustomerId = null
-         this.currentCarouselVersion = 0
-       }
+         // 重設盤面清空獎勵狀態
+        this.isBoardClearRewardTriggered = false
+      }
 
     // ===== 顯示客户通知訊息 =====
     showCustomerNotification(messageType) {
@@ -1731,27 +1711,23 @@ class GameScene extends Phaser.Scene {
       console.log('GameScene: bgm_game_normal 新建並開始播放');
 
       // 監聽 GameScene 的 shutdown 與 destroy 事件
-       this.events.on('shutdown', () => {
-         // 場景關閉時清理
-         if (this.bgmSound) {
-           if (this.bgmSound.isPlaying) {
-             this.bgmSound.stop()
-           }
-           this.bgmSound.destroy()
-           this.bgmSound = null
-         }
-         console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
+      this.events.on('shutdown', () => {
+        // 場景關閉時清理
+        if (this.bgmSound) {
+          if (this.bgmSound.isPlaying) {
+            this.bgmSound.stop()
+          }
+          this.bgmSound.destroy()
+          this.bgmSound = null
+        }
+        console.log('GameScene shutdown: bgm_game_normal 已停止並移除')
 
-         // 清除顧客圖片輪播計時器
-         this.stopCustomerImageLoop()
-         this.currentCarouselCustomerId = null
-
-         // 銷毀自訂游標
-         if (this.customCursor) {
-           this.customCursor.destroy();
-           this.customCursor = null;
-         }
-       })
+        // 銷毀自訂游標
+        if (this.customCursor) {
+          this.customCursor.destroy();
+          this.customCursor = null;
+        }
+      })
 
       // 在右上角新增設定按鈕
       const settingsButton = this.add.image(this.game.config.width - 15 - 20, 15 + 20, 'btn_settings')
@@ -1775,27 +1751,23 @@ class GameScene extends Phaser.Scene {
         this.togglePause();
       });
       
-       this.events.on('destroy', () => {
-         // 場景銷毀時完全清理
-         if (this.bgmSound) {
-           if (this.bgmSound.isPlaying) {
-             this.bgmSound.stop()
-           }
-           this.bgmSound.destroy()
-           this.bgmSound = null
-         }
-         console.log('GameScene destroy: bgm_game_normal 已完全移除')
+      this.events.on('destroy', () => {
+        // 場景銷毀時完全清理
+        if (this.bgmSound) {
+          if (this.bgmSound.isPlaying) {
+            this.bgmSound.stop()
+          }
+          this.bgmSound.destroy()
+          this.bgmSound = null
+        }
+        console.log('GameScene destroy: bgm_game_normal 已完全移除')
 
-         // 清除顧客圖片輪播計時器
-         this.stopCustomerImageLoop()
-         this.currentCarouselCustomerId = null
-
-         // 移除 ESC 鍵盤監聽，避免重新開始遊戲後累積多組鍵盤事件
-         if (this.escKey) {
-           this.escKey.destroy();
-           this.escKey = null;
-         }
-       })
+        // 移除 ESC 鍵盤監聽，避免重新開始遊戲後累積多組鍵盤事件
+        if (this.escKey) {
+          this.escKey.destroy();
+          this.escKey = null;
+        }
+      })
 
      // M11-1A: 設定正式背景圖片
      const bgMain = this.add.sprite(400, 300, 'bg_main');
@@ -3633,147 +3605,45 @@ class GameScene extends Phaser.Scene {
         this.emotionText.setText(emotionAnchors[emotion] || '')
       }
     }
+  }
+
+  // ===== 更新顧客圖片顯示 =====
+   updateCustomerImage(customerId, emotion = 'normal') {
+     // 移除舊的顧客圖片
+     if (this.customerImage) {
+       this.customerImage.destroy();
+       this.customerImage = null;
+     }
+
+     let imageKey = customerId;
+     if (emotion === 'angry') {
+       imageKey = `${customerId}_angry`;
+     } else if (emotion === 'sad') {
+       imageKey = `${customerId}_sad`;
+     }
+
+     // 建立新的顧客圖片
+     if (customerId && this.textures.exists(imageKey)) {
+       this.customerImage = this.add.image(0, 0, imageKey); // 圖片原點為 container 中心
+       this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
+
+       // 計算縮放比例
+       const targetWidth = 57;
+       const targetHeight = 68;
+       const originalWidth = this.customerImage.width;
+       const originalHeight = this.customerImage.height;
+
+       let scale = 1;
+       if (originalWidth > targetWidth || originalHeight > targetHeight) {
+         const scaleX = targetWidth / originalWidth;
+         const scaleY = targetHeight / originalHeight;
+         scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
+       }
+       this.customerImage.setScale(scale);
+       this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
+       this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
+     }
    }
-
-   // ===== 停止顧客圖片輪播 =====
-   stopCustomerImageLoop() {
-     // 清除圖片切換計時器
-     if (this.customerImageCarouselTimer) {
-       this.customerImageCarouselTimer.remove()
-       this.customerImageCarouselTimer = null
-     }
-
-     // 清除等待 3 秒的計時器
-     if (this.customerImageWaitTimer) {
-       this.customerImageWaitTimer.remove()
-       this.customerImageWaitTimer = null
-     }
-   }
-
-   // ===== 開始顧客圖片輪播 =====
-   startCustomerImageLoop(customerId) {
-     // 先停止任何現有的輪播
-     this.stopCustomerImageLoop()
-
-     // 設定當前輪播的顧客 ID 和版本號
-     this.currentCarouselCustomerId = customerId
-     this.currentCarouselVersion++
-     const carouselVersion = this.currentCarouselVersion
-
-     // 使用局部變數 currentFrame 管理輪播狀態（閉包）
-     let currentFrame = 1
-
-     // 定義輪播函式
-     const playFrame = () => {
-       // 檢查是否應該停止此輪播
-       if (this.currentCarouselCustomerId !== customerId || carouselVersion !== this.currentCarouselVersion || !this.customerImage) {
-         return
-       }
-
-       // 構建圖片鍵
-       const textureKey = `${customerId}_default_${String(currentFrame).padStart(2, '0')}`
-
-       // 檢查紋理是否存在
-       if (this.textures.exists(textureKey)) {
-         this.customerImage.setTexture(textureKey)
-       }
-
-       // 準備下一幀
-       currentFrame++
-
-       // 如果達到第 5 幀，停止切換並等待 3 秒
-       if (currentFrame > 5) {
-         currentFrame = 1 // 重設為 1，供下一輪使用
-
-         // 停止圖片切換計時器
-         if (this.customerImageCarouselTimer) {
-           this.customerImageCarouselTimer.remove()
-           this.customerImageCarouselTimer = null
-         }
-
-         // 建立等待 3 秒的計時器
-         if (this.currentCarouselCustomerId === customerId && carouselVersion === this.currentCarouselVersion) {
-           this.customerImageWaitTimer = this.time.delayedCall(3000, () => {
-             // 檢查版本號確保這是有效的回呼
-             if (this.currentCarouselCustomerId === customerId && carouselVersion === this.currentCarouselVersion && this.customerImage) {
-               this.customerImageWaitTimer = null
-               // 重新開始輪播
-               this.startCarouselFrame()
-             }
-           })
-         }
-         return
-       }
-
-       // 設定下一幀的計時器（180ms 後）
-       if (this.currentCarouselCustomerId === customerId && carouselVersion === this.currentCarouselVersion) {
-         this.customerImageCarouselTimer = this.time.delayedCall(180, playFrame)
-       }
-     }
-
-     // 定義開始新輪播的函式
-     const startCarouselFrame = () => {
-       if (this.currentCarouselCustomerId === customerId && carouselVersion === this.currentCarouselVersion && this.customerImage) {
-         currentFrame = 1
-         playFrame()
-       }
-     }
-
-     // 立即開始第一幀
-     playFrame()
-   }
-
-   // ===== 更新顧客圖片顯示 =====
-    updateCustomerImage(customerId, emotion = 'normal') {
-      // 如果切換 angry 或 sad，先停止輪播
-      if (emotion === 'angry' || emotion === 'sad') {
-        this.stopCustomerImageLoop()
-        this.currentCarouselCustomerId = null
-      }
-
-      // 移除舊的顧客圖片
-      if (this.customerImage) {
-        this.customerImage.destroy();
-        this.customerImage = null;
-      }
-
-      let imageKey = customerId;
-      if (emotion === 'angry') {
-        imageKey = `${customerId}_angry`;
-      } else if (emotion === 'sad') {
-        imageKey = `${customerId}_sad`;
-      }
-
-      // 建立新的顧客圖片
-      if (customerId && this.textures.exists(imageKey)) {
-        this.customerImage = this.add.image(0, 0, imageKey); // 圖片原點為 container 中心
-        this.customerImage.setOrigin(0.5); // 圖片中心對齊 container 中心
-
-        // 計算縮放比例
-        const targetWidth = 57;
-        const targetHeight = 68;
-        const originalWidth = this.customerImage.width;
-        const originalHeight = this.customerImage.height;
-
-        let scale = 1;
-        if (originalWidth > targetWidth || originalHeight > targetHeight) {
-          const scaleX = targetWidth / originalWidth;
-          const scaleY = targetHeight / originalHeight;
-          scale = Math.min(scaleX, scaleY); // 等比例縮放取較小值
-        }
-        this.customerImage.setScale(scale);
-        this.customerImage.setDepth(10); // 確保在其他 UI 元素之上
-        this.customerImageContainer.add(this.customerImage); // 將圖片加入容器
-
-        // 如果是正常狀態，開始輪播
-        if (emotion === 'normal') {
-          // 在下一個事件迴圈中啟動輪播，確保舊的計時器已清除
-          this.time.delayedCall(0, () => {
-            this.startCustomerImageLoop(customerId)
-          })
-        }
-      }
-    }
 
   // ===== 計算瞄準角度（從發射器到滑鼠）=====
   getAimAngle() {
