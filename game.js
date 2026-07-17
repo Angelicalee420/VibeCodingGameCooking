@@ -450,6 +450,26 @@ class IntroScene extends Phaser.Scene {
     this.autoTransitionTimer = null
     this.isTransitioning = false // 防止重複點擊
     this.customCursor = null // 新增自訂游標實例
+    this.isButtonClickable = true // 新增旗標，防止重複點擊
+  }
+
+  // 處理按鈕點擊，顯示 Click 游標並延遲執行功能
+  delayButtonClick(callback, delay = 80) {
+    // 如果目前按鈕不可點擊或場景正在過渡，則直接返回
+    if (!this.isButtonClickable || this.isTransitioning) return;
+    this.isButtonClickable = false; // 設置為不可點擊，防止重複觸發
+
+    // 檢查自訂游標是否存在，並設定為 Click 狀態
+    if (this.customCursor) {
+      this.customCursor.setClickState(true);
+    }
+
+    // 延遲執行回調函數
+    this.time.delayedCall(delay, () => {
+      callback(); // 執行按鈕的主要功能
+      // 因為此類型的按鈕會切換場景，所以不需要在此處恢復游標狀態或 isButtonClickable
+      // 新場景會重新初始化游標和 isButtonClickable
+    });
   }
 
   create() {
@@ -506,14 +526,32 @@ class IntroScene extends Phaser.Scene {
     this.skipButtonText.setInteractive()
 
     // 綁定跳過按鈕事件
-    this.skipButtonBg.on('pointerdown', () => this.skipIntro())
-    this.skipButtonText.on('pointerdown', () => this.skipIntro())
+    // 綁定跳過按鈕事件
+    const skipButtonAction = (pointer, localX, localY, event) => {
+        if (event) event.stopPropagation(); // 阻止事件傳遞
+        this.delayButtonClick(() => {
+            this.skipIntro();
+        }, 80);
+    };
+    this.skipButtonBg.on('pointerdown', skipButtonAction);
+    this.skipButtonText.on('pointerdown', skipButtonAction);
 
     // 處理滑鼠互動來更新自訂游標狀態
     const interactiveElements = [this.skipButtonBg, this.skipButtonText];
     interactiveElements.forEach(element => {
        element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
        element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
+       element.on('pointerup', (pointer) => {
+         if (this.customCursor) {
+           if (element.input.hitArea.contains(pointer.x, pointer.y)) {
+             this.customCursor.setHoverState(true); // 如果放開時仍在按鈕上，則恢復 Hover
+           } else {
+             this.customCursor.setHoverState(false); // 否則恢復 Normal
+           }
+           this.customCursor.setClickState(false); // 恢復非 Click 狀態
+         }
+         this.isButtonClickable = true; // 恢復可點擊狀態
+       });
     });
 
     // 設置自動進入 StartScene（3 秒後）
@@ -617,7 +655,38 @@ class StartScene extends Phaser.Scene {
      this.mainButtons = [] // 用於儲存主介面按鈕的引用
      this.bgmTitleSound = null // 開始場景背景音樂
      this.customCursor = null // 新增自訂游標實例
+     this.isButtonClickable = true // 新增旗標，防止重複點擊
    }
+
+    // 處理按鈕點擊，顯示 Click 游標並延遲執行功能
+    delayButtonClick(callback, delay = 80, restoreCursor = true) {
+      if (!this.isButtonClickable) return; // 防止重複觸發
+      this.isButtonClickable = false; // 設置為不可點擊，防止重複觸發
+
+      if (this.customCursor) {
+        this.customCursor.setClickState(true); // 顯示 Click 游標
+      }
+
+      this.time.delayedCall(delay, () => {
+        callback(); // 執行按鈕的主要功能
+        if (restoreCursor && this.customCursor) {
+          // 如果仍停留在按鈕上，則恢復 Hover 狀態，否則恢復 Normal 狀態
+          const pointer = this.input.activePointer;
+          let isPointerOverButton = false;
+          this.mainButtons.forEach(button => {
+            if (button.graphics.input.enabled && button.graphics.input.hitArea.contains(pointer.x, pointer.y)) {
+              isPointerOverButton = true;
+            }
+          });
+          // 檢查彈窗的關閉按鈕
+          if (this.popupElements && this.popupElements[4] && this.popupElements[4].input.enabled && this.popupElements[4].input.hitArea.contains(pointer.x, pointer.y)) {
+            isPointerOverButton = true;
+          }
+          this.customCursor.setHoverState(isPointerOverButton);
+        }
+        this.isButtonClickable = true; // 恢復可點擊狀態
+      });
+    }
 
      create() {
     // 檢查游標紋理是否存在
@@ -731,11 +800,19 @@ class StartScene extends Phaser.Scene {
     instructionsText.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
 
      // 綁定事件
-     startGameButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
-     startGameText.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
+     const startGameAction = (pointer, localX, localY, event) => {
+       if (event) event.stopPropagation();
+       this.delayButtonClick(() => { this.scene.start('GameScene'); }, 80, false);
+     };
+     startGameButton.on('pointerdown', startGameAction);
+     startGameText.on('pointerdown', startGameAction);
 
-     instructionsButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
-     instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+     const instructionsAction = (pointer, localX, localY, event) => {
+       if (event) event.stopPropagation();
+       this.delayButtonClick(() => { this.showAlert('操作說明', '施工中'); }, 80);
+     };
+     instructionsButton.on('pointerdown', instructionsAction);
+     instructionsText.on('pointerdown', instructionsAction);
 
      // 處理按鈕的滑鼠互動來更新自訂游標狀態
      const allInteractiveElements = [
@@ -745,6 +822,25 @@ class StartScene extends Phaser.Scene {
      allInteractiveElements.forEach(element => {
        element.on('pointerover', () => this.customCursor.setHoverState(true));
        element.on('pointerout', () => this.customCursor.setHoverState(false));
+       element.on('pointerup', (pointer) => {
+         if (this.customCursor) {
+           // 檢查放開時指標是否仍在按鈕上，以決定恢復 Hover 或 Normal
+           let isPointerOverElement = false;
+           if (element.input && element.input.enabled) {
+             // 由於 hitArea 是相對於元素的局部座標，這裡需要轉換 pointer 的世界座標
+             // 或者更簡單地判斷 pointer.x, pointer.y 是否在 element 的實際顯示範圍內
+             // 這裡暫時直接使用 element.input.hitArea.contains，如果需要精確的像素判斷，可能需要額外計算
+             if (element === startGameButton || element === startGameText) {
+               isPointerOverElement = hitZoneStart.contains(pointer.x, pointer.y);
+             } else if (element === instructionsButton || element === instructionsText) {
+               isPointerOverElement = hitZoneInstructions.contains(pointer.x, pointer.y);
+             }
+           }
+           this.customCursor.setHoverState(isPointerOverElement);
+           this.customCursor.setClickState(false); // 恢復非 Click 狀態
+         }
+         // isButtonClickable 會在 delayButtonClick 的 callback 中恢復，這裡不需要重複設定
+       });
      });
 
      this.setGifBackground(); // Set GIF background when entering StartScene
@@ -896,21 +992,37 @@ class StartScene extends Phaser.Scene {
     buttonBg.setInteractive(new Phaser.Geom.Rectangle(325, 350, 150, 40), Phaser.Geom.Rectangle.Contains)
     buttonText.disableInteractive()
 
-    buttonBg.on('pointerdown', () => this.closeAlert())
-    buttonText.on('pointerdown', () => this.closeAlert())
+     buttonBg.on('pointerdown', (pointer, localX, localY, event) => {
+       if (event) event.stopPropagation();
+       this.delayButtonClick(() => this.closeAlert(), 80);
+     });
 
-    this.isPopupOpen = true // 設定彈窗開啟狀態
-    this.disableMainButtons() // 禁用主介面按鈕
-  }
+     buttonBg.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
+     buttonBg.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
+     buttonBg.on('pointerup', (pointer) => {
+       if (this.customCursor) {
+         const isPointerOverButton = buttonBg.input.hitArea.contains(pointer.x, pointer.y);
+         this.customCursor.setHoverState(isPointerOverButton);
+         this.customCursor.setClickState(false);
+       }
+     });
 
-  // 關閉提示訊息
-  closeAlert() {
-     if (!this.isPopupOpen) return // 防止重複關閉
-
-     this.popupElements.forEach(element => element.destroy())
-     this.isPopupOpen = false
-     this.enableMainButtons() // 啟用主介面按鈕
+     this.isPopupOpen = true // 設定彈窗開啟狀態
+     this.disableMainButtons() // 禁用主介面按鈕
    }
+
+   // 關閉提示訊息
+   closeAlert() {
+      if (!this.isPopupOpen) return // 防止重複關閉
+
+      this.popupElements.forEach(element => element.destroy())
+      this.isPopupOpen = false
+      this.enableMainButtons() // 啟用主介面按鈕
+      if (this.customCursor) { // 彈窗關閉後恢復游標狀態
+        this.customCursor.setHoverState(false);
+        this.customCursor.setClickState(false);
+      }
+    }
 
 
 }
@@ -1035,7 +1147,44 @@ class GameScene extends Phaser.Scene {
           this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
           this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
           this.customCursor = null; // 新增自訂游標實例
+          this.isButtonClickable = true // 新增旗標，防止重複點擊
         }
+
+    // 處理按鈕點擊，顯示 Click 游標並延遲執行功能
+    delayButtonClick(callback, delay = 80, restoreCursor = true) {
+      if (!this.isButtonClickable) return; // 防止重複觸發
+      this.isButtonClickable = false; // 設置為不可點擊，防止重複觸發
+
+      if (this.customCursor) {
+        this.customCursor.setClickState(true); // 顯示 Click 游標
+      }
+
+      this.time.delayedCall(delay, () => {
+        callback(); // 執行按鈕的主要功能
+        if (restoreCursor && this.customCursor) {
+          // 檢查目前指標是否仍在按鈕上，以恢復正確的游標狀態
+          const pointer = this.input.activePointer;
+          let isPointerOverButton = false;
+
+          // 檢查 settingsButton
+          if (this.settingsButton && this.settingsButton.active && this.settingsButton.input.hitArea.contains(pointer.x, pointer.y)) {
+            isPointerOverButton = true;
+          }
+
+          // 檢查暫停選單按鈕
+          if (this.isPaused && this.pauseUI && this.pauseUI.length > 0) {
+            // 檢查暫停選單中的所有互動元素
+            this.pauseUI.forEach(element => {
+                if (element.input && element.input.enabled && element.input.hitArea.contains(pointer.x, pointer.y)) {
+                    isPointerOverButton = true;
+                }
+            });
+          }
+          this.customCursor.setHoverState(isPointerOverButton);
+        }
+        this.isButtonClickable = true; // 恢復可點擊狀態
+      });
+    }
 
     // ===== 重設所有遊戲狀態 =====
    resetGameState() {
@@ -1735,9 +1884,19 @@ class GameScene extends Phaser.Scene {
         .setDisplaySize(40, 40)
         .setInteractive() // 高於 HUD (通常 Depth 會是 1~10，這裡設定 99 確保高於一般 HUD)
 
-      settingsButton.on('pointerdown', () => {
-        // Game Over 或顧客轉場期間不可開啟設定選單（會由 togglePause 處理）
-        this.togglePause();
+      settingsButton.on('pointerdown', (pointer, localX, localY, event) => {
+        if (event) event.stopPropagation(); // 阻止事件傳遞
+        this.delayButtonClick(() => {
+          this.togglePause();
+        }, 80);
+      });
+
+      settingsButton.on('pointerup', (pointer) => {
+        if (this.customCursor) {
+          const isPointerOverButton = settingsButton.input.hitArea.contains(pointer.x, pointer.y);
+          this.customCursor.setHoverState(isPointerOverButton);
+          this.customCursor.setClickState(false);
+        }
       });
 
       settingsButton.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
@@ -1894,8 +2053,23 @@ class GameScene extends Phaser.Scene {
 
     // 綁定滑鼠左鍵發射
     this.input.on('pointerdown', (pointer) => {
-      if (pointer.leftButtonDown() && !this.isGameOver) {
-        this.shootBubble()
+      // 檢查是否應該阻止泡泡發射
+      // 如果指標點擊在任何互動式 UI 元素上，event.target 將會是該 UI 元素
+      // 透過判斷 event.target 是否為遊戲 Canvas 本身來決定是否為 UI 點擊
+      const isUIClick = pointer.event && pointer.event.target && pointer.event.target !== this.game.canvas;
+
+      if (this.isPaused || // 遊戲暫停中
+          (this.pauseUI && this.pauseUI.some(el => el.active)) || // 暫停選單開啟中，且有活躍元素
+          this.isGameOver || // 遊戲結束
+          this.isCustomerTransitioning || // 顧客轉場中
+          !this.canShoot || // 不可發射
+          isUIClick // 點擊來自 UI 元素
+      ) {
+        return; // 阻止泡泡發射
+      }
+      // 只有滑鼠左鍵才發射泡泡
+      if (pointer.leftButtonDown()) {
+        this.shootBubble();
       }
     })
 
@@ -2085,7 +2259,8 @@ class GameScene extends Phaser.Scene {
 
       // 隱藏並禁用設定按鈕
       if (this.settingsButton) {
-        this.settingsButton.setVisible(false)
+          this.settingsButton.setVisible(false)
+          this.settingsButton.disableInteractive()
         this.settingsButton.disableInteractive()
       }
       // 暫停計時器
@@ -2224,10 +2399,54 @@ class GameScene extends Phaser.Scene {
         this.musicButton, this.soundButton
       ];
 
-      resumeBtn.on('pointerdown', () => this.resumeGame());
-      restartBtn.on('pointerdown', () => this.restartGame());
-      homeBtn.on('pointerdown', () => this.backToStartScene());
+      resumeBtn.on('pointerdown', (pointer, localX, localY, event) => {
+        if (event) event.stopPropagation();
+        this.delayButtonClick(() => {
+          this.resumeGame();
+          // 延遲到下一個 frame 或極短 delayedCall 後恢復 canShoot / canSwap
+          this.time.delayedCall(0, () => {
+            this.canShoot = true;
+            this.canSwap = true;
+          });
+        }, 80);
+      });
 
+      resumeBtn.on('pointerup', (pointer) => {
+        if (this.customCursor) {
+          const isPointerOverButton = resumeBtn.input.hitArea.contains(pointer.x, pointer.y);
+          this.customCursor.setHoverState(isPointerOverButton);
+          this.customCursor.setClickState(false);
+        }
+      });
+      restartBtn.on('pointerdown', (pointer, localX, localY, event) => {
+        if (event) event.stopPropagation();
+        this.delayButtonClick(() => {
+          this.restartGame();
+        }, 80);
+      });
+
+      restartBtn.on('pointerup', (pointer) => {
+        if (this.customCursor) {
+          const isPointerOverButton = restartBtn.input.hitArea.contains(pointer.x, pointer.y);
+          this.customCursor.setHoverState(isPointerOverButton);
+          this.customCursor.setClickState(false);
+        }
+      });
+
+      homeBtn.on('pointerdown', (pointer, localX, localY, event) => {
+        if (event) event.stopPropagation();
+        this.delayButtonClick(() => {
+          this.backToStartScene();
+        }, 80);
+      });
+
+      homeBtn.on('pointerup', (pointer) => {
+        if (this.customCursor) {
+          const isPointerOverButton = homeBtn.input.hitArea.contains(pointer.x, pointer.y);
+          this.customCursor.setHoverState(isPointerOverButton);
+          this.customCursor.setClickState(false);
+        }
+      });
       pauseInteractiveElements.forEach(element => {
          element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
          element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
@@ -2255,7 +2474,8 @@ class GameScene extends Phaser.Scene {
 
       // 顯示並啟用設定按鈕
       if (this.settingsButton) {
-        this.settingsButton.setVisible(true)
+          this.settingsButton.setVisible(true)
+          this.settingsButton.setInteractive()
         this.settingsButton.setInteractive()
       }
       // 銷毀暫停 UI
@@ -2630,8 +2850,7 @@ class GameScene extends Phaser.Scene {
         contentContainer: contentContainer,
         ingredientGroup: ingredientGroup,
         nameText: nameText,
-        countText: countText,
-        doneOverlay: null
+        countText: countText
       });
       this.taskCardContainers.push(contentContainer); // 儲存容器引用
 
@@ -3027,15 +3246,11 @@ class GameScene extends Phaser.Scene {
     const container = this.taskCardContainers[cardIndex];
     if (!container) return;
 
-    // 創建 ui_order_done.png 作為完成印章，疊加在最上層
-    if (!taskCardData.doneOverlay) {
-      taskCardData.doneOverlay = this.add.image(0, 0, 'ui_order_done') // 初始隱藏
-        .setDisplaySize(cardBg.displayWidth, cardBg.displayHeight)
-        .setDepth(10) // 確保高於所有內容
-        .setVisible(false);
-      container.add(taskCardData.doneOverlay);
+    // 將背景圖切換為 ui_order_done
+    const cardBg = this.taskCards[cardIndex].cardBg;
+    if (cardBg) {
+      cardBg.setTexture('ui_order_done');
     }
-    taskCardData.doneOverlay.setVisible(true);
 
     // 卡片放大縮小動畫
     this.tweens.add({
@@ -3096,26 +3311,21 @@ class GameScene extends Phaser.Scene {
           taskCardData.countText.setText(`${order.progress}/${order.required}`);
 
           // 根據任務完成狀態設定文字顏色
-          // 完成後不再將文字顏色改成白色，所有文字請維持目前未完成時的顏色即可。
-          // 保持文字顏色為原始的 #46260a
-          taskCardData.nameText.setColor('#46260a');
-          taskCardData.countText.setColor('#46260a');
+          const textColor = order.progress >= order.required ? '#FFFFFF' : '#46260a';
+          taskCardData.nameText.setColor(textColor);
+          taskCardData.countText.setColor(textColor);
 
         // 處理任務卡底圖和完成動畫
         if (order.progress >= order.required) {
           if (!this.taskCardDoneStatus[i]) { // 只有第一次完成時播放動畫
             this.playTaskCardCompleteAnimation(i);
           }
-          if (taskCardData.doneOverlay) {
-            taskCardData.doneOverlay.setVisible(true);
-          }
         } else {
-          // 未完成時隱藏 ui_order_done，並確保 cardBg 仍是 ui_order_card
-          if (taskCardData.doneOverlay) {
-            taskCardData.doneOverlay.setVisible(false);
+          // 未完成的卡片底圖應為 ui_order_card
+          if (taskCardData.cardBg.texture.key !== 'ui_order_card') {
+            taskCardData.cardBg.setTexture('ui_order_card');
+            this.taskCardDoneStatus[i] = false; // 重設播放狀態，確保下次完成仍可播放
           }
-          // 由於 ui_order_card 不再被替換，所以這裡不需要 setTexture
-          this.taskCardDoneStatus[i] = false; // 重設播放狀態，確保下次完成仍可播放
         }
 
         // 清空並重新添加食材圖片和加號
