@@ -5251,17 +5251,17 @@ class GameScene extends Phaser.Scene {
 
       // 總分 X=391, Y=220
       this.add.text(391, 220, `${this.score}`, textStyle)
-        .setOrigin(0.5)
+        .setOrigin(0, 0.5)
         .setDepth(21)
 
       // 完成顧客 X=444, Y=298
       this.add.text(444, 298, `${this.customerCount}`, textStyle)
-        .setOrigin(0.5)
+        .setOrigin(0, 0.5)
         .setDepth(21)
 
       // 完成料理 X=444, Y=382
       this.add.text(444, 382, `${this.totalCompletedDishCount}`, textStyle)
-        .setOrigin(0.5)
+        .setOrigin(0, 0.5)
         .setDepth(21)
 
       // ===== Retry 按鈕 =====
