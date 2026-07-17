@@ -3958,7 +3958,7 @@ class GameScene extends Phaser.Scene {
       if (emotion === 'angry') {
         imageKey = `${customerId}_angry`;
       } else if (emotion === 'happy') {
-        imageKey = customerId; // happy 狀態使用預設圖片
+        imageKey = `${customerId}_satisfied`;
       } else if (emotion === 'sad') {
         imageKey = `${customerId}_sad`;
       }
@@ -3987,6 +3987,7 @@ class GameScene extends Phaser.Scene {
             if (this.customerImage && this.textures.exists(textureKey)) {
               this.customerImage.setTexture(textureKey);
               this.customerImage.setDisplaySize(57, 68);
+              this.customerImage.setOrigin(0.5);
             }
 
             currentFrameIndex++;
