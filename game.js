@@ -447,10 +447,16 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('btn_sound_on', 'assets/images/btn_sound_on.png')
     this.load.image('btn_sound_off', 'assets/images/btn_sound_off.png')
      this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
-     this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
-     this.load.image('passanimation_button', 'assets/images/passanimation_button.png')
+      this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
+      this.load.image('passanimation_button', 'assets/images/passanimation_button.png')
 
-     // ===== Game Over 場景圖片預載 =====
+      // ===== ESC 暫停選單圖片預載 (M12-6) =====
+      this.load.image('settings_board', 'assets/images/settings_board.png')
+      this.load.image('btn_settings_back_to_game', 'assets/images/btn_settings_back_to_game.png')
+      this.load.image('btn_settings_restart', 'assets/images/btn_settings_restart.png')
+      this.load.image('btn_settings_back_to_home', 'assets/images/btn_settings_back_to_home.png')
+
+      // ===== Game Over 場景圖片預載 =====
      this.load.image('the_end_bg', 'assets/images/the_end_bg.png')
      this.load.image('the_end_btn_home', 'assets/images/the_end_btn_home.png')
      this.load.image('the_end_btn_retry', 'assets/images/the_end_btn_retry.png')
@@ -2505,127 +2511,126 @@ class GameScene extends Phaser.Scene {
       this.createPauseUI()
     }
 
-    // 建立暫停選單的完整視覺介面
-    createPauseUI() {
-      // 檢查是否已經建立過
-      if (this.pauseUI.length > 0) {
-        return
-      }
+     // 建立暫停選單的完整視覺介面 (M12-6: 美術替換版本)
+     createPauseUI() {
+       // 檢查是否已經建立過
+       if (this.pauseUI.length > 0) {
+         return
+       }
 
-      // 元素 1：半透明黑色遮罩
-      this.pauseOverlay = this.add.rectangle(400, 300, 800, 600, 0x000000, 0.7)
-        .setOrigin(0.5)
-        .setDepth(50)
-        .setInteractive() // 阻止玩家點擊穿透
-      this.pauseUI.push(this.pauseOverlay)
+       // 元素 1：半透明黑色遮罩
+       this.pauseOverlay = this.add.rectangle(400, 300, 800, 600, 0x000000, 0.7)
+         .setOrigin(0.5)
+         .setDepth(50)
+         .setInteractive() // 阻止玩家點擊穿透
+       this.pauseUI.push(this.pauseOverlay)
 
-      // 元素 2：菜單背景
-      this.pauseMenuBg = this.add.rectangle(400, 300, 400, 450, 0x444444) // Increased height
-        .setOrigin(0.5)
-        .setDepth(51)
-        .setStrokeStyle(3, 0x0066cc)
-      this.pauseUI.push(this.pauseMenuBg)
+       // 元素 2：settings_board.png 背景 (362 x 472, 位置 X=400 Y=300)
+       this.pauseMenuBg = this.add.image(400, 300, 'settings_board')
+         .setOrigin(0.5)
+         .setDepth(51)
+         .setDisplaySize(362, 472)
+       this.pauseUI.push(this.pauseMenuBg)
 
-      // 元素 3：標題文字
-      const titleText = this.add.text(400, 150, '遊戲暫停', {
-        fontSize: '32px',
-        fontFamily: '"Noto Sans TC", Arial, sans-serif',
-        color: '#ffffff',
-        fontStyle: 'bold'
-      }).setOrigin(0.5).setDepth(52)
-      this.pauseUI.push(titleText)
+       // 初始化 pauseButtons 物件
+       this.pauseButtons = {}
 
-      // 初始化 pauseButtons 物件
-      this.pauseButtons = {}
-
-      // 元素 4：返回遊戲按鈕（綠色）
-      const resumeBtn = this.add.rectangle(400, 240, 200, 50, 0x00aa00)
-        .setOrigin(0.5)
-        .setDepth(52)
-        .setStrokeStyle(2, 0xffffff)
-        .setInteractive()
-      this.pauseUI.push(resumeBtn)
-      this.pauseButtons.resume = resumeBtn
-
-      const resumeText = this.add.text(400, 240, '返回遊戲', {
-        fontSize: '18px',
-        fontFamily: '"Noto Sans TC", Arial, sans-serif',
-        color: '#ffffff',
-        fontStyle: 'bold'
-      }).setOrigin(0.5).setDepth(52)
-      this.pauseUI.push(resumeText)
-
-      // 元素 5：重新開始按鈕（橙色）
-      const restartBtn = this.add.rectangle(400, 310, 200, 50, 0xff8800)
-        .setOrigin(0.5)
-        .setDepth(52)
-        .setStrokeStyle(2, 0xffffff)
-        .setInteractive()
-      this.pauseUI.push(restartBtn)
-      this.pauseButtons.restart = restartBtn
-
-      const restartText = this.add.text(400, 310, '重新開始', {
-        fontSize: '18px',
-        fontFamily: '"Noto Sans TC", Arial, sans-serif',
-        color: '#ffffff',
-        fontStyle: 'bold'
-      }).setOrigin(0.5).setDepth(52)
-      this.pauseUI.push(restartText)
-
-      // 元素 6：返回首頁按鈕（紅色）
-      const homeBtn = this.add.rectangle(400, 380, 200, 50, 0xcc0000)
-        .setOrigin(0.5)
-        .setDepth(52)
-        .setStrokeStyle(2, 0xffffff)
-        .setInteractive()
-      this.pauseUI.push(homeBtn)
-      this.pauseButtons.home = homeBtn
-
-      const homeText = this.add.text(400, 380, '返回首頁', {
-        fontSize: '18px',
-        fontFamily: '"Noto Sans TC", Arial, sans-serif',
-        color: '#ffffff',
-        fontStyle: 'bold'
-      }).setOrigin(0.5).setDepth(52)
-      this.pauseUI.push(homeText)
-
-      // 音樂開關按鈕
-       this.musicButton = this.add.image(350, 450, this.isMusicOn ? 'btn_music_on' : 'btn_music_off')
+       // 元素 3：返回遊戲按鈕 (btn_settings_back_to_game.png, 261x74, X=400 Y=201)
+       const resumeBtn = this.add.image(400, 201, 'btn_settings_back_to_game')
+         .setOrigin(0.5)
          .setDepth(52)
-         .setScale(0.8)
+         .setDisplaySize(261, 74)
          .setInteractive()
-         .on('pointerdown', () => {
-           this.toggleMusic()
-         })
+       this.pauseUI.push(resumeBtn)
+       this.pauseButtons.resume = resumeBtn
+
+       // 元素 4：重新開始按鈕 (btn_settings_restart.png, 261x74, X=400 Y=288)
+       const restartBtn = this.add.image(400, 288, 'btn_settings_restart')
+         .setOrigin(0.5)
+         .setDepth(52)
+         .setDisplaySize(261, 74)
+         .setInteractive()
+       this.pauseUI.push(restartBtn)
+       this.pauseButtons.restart = restartBtn
+
+       // 元素 5：返回首頁按鈕 (btn_settings_back_to_home.png, 261x74, X=400 Y=374)
+       const homeBtn = this.add.image(400, 374, 'btn_settings_back_to_home')
+         .setOrigin(0.5)
+         .setDepth(52)
+         .setDisplaySize(261, 74)
+         .setInteractive()
+       this.pauseUI.push(homeBtn)
+       this.pauseButtons.home = homeBtn
+
+       // 音樂開關按鈕 (btn_music_on/off.png, 70x70, X=357 Y=458)
+       this.musicButton = this.add.image(357, 458, this.isMusicOn ? 'btn_music_on' : 'btn_music_off')
+         .setOrigin(0.5)
+         .setDepth(52)
+         .setDisplaySize(70, 70)
+         .setInteractive()
        this.pauseUI.push(this.musicButton)
 
-      // 音效開關按鈕
-       this.soundButton = this.add.image(450, 450, this.isSoundOn ? 'btn_sound_on' : 'btn_sound_off')
+       // 音效開關按鈕 (btn_sound_on/off.png, 70x70, X=443 Y=458)
+       this.soundButton = this.add.image(443, 458, this.isSoundOn ? 'btn_sound_on' : 'btn_sound_off')
+         .setOrigin(0.5)
          .setDepth(52)
-         .setScale(0.8)
+         .setDisplaySize(70, 70)
          .setInteractive()
-         .on('pointerdown', () => {
-           this.toggleSound()
-         })
        this.pauseUI.push(this.soundButton)
 
-      // 為所有暫停選單按鈕設定自訂游標 Hover 狀態和 PointerDown 事件
-      const pauseInteractiveElements = [
-        resumeBtn,
-        restartBtn,
-        homeBtn,
-        this.musicButton, this.soundButton
-      ];
+       // 為所有暫停選單按鈕設定互動效果（Hover 動畫、游標狀態、按下縮小）
+       const pauseInteractiveElements = [
+         resumeBtn,
+         restartBtn,
+         homeBtn,
+         this.musicButton,
+         this.soundButton
+       ]
 
-      resumeBtn.on('pointerdown', () => this.resumeGame());
-      restartBtn.on('pointerdown', () => this.restartGame());
-      homeBtn.on('pointerdown', () => this.backToStartScene());
+       // 綁定按鈕功能事件
+       resumeBtn.on('pointerdown', () => this.resumeGame());
+       restartBtn.on('pointerdown', () => this.restartGame());
+       homeBtn.on('pointerdown', () => this.backToStartScene());
+       this.musicButton.on('pointerdown', () => this.toggleMusic());
+       this.soundButton.on('pointerdown', () => this.toggleSound());
 
-      pauseInteractiveElements.forEach(element => {
-         element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
-         element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
-      });
-    }
+       // 為所有按鈕設定 Hover 動畫和游標狀態
+       pauseInteractiveElements.forEach(element => {
+         // Hover 進入：放大至 1.08，透明度 1，約 120ms
+         element.on('pointerover', () => {
+           if (this.customCursor) this.customCursor.setHoverState(true)
+           this.tweens.add({
+             targets: element,
+             scale: 1.08,
+             alpha: 1,
+             duration: 120,
+             ease: 'Back.easeOut'
+           })
+         })
+
+         // Hover 移出：恢復至 scale 1，約 120ms
+         element.on('pointerout', () => {
+           if (this.customCursor) this.customCursor.setHoverState(false)
+           this.tweens.add({
+             targets: element,
+             scale: 1,
+             alpha: 1,
+             duration: 120,
+             ease: 'Back.easeOut'
+           })
+         })
+
+         // 按下時縮小至 0.95
+         element.on('pointerdown', () => {
+           this.tweens.add({
+             targets: element,
+             scale: 0.95,
+             duration: 80,
+             ease: 'Back.easeIn'
+           })
+         })
+       })
+     }
 
     // 恢復遊戲
     resumeGame() {
