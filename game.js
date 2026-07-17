@@ -2116,7 +2116,7 @@ class GameScene extends Phaser.Scene {
     levelX += iconSize + 5;
     const levelTitle = this.add.text(levelX, textY, '階段', { ...statusTextStyle, color: '#FFF082' }).setOrigin(0, 0.5);
     levelX += levelTitle.width + 5;
-    this.add.text(levelX, textY, 'Lv1', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
+    this.levelText = this.levelText =     this.levelText = this.add.text(levelX, textY, 'Lv1', { ...statusTextStyle, color: '#FFFFFF' }).setOrigin(0, 0.5);
 
 
 
@@ -2355,6 +2355,9 @@ class GameScene extends Phaser.Scene {
       this.time.delayedCall(500, () => {
         this.showCustomerNotification('arrival')
       })
+
+      // 初始化 HUD 階段顯示
+      this.updateLevelHUD();
     }
 
     // ===== 暫停功能相關函數 =====
@@ -3101,6 +3104,7 @@ class GameScene extends Phaser.Scene {
       
       this.customerCount++
       this.customerCountText.setText(this.customerCount)
+      this.updateLevelHUD(); // 更新 HUD 階段顯示
       this.setEmotion('happy')
     this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
 
@@ -3141,6 +3145,7 @@ class GameScene extends Phaser.Scene {
 
       this.customerCount++
       this.customerCountText.setText(this.customerCount)
+      this.updateLevelHUD(); // 更新 HUD 階段顯示
 
       // 隨機決定懲罰類型（冷凍或燒焦），但要先決定，再播放音效
       const shouldFreeze = Math.random() < 0.5
@@ -5196,9 +5201,8 @@ class GameScene extends Phaser.Scene {
      // 繪製瞄準線（僅在可射擊且無飛行泡泡時）
      this.drawAimLine()
    }
-
-  // ===== 隨機清除最多 5 個燒焦泡泡獎勵 (小朋友) =====
-  clearRandomBurnedBubblesReward() {
+    // ===== 隨機清除最多 5 個燒焦泡泡獎勵 (小朋友) =====
+    clearRandomBurnedBubblesReward() {
     // 1. 收集盤面上所有燒焦泡泡
     const allBurnedBubbles = []
     for (let row = 0; row < this.grid.length; row++) {
@@ -5675,9 +5679,43 @@ class GameScene extends Phaser.Scene {
           tween.stop()
         }
       })
-      effectElements.tweens = []
-    })
-  }
+       effectElements.tweens = []
+     })
+   }
+
+    // ===== 更新 HUD 階段顯示 =====
+    updateLevelHUD() {
+      let level = 1;
+      if (this.customerCount >= 1 && this.customerCount <= 10) {
+        level = 1;
+      } else if (this.customerCount >= 11 && this.customerCount <= 20) {
+        level = 2;
+      } else if (this.customerCount >= 21 && this.customerCount <= 30) {
+        level = 3;
+      } else if (this.customerCount >= 31 && this.customerCount <= 40) {
+        level = 4;
+      } else if (this.customerCount >= 41) {
+        level = 5;
+      }
+      this.levelText.setText(`Lv${level}`);
+    }
+
+    // ===== 更新 HUD 階段顯示 =====
+    updateLevelHUD() {
+      let level = 1;
+      if (this.customerCount >= 1 && this.customerCount <= 10) {
+        level = 1;
+      } else if (this.customerCount >= 11 && this.customerCount <= 20) {
+        level = 2;
+      } else if (this.customerCount >= 21 && this.customerCount <= 30) {
+        level = 3;
+      } else if (this.customerCount >= 31 && this.customerCount <= 40) {
+        level = 4;
+      } else if (this.customerCount >= 41) {
+        level = 5;
+      }
+      this.levelText.setText(`Lv${level}`);
+    }
 
 }
 
