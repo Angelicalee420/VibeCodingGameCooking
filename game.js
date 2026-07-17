@@ -176,7 +176,9 @@ class BootScene extends Phaser.Scene {
   preload() {
     // BootScene 只負責載入 Loading 與 Intro 畫面立即需要的必要資源
     this.load.image('bg_main', 'assets/images/bg_main.png')
-    this.load.image('chef_run', 'assets/images/chef_run.png')
+
+
+
     this.load.image('intro', 'assets/images/intro.png')
   }
 
@@ -199,11 +201,16 @@ class LoadingScene extends Phaser.Scene {
     this.hasTransitioned = false // 防止重複切換場景
     // 儲存 UI 元素的引用
     this.bg = null
-    this.progressBarBorder = null
-    this.progressBarFill = null
-    this.chefRunner = null
+    this.progressBarBg = null // 進度條底層
+    this.progressBarFill = null // 進度填滿區域
+    this.progressBarHighlight = null // 進度條尾端高光
+    this.chefHatContainer = null // 廚師帽容器
+    this.chefHatTween = null // 廚師帽 Tween
+    this.chefHatBounceTween = null // 廚師帽彈跳 Tween
     this.percentageText = null
-    this.loadingText = null
+    this.loadingTextContainer = null // "餐廳準備中..." 文字容器
+    this.loadingTextLeftHat = null
+    this.loadingTextRightHat = null
   }
 
   preload() {
@@ -212,219 +219,176 @@ class LoadingScene extends Phaser.Scene {
     // 設定背景色 (立即顯示)
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 顯示 bg_main 作為背景（已由 BootScene 載入）
-    this.bg = this.add.image(400, 300, 'bg_main')
+    // 顯示 loading_background.png 作為背景
+    this.bg = this.add.image(400, 300, 'loading_background')
     this.bg.setDisplaySize(800, 600)
     this.bg.setDepth(0)
 
     // 進度條參數
     const progressBarX = 400
-    const progressBarY = 480
-    const progressBarWidth = 440
-    const progressBarHeight = 22
-    const progressBarRadius = 11
+    const progressBarY = 470
+    const progressBarWidth = 470
+    const progressBarHeight = 24
+    const progressBarRadius = 12
+    const progressBarBorderThickness = 6
 
-    // 進度條背景（外框）- 奶油黃色邊框
-    this.progressBarBorder = this.add.graphics()
-    this.progressBarBorder.fillStyle(0x1a1a2e, 0.8) // 半透明深色底
-    this.progressBarBorder.fillRoundedRect(
+    // 進度條底層 (奶油黃填色，深棕色外框)
+    this.progressBarBg = this.add.graphics()
+    this.progressBarBg.fillStyle(0xFFF0D4, 1) // 淺奶油黃填色
+    this.progressBarBg.fillRoundedRect(
       progressBarX - progressBarWidth / 2,
       progressBarY - progressBarHeight / 2,
       progressBarWidth,
       progressBarHeight,
       progressBarRadius
     )
-    this.progressBarBorder.lineStyle(3, 0xF5DEB3, 1) // 奶油黃色邊框
-    this.progressBarBorder.strokeRoundedRect(
+    this.progressBarBg.lineStyle(progressBarBorderThickness, 0x320A01, 1) // 深棕色外框
+    this.progressBarBg.strokeRoundedRect(
       progressBarX - progressBarWidth / 2,
       progressBarY - progressBarHeight / 2,
       progressBarWidth,
       progressBarHeight,
       progressBarRadius
     )
-    this.progressBarBorder.setDepth(2)
+    this.progressBarBg.setDepth(2)
 
-    // 進度條填滿（暖橘黃色）- 初始為空
+    // 進度條填滿 (漸層色) - 初始為空
     this.progressBarFill = this.add.graphics()
-    this.progressBarFill.setDepth(2)
+    this.progressBarFill.setDepth(3)
 
-    // 廚師圖片
-    this.chefRunner = this.add.sprite(progressBarX - progressBarWidth / 2 + 30, progressBarY - 60, 'chef_run') // 初始位置在進度條左端
-    this.chefRunner.setDisplaySize(60, 80)
-    this.chefRunner.setDepth(3)
+    // 進度條尾端高光 - 初始為空
+    this.progressBarHighlight = this.add.graphics()
+    this.progressBarHighlight.setDepth(4)
 
-    // 載入百分比文字
-    this.percentageText = this.add.text(progressBarX, progressBarY + 50, '0%', {
-      fontSize: '18px',
-      color: '#ffffff',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold'
+    // 廚師帽容器
+    this.chefHatContainer = this.add.container(0, 0)
+    const chefHatImage = this.add.image(0, 0, 'loading_chefhat')
+    chefHatImage.setDisplaySize(50, 42)
+    chefHatImage.setOrigin(0.5)
+    this.chefHatContainer.add(chefHatImage)
+    this.chefHatContainer.setDepth(5)
+    this.chefHatContainer.x = progressBarX - progressBarWidth / 2 // 初始位置在進度條最左端
+    this.chefHatContainer.y = progressBarY - 20 // 略高於進度條
+
+    // 廚師帽晃動 Tween (應用於容器內的圖片)
+    this.chefHatTween = this.tweens.add({
+      targets: chefHatImage,
+      y: chefHatImage.y - 3, // 上下浮動約 3px
+      angle: { from: -8, to: 8 }, // 左右旋轉約 -8° 到 +8°
+      duration: 500, // duration 約 450～600ms
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
     })
-    this.percentageText.setOrigin(0.5)
+
+    // "餐廳準備中..." 文字
+    const loadingMessage = '餐廳準備中...'
+    const loadingText = this.add.text(0, 0, loadingMessage, {
+      fontSize: '22px', // 字級約 20～24px
+      color: '#FFFFFF',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold',
+      stroke: '#320A01',
+      strokeThickness: 1
+    }).setOrigin(0.5)
+
+    // 文字左右的小廚師帽
+    const leftHat = this.add.image(0, 0, 'loading_chefhat')
+    leftHat.setDisplaySize(24, 20)
+    leftHat.setOrigin(0.5)
+    const rightHat = this.add.image(0, 0, 'loading_chefhat')
+    rightHat.setDisplaySize(24, 20)
+    rightHat.setOrigin(0.5)
+
+    // 將文字和左右帽子放入一個 Container 並置中
+    this.loadingTextContainer = this.add.container(progressBarX, 425) // Y: 425
+    this.loadingTextContainer.add([leftHat, loadingText, rightHat])
+    this.loadingTextContainer.setDepth(2)
+
+    // 計算文字實際寬度並調整帽子位置
+    const textWidth = loadingText.width
+    leftHat.x = -textWidth / 2 - leftHat.displayWidth / 2 - 10 // 左帽子的位置
+    rightHat.x = textWidth / 2 + rightHat.displayWidth / 2 + 10 // 右帽子的位置
+
+    // 百分比文字
+    this.percentageText = this.add.text(progressBarX + progressBarWidth / 2 + 40, progressBarY, '0%', {
+      fontSize: '24px',
+      color: '#FFFFFF',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold',
+      stroke: '#320A01',
+      strokeThickness: 1
+    }).setOrigin(0.5)
     this.percentageText.setDepth(2)
-
-    // 載入中文字
-    this.loadingText = this.add.text(progressBarX, progressBarY - 80, '料理廚房準備中…', {
-      fontSize: '18px',
-      color: '#ffffff',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold'
-    })
-    this.loadingText.setOrigin(0.5)
-    this.loadingText.setDepth(2)
-
-
-    // ===== 加載所有遊戲資源 =====
-    this.load.image('bg_start', 'assets/images/bg_start.png')
-
-    this.load.image('ui_cursor', 'assets/images/ui_cursor.png')
-    this.load.image('ui_cursor_hover', 'assets/images/ui_cursor_hover.png')
-    this.load.image('ui_cursor_click', 'assets/images/ui_cursor_click.png')
-    this.load.image('logo_game', 'assets/images/logo_game.png')
-    
-    this.load.image('bubble_rice', 'assets/images/bubble_rice.png')
-    this.load.image('bubble_meat', 'assets/images/bubble_meat.png')
-    this.load.image('bubble_fish', 'assets/images/bubble_fish.png')
-    this.load.image('bubble_vegetable', 'assets/images/bubble_vegetable.png')
-    this.load.image('bubble_egg', 'assets/images/bubble_egg.png')
-    this.load.image('bubble_burned_overlay', 'assets/images/bubble_burned_overlay.png')
-    this.load.image('bubble_frozen_overlay', 'assets/images/bubble_frozen_overlay.png')
-
-    this.load.image('emotion_happy', 'assets/images/emotion_happy.png')
-    this.load.image('emotion_angry', 'assets/images/emotion_angry.png')
-    this.load.image('emotion_sad', 'assets/images/emotion_sad.png')
-    
-    this.load.image('icon_score', 'assets/images/icon_score.png')
-    this.load.image('icon_timer', 'assets/images/icon_timer.png')
-    this.load.image('icon_customer', 'assets/images/icon_customer.png')
-    this.load.image('icon_level', 'assets/images/icon_level.png')
-    this.load.image('pot_launcher', 'assets/images/pot_launcher.png')
-    this.load.image('chef', 'assets/images/chef.png')
-    this.load.image('chef_idle_01', 'assets/images/chef_idle_01.png')
-    this.load.image('chef_idle_02', 'assets/images/chef_idle_02.png')
-    this.load.image('chef_idle_03', 'assets/images/chef_idle_03.png')
-    
-    this.load.image('customer_01', 'assets/images/customer_01.png')
-    this.load.image('customer_01_angry', 'assets/images/customer_01_angry.png')
-    this.load.image('customer_01_sad', 'assets/images/customer_01_sad.png')
-    this.load.image('customer_02', 'assets/images/customer_02.png')
-    this.load.image('customer_02_angry', 'assets/images/customer_02_angry.png')
-    this.load.image('customer_02_sad', 'assets/images/customer_02_sad.png')
-    this.load.image('customer_03', 'assets/images/customer_03.png')
-    this.load.image('customer_03_angry', 'assets/images/customer_03_angry.png')
-    this.load.image('customer_03_sad', 'assets/images/customer_03_sad.png')
-    this.load.image('customer_04', 'assets/images/customer_04.png')
-    this.load.image('customer_04_angry', 'assets/images/customer_04_angry.png')
-    this.load.image('customer_04_sad', 'assets/images/customer_04_sad.png')
-     this.load.image('customer_05', 'assets/images/customer_05.png')
-     this.load.image('customer_05_angry', 'assets/images/customer_05_angry.png')
-     this.load.image('customer_05_sad', 'assets/images/customer_05_sad.png')
-
-     // 載入顧客圖片輪播幀 (M9-6: 正常圖片輪播)
-     // customer_01 default 幀
-     this.load.image('customer_01_default_01', 'assets/images/customer_01_default_01.png')
-     this.load.image('customer_01_default_02', 'assets/images/customer_01_default_02.png')
-     this.load.image('customer_01_default_03', 'assets/images/customer_01_default_03.png')
-     this.load.image('customer_01_default_04', 'assets/images/customer_01_default_04.png')
-     this.load.image('customer_01_default_05', 'assets/images/customer_01_default_05.png')
-     // customer_02 default 幀
-     this.load.image('customer_02_default_01', 'assets/images/customer_02_default_01.png')
-     this.load.image('customer_02_default_02', 'assets/images/customer_02_default_02.png')
-     this.load.image('customer_02_default_03', 'assets/images/customer_02_default_03.png')
-     this.load.image('customer_02_default_04', 'assets/images/customer_02_default_04.png')
-     this.load.image('customer_02_default_05', 'assets/images/customer_02_default_05.png')
-     // customer_03 default 幀
-     this.load.image('customer_03_default_01', 'assets/images/customer_03_default_01.png')
-     this.load.image('customer_03_default_02', 'assets/images/customer_03_default_02.png')
-     this.load.image('customer_03_default_03', 'assets/images/customer_03_default_03.png')
-     this.load.image('customer_03_default_04', 'assets/images/customer_03_default_04.png')
-     this.load.image('customer_03_default_05', 'assets/images/customer_03_default_05.png')
-     // customer_04 default 幀
-     this.load.image('customer_04_default_01', 'assets/images/customer_04_default_01.png')
-     this.load.image('customer_04_default_02', 'assets/images/customer_04_default_02.png')
-     this.load.image('customer_04_default_03', 'assets/images/customer_04_default_03.png')
-     this.load.image('customer_04_default_04', 'assets/images/customer_04_default_04.png')
-     this.load.image('customer_04_default_05', 'assets/images/customer_04_default_05.png')
-     // customer_05 default 幀
-     this.load.image('customer_05_default_01', 'assets/images/customer_05_default_01.png')
-     this.load.image('customer_05_default_02', 'assets/images/customer_05_default_02.png')
-     this.load.image('customer_05_default_03', 'assets/images/customer_05_default_03.png')
-     this.load.image('customer_05_default_04', 'assets/images/customer_05_default_04.png')
-     this.load.image('customer_05_default_05', 'assets/images/customer_05_default_05.png')
-
-     this.load.image('dish_rice_egg', 'assets/images/dish_rice_egg.png')
-    this.load.image('dish_rice_vegetable', 'assets/images/dish_rice_vegetable.png')
-    this.load.image('dish_rice_fish', 'assets/images/dish_rice_fish.png')
-    this.load.image('dish_rice_meat', 'assets/images/dish_rice_meat.png')
-    this.load.image('dish_egg_vegetable', 'assets/images/dish_egg_vegetable.png')
-    this.load.image('dish_egg_fish', 'assets/images/dish_egg_fish.png')
-    this.load.image('dish_egg_meat', 'assets/images/dish_egg_meat.png')
-    this.load.image('dish_vegetable_fish', 'assets/images/dish_vegetable_fish.png')
-    this.load.image('dish_vegetable_meat', 'assets/images/dish_vegetable_meat.png')
-    this.load.image('dish_fish_meat', 'assets/images/dish_fish_meat.png')
-
-    this.load.image('dish_rice_egg_vegetable', 'assets/images/dish_rice_egg_vegetable.png')
-    this.load.image('dish_rice_egg_fish', 'assets/images/dish_rice_egg_fish.png')
-    this.load.image('dish_rice_egg_meat', 'assets/images/dish_rice_egg_meat.png')
-    this.load.image('dish_rice_vegetable_fish', 'assets/images/dish_rice_vegetable_fish.png')
-    this.load.image('dish_rice_vegetable_meat', 'assets/images/dish_rice_vegetable_meat.png')
-    this.load.image('dish_rice_fish_meat', 'assets/images/dish_rice_fish_meat.png')
-    this.load.image('dish_egg_vegetable_fish', 'assets/images/dish_egg_vegetable_fish.png')
-    this.load.image('dish_egg_vegetable_meat', 'assets/images/dish_egg_vegetable_meat.png')
-    this.load.image('dish_egg_fish_meat', 'assets/images/dish_egg_fish_meat.png')
-    this.load.image('dish_vegetable_fish_meat', 'assets/images/dish_vegetable_fish_meat.png')
-    
-    this.load.image('ui_order_title', 'assets/images/ui_order_title.png')
-    this.load.image('btn_settings', 'assets/images/btn_settings.png')
-    this.load.image('btn_music_on', 'assets/images/btn_music_on.png')
-    this.load.image('btn_music_off', 'assets/images/btn_music_off.png')
-    this.load.image('btn_sound_on', 'assets/images/btn_sound_on.png')
-    this.load.image('btn_sound_off', 'assets/images/btn_sound_off.png')
-    this.load.image('ui_order_card', 'assets/images/ui_order_card.png')
-    this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
-
-    this.load.audio('bgm_title', 'assets/audio/bgm_title.wav')
-    this.load.audio('bgm_game_normal', 'assets/audio/bgm_game_normal.wav')
-    this.load.audio('shoot', 'assets/audio/shoot.wav')
-    this.load.audio('bubble_hit', 'assets/audio/bubble_hit.wav')
-    this.load.audio('match', 'assets/audio/match.wav')
-    this.load.audio('drop', 'assets/audio/drop.wav')
-    this.load.audio('dish_complete', 'assets/audio/dish_complete.wav')
-    this.load.audio('customer_success', 'assets/audio/customer_success.wav')
-    this.load.audio('game_over', 'assets/audio/game_over.wav')
-    this.load.audio('countdown_warning', 'assets/audio/countdown_warning.wav')
-    this.load.audio('customer_fail_angry', 'assets/audio/customer_fail_angry.wav')
-    this.load.audio('customer_fail_sad', 'assets/audio/customer_fail_sad.wav')
-    this.load.audio('burn', 'assets/audio/burn.wav')
-    this.load.audio('freeze', 'assets/audio/freeze.wav')
-    this.load.audio('reward_effect', 'assets/audio/reward_effect.wav')
-    this.load.audio('reward_explosion', 'assets/audio/reward_explosion.wav')
 
     // 監聽載入進度事件
     this.load.on('progress', (progress) => {
       // 更新進度條填滿寬度
-      const filledWidth = progress * progressBarWidth
+      const currentFilledWidth = progress * progressBarWidth
       const fillX = progressBarX - progressBarWidth / 2
       const fillY = progressBarY - progressBarHeight / 2
 
       this.progressBarFill.clear()
-      this.progressBarFill.fillStyle(0xFFA500, 1) // 暖橘黃色
-      this.progressBarFill.fillRoundedRect(
+      // 進度為 0 時，不繪製填滿
+      if (currentFilledWidth > 0) {
+        // 繪製漸層填滿
+        const gradientColor1 = 0xFFCA43 // 左側顏色
+        const gradientColor2 = 0xFF7700 // 右側顏色
+
+        // 使用 Graphics 的 fillGradientStyle 搭配 fillRoundedRect 實作水平漸層圓角矩形
+        this.progressBarFill.fillGradientStyle(
+          gradientColor1, gradientColor2, gradientColor1, gradientColor2,
+          1 // 從左到右的水平漸層
+        )
+        this.progressBarFill.fillRoundedRect(
+          fillX,
+          fillY,
+          Math.max(0, currentFilledWidth), // 確保寬度不為負
+          progressBarHeight,
+          progressBarRadius
+        )
+      }
+      this.progressBarFill.lineStyle(progressBarBorderThickness, 0x320A01, 1) // 深棕色外框
+      this.progressBarFill.strokeRoundedRect(
         fillX,
         fillY,
-        Math.max(0, filledWidth),
+        Math.max(0, currentFilledWidth),
         progressBarHeight,
         progressBarRadius
       )
 
-      // 廚師X位置：從進度條左端到右端
-      const chefMinX = progressBarX - progressBarWidth / 2 + 30
-      const chefMaxX = progressBarX + progressBarWidth / 2 - 30
-      this.chefRunner.x = Phaser.Math.Interpolation.Linear([chefMinX, chefMaxX], progress)
+      // 更新廚師帽位置
+      const chefHatMinX = progressBarX - progressBarWidth / 2 + (chefHatImage.displayWidth / 2) - progressBarBorderThickness / 2
+      const chefHatMaxX = progressBarX + progressBarWidth / 2 - (chefHatImage.displayWidth / 2) + progressBarBorderThickness / 2
+      const chefHatTargetX = Phaser.Math.Interpolation.Linear([chefHatMinX, chefHatMaxX], progress)
+      this.chefHatContainer.x = Phaser.Math.Clamp(chefHatTargetX, chefHatMinX, chefHatMaxX)
 
-      // 廚師上下跳動效果（輕微跳動）
-      const jumpAmount = Math.sin(this.time.elapsed * 0.01) * 8
-      this.chefRunner.y = progressBarY - 60 + jumpAmount
+      // 廚師帽輕微彈跳反應
+      if (progress > 0 && (!this.chefHatBounceTween || !this.chefHatBounceTween.isPlaying())) {
+        this.chefHatBounceTween = this.tweens.add({
+          targets: chefHatImage,
+          scaleX: 1.05,
+          scaleY: 1.05,
+          duration: 100, // 80～120ms
+          yoyo: true,
+          repeat: 0,
+          ease: 'Sine.easeOut'
+        })
+      }
+
+      // 繪製高光特效
+      this.progressBarHighlight.clear()
+      if (currentFilledWidth > 0) {
+        const highlightWidth = 14 // 寬約 12～16px
+        this.progressBarHighlight.fillStyle(0xFFFFFF, 0.25) // 白色或淡黃色, Alpha 約 0.2～0.35
+        this.progressBarHighlight.fillRoundedRect(
+          fillX + currentFilledWidth - highlightWidth,
+          fillY,
+          highlightWidth,
+          progressBarHeight,
+          progressBarRadius
+        )
+      }
 
       // 更新百分比
       const percentage = Math.round(progress * 100)
@@ -444,23 +408,61 @@ class LoadingScene extends Phaser.Scene {
 
       // 強制顯示 100%
       this.percentageText.setText('100%')
-      const filledWidth = progressBarWidth
+      const finalFilledWidth = progressBarWidth
       const fillX = progressBarX - progressBarWidth / 2
       const fillY = progressBarY - progressBarHeight / 2
+      const progressBarBorderThickness = 6
+
       this.progressBarFill.clear()
-      this.progressBarFill.fillStyle(0xFFA500, 1)
-      this.progressBarFill.fillRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
-      this.chefRunner.x = progressBarX + progressBarWidth / 2 - 30 // 將廚師移動到最右端
+      // 繪製漸層填滿
+      const gradientColor1 = 0xFFCA43 // 左側顏色
+      const gradientColor2 = 0xFF7700 // 右側顏色
+      this.progressBarFill.fillGradientStyle(
+        gradientColor1, gradientColor2, gradientColor1, gradientColor2,
+        1
+      )
+      this.progressBarFill.fillRoundedRect(fillX, fillY, finalFilledWidth, progressBarHeight, progressBarRadius)
+      this.progressBarFill.lineStyle(progressBarBorderThickness, 0x320A01, 1) // 深棕色外框
+      this.progressBarFill.strokeRoundedRect(fillX, fillY, finalFilledWidth, progressBarHeight, progressBarRadius)
+
+      // 強制高光到最右端
+      this.progressBarHighlight.clear()
+      const highlightWidth = 14
+      this.progressBarHighlight.fillStyle(0xFFFFFF, 0.25)
+      this.progressBarHighlight.fillRoundedRect(
+        fillX + finalFilledWidth - highlightWidth,
+        fillY,
+        highlightWidth,
+        progressBarHeight,
+        progressBarRadius
+      )
+
+      // 將廚師帽移動到最右端合法位置
+      const chefHatImage = this.chefHatContainer.getAt(0)
+      const chefHatMaxX = progressBarX + progressBarWidth / 2 - (chefHatImage.displayWidth / 2) + progressBarBorderThickness / 2
+      this.chefHatContainer.x = chefHatMaxX
+      // 停止廚師帽的晃動動畫
+      if (this.chefHatTween) {
+        this.chefHatTween.stop()
+      }
+      if (this.chefHatBounceTween) {
+        this.chefHatBounceTween.stop()
+        chefHatImage.setScale(1) // 恢復正常大小
+      }
+
 
       // 停留 200ms 後進入 IntroScene
       this.time.delayedCall(200, () => {
         // 清除 LoadingScene 的元素
         this.bg.destroy()
-        this.progressBarBorder.destroy()
+        this.progressBarBg.destroy()
         this.progressBarFill.destroy()
-        this.chefRunner.destroy()
+        this.progressBarHighlight.destroy()
+        this.chefHatContainer.destroy()
+        if (this.chefHatTween) this.chefHatTween.destroy()
+        if (this.chefHatBounceTween) this.chefHatBounceTween.destroy()
         this.percentageText.destroy()
-        this.loadingText.destroy()
+        this.loadingTextContainer.destroy()
 
         // 進入 IntroScene
         this.scene.start('IntroScene')
