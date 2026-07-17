@@ -365,11 +365,12 @@ class LoadingScene extends Phaser.Scene {
       // 更新廚師帽位置
       const chefHatMinX = progressBarX - progressBarWidth / 2 + (chefHatImage.displayWidth / 2) - progressBarBorderThickness / 2
       const chefHatMaxX = progressBarX + progressBarWidth / 2 - (chefHatImage.displayWidth / 2) + progressBarBorderThickness / 2
-      const chefHatTargetX = Phaser.Math.Interpolation.Linear([chefHatMinX, chefHatMaxX], progress)
+      // 不使用 Phaser.Math.Interpolation.Linear()
+      const chefHatTargetX = chefHatMinX + (chefHatMaxX - chefHatMinX) * progress
       this.chefHatContainer.x = Phaser.Math.Clamp(chefHatTargetX, chefHatMinX, chefHatMaxX)
 
       // 廚師帽輕微彈跳反應
-      if (progress > 0 && (!this.chefHatBounceTween || !this.chefHatBounceTween.isPlaying())) {
+      if (progress > 0 && this.chefHatBounceTween === null) {
         this.chefHatBounceTween = this.tweens.add({
           targets: chefHatImage,
           scaleX: 1.05,
@@ -377,7 +378,13 @@ class LoadingScene extends Phaser.Scene {
           duration: 100, // 80～120ms
           yoyo: true,
           repeat: 0,
-          ease: 'Sine.easeOut'
+          ease: 'Sine.easeOut',
+          onComplete: () => {
+            if (chefHatImage && chefHatImage.active) { // 確保物件仍然存在且 active
+              chefHatImage.setScale(1) // 恢復原本比例
+              this.chefHatBounceTween = null
+            }
+          }
         })
       }
 
