@@ -324,7 +324,8 @@ class LoadingScene extends Phaser.Scene {
     this.load.image('ui_cursor', 'assets/images/ui_cursor.png')
     this.load.image('ui_cursor_hover', 'assets/images/ui_cursor_hover.png')
     this.load.image('ui_cursor_click', 'assets/images/ui_cursor_click.png')
-    this.load.image('logo_game', 'assets/images/logo_game.png')
+    this.load.image('playgame', 'assets/images/playgame.png')
+    this.load.image('coaching', 'assets/images/coaching.png')
     
     this.load.image('bubble_rice', 'assets/images/bubble_rice.png')
     this.load.image('bubble_meat', 'assets/images/bubble_meat.png')
@@ -885,82 +886,31 @@ class StartScene extends Phaser.Scene {
 
 
 
-    // 添加 Logo（置中顯示於畫面上半部）
-    const logo = this.add.sprite(400, 150, 'logo_game')
-    logo.setDisplaySize(200, 100)
-    logo.setDepth(1)
+    // 「開始遊戲」圖片按鈕
+    const playButton = this.add.image(400, 249, 'playgame')
+    playButton.setDisplaySize(250, 66)
+    playButton.setOrigin(0.5)
+    playButton.setInteractive()
+    playButton.setDepth(2)
 
-    // 按鈕設定
-    const buttonWidth = 140
-    const buttonHeight = 45
-    const buttonSpacing = 60
-    const startY = 350 // Adjusted Y to center the two buttons
-    const startX = 400
+    // 「操作說明」圖片按鈕
+    const coachingButton = this.add.image(734, 537, 'coaching')
+    coachingButton.setDisplaySize(100, 96)
+    coachingButton.setOrigin(0.5)
+    coachingButton.setInteractive()
+    coachingButton.setDepth(2)
 
-    // 按鈕文字樣式
-    const buttonTextStyle = {
-      fontSize: '16px',
-      color: '#ffffff',
-      fontFamily: 'Arial',
-      fontStyle: 'bold'
-    }
+    this.mainButtons.push(playButton, coachingButton);
 
-    // 「開始遊戲」按鈕
-    const startGameButton = this.add.graphics()
-    startGameButton.fillStyle(0x2ecc71, 1)
-    startGameButton.fillRoundedRect(startX - buttonWidth / 2, startY - buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
-    startGameButton.lineStyle(2, 0xffffff, 1)
-    startGameButton.strokeRoundedRect(startX - buttonWidth / 2, startY - buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
-    startGameButton.setDepth(2)
+    // 綁定事件
+    playButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
+    coachingButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
 
-    const startGameText = this.add.text(startX, startY - buttonSpacing / 2, '開始遊戲', buttonTextStyle)
-    startGameText.setOrigin(0.5)
-    startGameText.setDepth(3)
-
-    // 「操作說明」按鈕
-    const instructionsButton = this.add.graphics()
-    instructionsButton.fillStyle(0xe74c3c, 1)
-    instructionsButton.fillRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
-    instructionsButton.lineStyle(2, 0xffffff, 1)
-    instructionsButton.strokeRoundedRect(startX - buttonWidth / 2, startY + buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight, 8)
-    instructionsButton.setDepth(2)
-
-    const instructionsText = this.add.text(startX, startY + buttonSpacing / 2, '操作說明', buttonTextStyle)
-    instructionsText.setOrigin(0.5)
-    instructionsText.setDepth(3)
-
-    // 按鈕互動區域設定
-    const hitZoneStart = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY - buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight)
-    const hitZoneInstructions = new Phaser.Geom.Rectangle(startX - buttonWidth / 2, startY + buttonSpacing / 2 - buttonHeight / 2, buttonWidth, buttonHeight)
-
-    this.startGameButton = { graphics: startGameButton, text: startGameText, hitZone: hitZoneStart };
-    this.instructionsButton = { graphics: instructionsButton, text: instructionsText, hitZone: hitZoneInstructions };
-
-    this.mainButtons.push(this.startGameButton, this.instructionsButton);
-
-    // 設定按鈕的互動區域
-    startGameButton.setInteractive(hitZoneStart, Phaser.Geom.Rectangle.Contains);
-    startGameText.setInteractive(hitZoneStart, Phaser.Geom.Rectangle.Contains);
-
-    instructionsButton.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
-    instructionsText.setInteractive(hitZoneInstructions, Phaser.Geom.Rectangle.Contains);
-
-     // 綁定事件
-     startGameButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
-     startGameText.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
-
-     instructionsButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
-     instructionsText.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
-
-     // 處理按鈕的滑鼠互動來更新自訂游標狀態
-     const allInteractiveElements = [
-       startGameButton, startGameText,
-       instructionsButton, instructionsText
-     ];
-     allInteractiveElements.forEach(element => {
-       element.on('pointerover', () => this.customCursor.setHoverState(true));
-       element.on('pointerout', () => this.customCursor.setHoverState(false));
-     });
+    // 處理按鈕的滑鼠互動來更新自訂游標狀態
+    this.mainButtons.forEach(element => {
+      element.on('pointerover', () => this.customCursor.setHoverState(true));
+      element.on('pointerout', () => this.customCursor.setHoverState(false));
+    });
 
      this.setGifBackground(); // Set GIF background when entering StartScene
 
@@ -1035,18 +985,16 @@ class StartScene extends Phaser.Scene {
    }
 
    // 禁用主介面按鈕
-  disableMainButtons() {
+   disableMainButtons() {
     this.mainButtons.forEach(button => {
-      button.graphics.disableInteractive();
-      button.text.disableInteractive();
+      button.disableInteractive();
     });
   }
 
   // 啟用主介面按鈕
   enableMainButtons() {
     this.mainButtons.forEach(button => {
-      button.graphics.setInteractive(button.hitZone, Phaser.Geom.Rectangle.Contains);
-      button.text.setInteractive(button.hitZone, Phaser.Geom.Rectangle.Contains);
+      button.setInteractive();
     });
   }
 
