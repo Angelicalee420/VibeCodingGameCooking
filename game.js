@@ -616,10 +616,14 @@ class IntroScene extends Phaser.Scene {
   constructor() {
     super({ key: 'IntroScene' })
     this.introDOM = null
-    this.skipButton = null
-    this.skipButtonBg = null
-    this.skipButtonText = null
-    this.autoTransitionTimer = null
+    this.skipButtonDOM = null
+    this.audioPlayFailed = false // 新增音訊播放失敗旗標
+    this.musicPlayTimeout = null // 紀錄音訊播放超時的計時器
+    this.isAudioReady = false // 紀錄音訊是否已準備好播放
+    this.audioReadyEvent = null // 紀錄音訊 ready 事件
+    this.skipAnimationCheckInterval = null // 檢查是否跳過動畫的間隔
+    this.audioDurationTimer = null // 紀錄音訊自然播放完成的計時器
+    this.isTransitioning = false // 防止重複點擊
     this.isTransitioning = false // 防止重複點擊
     this.customCursor = null // 新增自訂游標實例
   }
@@ -654,33 +658,68 @@ class IntroScene extends Phaser.Scene {
     this.introDOM = this.add.dom(400, 300, introImageElement)
     this.introDOM.setDepth(0)
 
-    // 建立「跳過動畫」按鈕背景（半透明深色圓角）
-    // 建立「跳過動畫」按鈕圖片
-    this.skipButton = this.add.image(800 - 15 - 120 / 2, 15 + 38 / 2, 'passanimation_button')
-    this.skipButton.setDisplaySize(120, 38)
-    this.skipButton.setDepth(2)
-    this.skipButton.setInteractive()
-    this.skipButton.setOrigin(0.5) // 設定原點為中心
+    // 建立跳過按鈕 (DOM 元素)
+    const skipButtonImageElement = document.createElement('img')
+    skipButtonImageElement.src = 'assets/images/passanimation_button.png'
+    skipButtonImageElement.style.width = '120px'
+    skipButtonImageElement.style.height = '38px'
+    skipButtonImageElement.style.position = 'absolute'
+    skipButtonImageElement.style.top = '15px'
+    skipButtonImageElement.style.right = '15px'
+    skipButtonImageElement.style.cursor = 'none' // 使用自訂游標，隱藏 DOM 游標
+    skipButtonImageElement.style.pointerEvents = 'auto' // 確保可點擊
+    skipButtonImageElement.style.zIndex = '10' // 確保在 intro.png 上方
+
+    const gameContainer = document.getElementById('game-container')
+    gameContainer.appendChild(skipButtonImageElement)
+    this.skipButtonDOM = skipButtonImageElement
 
     // 綁定跳過按鈕事件
-    this.skipButton.on('pointerdown', () => this.skipIntro())
+    this.skipButtonDOM.addEventListener('pointerdown', () => this.skipIntro())
 
     // 處理滑鼠互動來更新自訂游標狀態
-    const interactiveElements = [this.skipButton];
-    interactiveElements.forEach(element => {
-       element.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
-       element.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
-    });
+    this.skipButtonDOM.addEventListener('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true) })
+    this.skipButtonDOM.addEventListener('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false) })
 
     // 播放背景音樂
-    this.transformSound = this.sound.add('transform', { volume: 0.5, loop: false });
-    this.transformSound.play();
+    this.transformSound = this.sound.add('transform', { volume: 0.5, loop: false })
 
-    // 設置自動進入 StartScene（5 秒後）
-    this.autoTransitionTimer = this.time.delayedCall(5000, () => {
-      this.transitionToStartScene();
+    // 檢查音訊是否能播放，並設定安全備援
+    this.transformSound.once('complete', () => {
+      // 音訊自然播放完成，觸發場景轉換
+      if (!this.isTransitioning) {
+        this.transitionToStartScene()
+      }
     })
-  }
+
+    // 處理音訊播放失敗的情況
+    this.transformSound.once('playerror', () => {
+      console.warn('Audio playback failed or was blocked. Using fallback timer.')
+      this.audioPlayFailed = true
+      // 播放失敗或被阻擋時，使用 5 秒備援計時器
+      this.musicPlayTimeout = this.time.delayedCall(5000, () => {
+        if (!this.isTransitioning) {
+          this.transitionToStartScene()
+        }
+      })
+    })
+
+    // 嘗試播放音訊
+    this.transformSound.play()
+
+    // 設置一個檢查機制，如果音訊沒有在短時間內開始播放，則視為播放失敗
+    this.musicPlayTimeout = this.time.delayedCall(1000, () => {
+      if (!this.transformSound.isPlaying && !this.audioPlayFailed && !this.isTransitioning) {
+        console.warn('Audio did not start playing in time. Using fallback timer.')
+        this.audioPlayFailed = true
+        this.time.delayedCall(4000, () => {
+          if (!this.isTransitioning) {
+            this.transitionToStartScene()
+          }
+         })
+       }
+     })
+   }
 
   update() {
     // 更新自訂游標位置
@@ -695,10 +734,14 @@ class IntroScene extends Phaser.Scene {
     this.isTransitioning = true
 
     // 取消自動轉換計時器
-    // 取消自動轉換計時器
-    if (this.autoTransitionTimer) {
-      this.autoTransitionTimer.remove()
-      this.autoTransitionTimer = null
+    if (this.musicPlayTimeout) {
+      this.musicPlayTimeout.remove()
+      this.musicPlayTimeout = null
+    }
+    // 停止音訊自然播放完成的計時器
+    if (this.audioDurationTimer) {
+      this.audioDurationTimer.remove()
+      this.audioDurationTimer = null
     }
 
     // 停止音樂
@@ -707,34 +750,6 @@ class IntroScene extends Phaser.Scene {
     }
 
     this.transitionToStartScene()
-  }
-
-  transitionToStartScene() {
-    // 清除計時器
-    if (this.autoTransitionTimer) {
-      this.autoTransitionTimer.remove()
-      this.autoTransitionTimer = null
-    }
-
-    // 銷毀 intro DOM Element
-    if (this.introDOM) {
-      this.introDOM.destroy()
-      this.introDOM = null
-    }
-
-    // 銷毀跳過按鈕
-    if (this.skipButton) {
-      this.skipButton.destroy()
-      this.skipButton = null
-    }
-
-    // 停止音樂
-    if (this.transformSound && this.transformSound.isPlaying) {
-      this.transformSound.stop();
-    }
-
-    // 進入 StartScene
-    this.scene.start('StartScene')
   }
 
   shutdown() {
@@ -749,9 +764,13 @@ class IntroScene extends Phaser.Scene {
 
   cleanup() {
     // 清除計時器
-    if (this.autoTransitionTimer) {
-      this.autoTransitionTimer.remove()
-      this.autoTransitionTimer = null
+    if (this.musicPlayTimeout) {
+      this.musicPlayTimeout.remove()
+      this.musicPlayTimeout = null
+    }
+    if (this.audioDurationTimer) {
+      this.audioDurationTimer.remove()
+      this.audioDurationTimer = null
     }
 
     // 清除所有元素
@@ -759,9 +778,12 @@ class IntroScene extends Phaser.Scene {
       this.introDOM.destroy()
       this.introDOM = null
     }
-    if (this.skipButton) {
-      this.skipButton.destroy()
-      this.skipButton = null
+    if (this.skipButtonDOM) {
+      this.skipButtonDOM.removeEventListener('pointerdown', () => this.skipIntro())
+      this.skipButtonDOM.removeEventListener('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true) })
+      this.skipButtonDOM.removeEventListener('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false) })
+      this.skipButtonDOM.parentNode.removeChild(this.skipButtonDOM)
+      this.skipButtonDOM = null
     }
 
     if (this.transformSound) {
