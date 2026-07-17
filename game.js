@@ -1396,7 +1396,7 @@ class GameScene extends Phaser.Scene {
 
          // 重啟廚師待機動畫（從 chef_idle_01 開始）
          if (this.chefSprite) {
-           this.startChefIdleAnimation()
+
          }
        }
 
