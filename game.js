@@ -176,6 +176,8 @@ class BootScene extends Phaser.Scene {
   preload() {
     // BootScene 只負責載入 Loading 與 Intro 畫面立即需要的必要資源
     this.load.image('bg_main', 'assets/images/bg_main.png')
+    this.load.image('loading_background', 'assets/images/loading_background.png') // 新增
+    this.load.image('loading_chefhat', 'assets/images/loading_chefhat.png')       // 新增
 
 
 
@@ -348,14 +350,17 @@ class LoadingScene extends Phaser.Scene {
           progressBarRadius
         )
       }
-      this.progressBarFill.lineStyle(progressBarBorderThickness, 0x320A01, 1) // 深棕色外框
-      this.progressBarFill.strokeRoundedRect(
-        fillX,
-        fillY,
-        Math.max(0, currentFilledWidth),
-        progressBarHeight,
-        progressBarRadius
-      )
+      // 進度為 0 時，不繪製外框
+      if (currentFilledWidth > 0) {
+        this.progressBarFill.lineStyle(progressBarBorderThickness, 0x320A01, 1) // 深棕色外框
+        this.progressBarFill.strokeRoundedRect(
+          fillX,
+          fillY,
+          Math.max(0, currentFilledWidth),
+          progressBarHeight,
+          progressBarRadius
+        )
+      }
 
       // 更新廚師帽位置
       const chefHatMinX = progressBarX - progressBarWidth / 2 + (chefHatImage.displayWidth / 2) - progressBarBorderThickness / 2
