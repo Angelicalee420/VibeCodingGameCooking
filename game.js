@@ -3439,15 +3439,16 @@ class GameScene extends Phaser.Scene {
    }
 
    // ===== 清除廚師動畫所有計時器 =====
-   clearChefAnimationTimers() {
-     if (this.chefAnimationTimer) {
-       this.chefAnimationTimer.remove();
-       this.chefAnimationTimer = null;
-     }
-     if (this.chefSprite) {
-       this.chefSprite.setVisible(false);
-     }
-   }
+    clearChefAnimationTimers() {
+      if (this.chefAnimationTimer) {
+        this.chefAnimationTimer.remove();
+        this.chefAnimationTimer = null;
+      }
+      if (this.chefSprite) {
+        this.chefSprite.destroy(); // 完全銷毀 Sprite
+        this.chefSprite = null; // 清空引用
+      }
+    }
 
   // 執行顧客和訂單的實際重設邏輯
   performCustomerAndOrderReset() {
@@ -5223,15 +5224,18 @@ class GameScene extends Phaser.Scene {
       // 確保每次呼叫 triggerGameOver 時，清除舊的動畫計時器
       this.clearChefAnimationTimers();
 
-      if (!this.chefSprite) {
+      // 如果 this.chefSprite 不存在，或已失效、 inactive，則重新建立
+      if (!this.chefSprite || !this.chefSprite.active || !this.chefSprite.scene) {
         this.chefSprite = this.add.image(111, 435, 'the_end_chef_01');
         this.chefSprite.setDisplaySize(150, 298);
         this.chefSprite.setDepth(21);
         this.chefSprite.setOrigin(0.5);
-      } else {
-        // 重設為第一幀，確保動畫從頭開始
-        this.chefSprite.setTexture('the_end_chef_01');
       }
+      
+      // 確保每次進入 triggerGameOver() 時都明確設定為可見、啟用並設定紋理
+      this.chefSprite.setVisible(true);
+      this.chefSprite.setActive(true);
+      this.chefSprite.setTexture('the_end_chef_01');
 
       const chefAnimationSequence = [
         { key: 'the_end_chef_01', duration: 175 },
