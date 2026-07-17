@@ -725,22 +725,19 @@ class IntroScene extends Phaser.Scene {
     this.transformSound = this.sound.add('transform', { volume: 0.5, loop: false })
 
     // 檢查音訊是否能播放，並設定安全備援
-    this.transformSound.once('complete', () => {
-      // 音訊自然播放完成，觸發場景轉換
-      this.transitionToStartScene()
-    })
+      // M9-5: transform.wav 保持正常播放，音效播放完成仍可呼叫 transitionToStartScene()
+      this.transformSound.once('complete', () => {
+        this.transitionToStartScene();
+      });
 
-    // 處理音訊播放失敗的情況
-    this.transformSound.once('playerror', () => {
-      console.warn('Audio playback failed or was blocked. Using fallback timer.')
-      this.audioPlayFailed = true
-      // 播放失敗或被阻擋時，使用 5 秒備援計時器
-      this.fallbackTimer = this.time.delayedCall(5000, () => {
-        this.transitionToStartScene()
-      })
-    })
+      // 處理音訊播放失敗的情況
+      // M9-5: 移除原本音訊播放失敗時的 fallbackTimer 設定，因為現在總是有一個 4000ms 的計時器
+      this.transformSound.once('playerror', () => {
+        console.warn('Audio playback failed or was blocked. The 4-second fallback timer will handle the transition.');
+        this.audioPlayFailed = true;
+      });
 
-    if (this.sound.isLocked) {
+      if (this.sound.isLocked) {
       console.warn('AudioContext is locked for transform sound. Setting up unlock listener.');
       // 如果音訊被鎖定，等待 user interaction 來解鎖並播放
       this.game.events.once('visibilitychange', () => {
@@ -764,14 +761,18 @@ class IntroScene extends Phaser.Scene {
       this.transformSound.play();
     }
 
+    // M9-5: IntroScene create() 開始後立即建立一個 Timer，4000ms 後呼叫 transitionToStartScene()
+    // 此 Timer 只建立一次
+    this.fallbackTimer = this.time.delayedCall(4000, () => {
+      this.transitionToStartScene();
+    });
+
     // 設置一個檢查機制，如果音訊沒有在短時間內開始播放，則視為播放失敗
     this.musicPlayTimeout = this.time.delayedCall(1000, () => {
       if (!this.transformSound.isPlaying && !this.audioPlayFailed && !this.isTransitioning) {
-        console.warn('Audio did not start playing in time. Using fallback timer.');
+        console.warn('Audio did not start playing in time or was blocked. The 4-second fallback timer will handle the transition.');
         this.audioPlayFailed = true;
-        this.fallbackTimer = this.time.delayedCall(4000, () => {
-           this.transitionToStartScene();
-         });
+        // 不再設定 fallbackTimer，因為已經有一個 4000ms 的計時器在處理
        }
      });
    }
@@ -789,10 +790,7 @@ class IntroScene extends Phaser.Scene {
       this.musicPlayTimeout.remove();
       this.musicPlayTimeout = null;
     }
-    if (this.audioDurationTimer) {
-      this.audioDurationTimer.remove();
-      this.audioDurationTimer = null;
-    }
+    // M9-5: 移除 audioDurationTimer 的處理，因為現在只依賴 fallbackTimer
     if (this.fallbackTimer) {
       this.fallbackTimer.remove();
       this.fallbackTimer = null;
@@ -801,6 +799,24 @@ class IntroScene extends Phaser.Scene {
     // 停止音樂
     if (this.transformSound && this.transformSound.isPlaying) {
       this.transformSound.stop();
+    }
+
+    // 清除 intro DOM
+    if (this.introDOM) {
+      this.introDOM.destroy();
+      this.introDOM = null;
+    }
+    // 清除 Skip Button
+    if (this.skipButtonDOM && this.skipButtonDOM.parentNode) {
+      this.skipButtonDOM.removeEventListener('pointerdown', this.skipButtonPointerDownHandler);
+      this.skipButtonDOM.removeEventListener('pointerover', this.skipButtonPointerOverHandler);
+      this.skipButtonDOM.removeEventListener('pointerout', this.skipButtonPointerOutHandler);
+      this.skipButtonDOM.parentNode.removeChild(this.skipButtonDOM);
+      this.skipButtonDOM = null;
+      this.skipButtonPointerDownHandler = null;
+      // 移除 pointerover 和 pointerout 事件處理器引用
+      this.skipButtonPointerOverHandler = null;
+      this.skipButtonPointerOutHandler = null;
     }
 
     this.transitionToStartScene()
@@ -836,6 +852,7 @@ class IntroScene extends Phaser.Scene {
       this.musicPlayTimeout.remove();
       this.musicPlayTimeout = null;
     }
+    // M9-5: 移除 audioDurationTimer 的處理，因為現在只依賴 fallbackTimer
     if (this.audioDurationTimer) {
       this.audioDurationTimer.remove();
       this.audioDurationTimer = null;
@@ -857,7 +874,8 @@ class IntroScene extends Phaser.Scene {
       this.skipButtonDOM.parentNode.removeChild(this.skipButtonDOM);
       this.skipButtonDOM = null;
       this.skipButtonPointerDownHandler = null;
-      // 移除 pointerover 和 pointerout 事件處理器引用
+      this.skipButtonPointerOverHandler = null;
+      this.skipButtonPointerOutHandler = null;
     }
 
     if (this.transformSound) {
