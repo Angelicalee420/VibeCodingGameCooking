@@ -1216,7 +1216,6 @@ class GameScene extends Phaser.Scene {
     // 是否允許發射/交換
      this.canShoot = true
      this.canSwap = true
-     this.startCurrentBubbleIdleAnimation();
 
 
     // 泡泡圖形物件引用
@@ -4517,7 +4516,6 @@ class GameScene extends Phaser.Scene {
         this.canShoot = true
         this.canSwap = true
         this.startCurrentBubbleIdleAnimation();
-           this.startCurrentBubbleIdleAnimation();
            
            // 檢查盤面清空獎勵（所有動畫結束後）
            this.time.delayedCall(100, () => {
@@ -4764,6 +4762,8 @@ class GameScene extends Phaser.Scene {
      this.updateCurrentBubble()
      this.canShoot = true
      this.canSwap = true
+     // 確保完成料理後下一顆泡泡重新播放待機動畫
+     this.startCurrentBubbleIdleAnimation()
      
      // 5. 檢查盤面清空獎勵
      this.time.delayedCall(100, () => {
