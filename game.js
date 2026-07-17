@@ -3960,6 +3960,8 @@ class GameScene extends Phaser.Scene {
       let imageKey = customerId;
       if (emotion === 'angry') {
         imageKey = `${customerId}_angry`;
+      } else if (emotion === 'happy') {
+        imageKey = customerId; // happy 狀態使用預設圖片
       } else if (emotion === 'sad') {
         imageKey = `${customerId}_sad`;
       }
