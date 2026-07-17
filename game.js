@@ -178,6 +178,8 @@ class BootScene extends Phaser.Scene {
     this.load.image('bg_main', 'assets/images/bg_main.png')
     this.load.image('chef_run', 'assets/images/chef_run.png')
     this.load.image('intro', 'assets/images/intro.png')
+    this.load.image('loading_background', 'assets/images/loading_background.png')
+    this.load.image('loading_chefhat', 'assets/images/loading_chef hat.png')
   }
 
   create() {
@@ -198,12 +200,17 @@ class LoadingScene extends Phaser.Scene {
     super({ key: 'LoadingScene' })
     this.hasTransitioned = false // 防止重複切換場景
     // 儲存 UI 元素的引用
-    this.bg = null
-    this.progressBarBorder = null
+    this.loadingBg = null
+    this.progressBarBg = null
     this.progressBarFill = null
-    this.chefRunner = null
-    this.percentageText = null
+    this.progressHighlight = null
+    this.chefHat = null
+    this.chefHatBounceTween = null
     this.loadingText = null
+    this.leftDecoHat = null
+    this.rightDecoHat = null
+    this.loadingTextContainer = null
+    this.percentageText = null
   }
 
   preload() {
@@ -212,67 +219,105 @@ class LoadingScene extends Phaser.Scene {
     // 設定背景色 (立即顯示)
     this.cameras.main.setBackgroundColor('#1a1a2e')
 
-    // 顯示 bg_main 作為背景（已由 BootScene 載入）
-    this.bg = this.add.image(400, 300, 'bg_main')
-    this.bg.setDisplaySize(800, 600)
-    this.bg.setDepth(0)
+    // 顯示 loading_background 作為背景
+    this.loadingBg = this.add.image(400, 300, 'loading_background')
+    this.loadingBg.setDisplaySize(800, 600)
+    this.loadingBg.setDepth(0)
 
     // 進度條參數
     const progressBarX = 400
-    const progressBarY = 480
-    const progressBarWidth = 440
-    const progressBarHeight = 22
-    const progressBarRadius = 11
+    const progressBarY = 470
+    const progressBarWidth = 470
+    const progressBarHeight = 24
+    const progressBarRadius = 12
 
-    // 進度條背景（外框）- 奶油黃色邊框
-    this.progressBarBorder = this.add.graphics()
-    this.progressBarBorder.fillStyle(0x1a1a2e, 0.8) // 半透明深色底
-    this.progressBarBorder.fillRoundedRect(
+    // 進度條背景與外框
+    this.progressBarBg = this.add.graphics()
+    this.progressBarBg.fillStyle(0xFFF0D4, 1) // 底層填充色
+    this.progressBarBg.fillRoundedRect(
       progressBarX - progressBarWidth / 2,
       progressBarY - progressBarHeight / 2,
       progressBarWidth,
       progressBarHeight,
       progressBarRadius
     )
-    this.progressBarBorder.lineStyle(3, 0xF5DEB3, 1) // 奶油黃色邊框
-    this.progressBarBorder.strokeRoundedRect(
+    this.progressBarBg.lineStyle(6, 0x320A01, 1) // 外框
+    this.progressBarBg.strokeRoundedRect(
       progressBarX - progressBarWidth / 2,
       progressBarY - progressBarHeight / 2,
       progressBarWidth,
       progressBarHeight,
       progressBarRadius
     )
-    this.progressBarBorder.setDepth(2)
+    this.progressBarBg.setDepth(2)
 
-    // 進度條填滿（暖橘黃色）- 初始為空
+    // 進度條填滿（漸層）- 初始為空
     this.progressBarFill = this.add.graphics()
-    this.progressBarFill.setDepth(2)
+    this.progressBarFill.setDepth(3)
 
-    // 廚師圖片
-    this.chefRunner = this.add.sprite(progressBarX - progressBarWidth / 2 + 30, progressBarY - 60, 'chef_run') // 初始位置在進度條左端
-    this.chefRunner.setDisplaySize(60, 80)
-    this.chefRunner.setDepth(3)
+    // 進度高光
+    this.progressHighlight = this.add.graphics()
+    this.progressHighlight.setDepth(4)
 
-    // 載入百分比文字
-    this.percentageText = this.add.text(progressBarX, progressBarY + 50, '0%', {
-      fontSize: '18px',
-      color: '#ffffff',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold'
+    // 尾端廚師帽
+    const chefHatMinX = progressBarX - progressBarWidth / 2 + 25
+    const chefHatMaxX = progressBarX + progressBarWidth / 2 - 25
+    this.chefHat = this.add.image(chefHatMinX, progressBarY - 25, 'loading_chefhat')
+    this.chefHat.setDisplaySize(50, 42)
+    this.chefHat.setRotation(Phaser.Math.DegToRad(-8)) // 初始旋轉 -8°
+    this.chefHat.setDepth(5)
+    // 記錄原始 scale
+    this.chefHatOriginalScaleX = this.chefHat.scaleX
+    this.chefHatOriginalScaleY = this.chefHat.scaleY
+    this.chefHatMinX = chefHatMinX
+    this.chefHatMaxX = chefHatMaxX
+
+    // 帽子浮動動畫
+    this.tweens.add({
+      targets: this.chefHat,
+      y: this.chefHat.y + 3,
+      rotation: Phaser.Math.DegToRad(8),
+      duration: 500,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
     })
-    this.percentageText.setOrigin(0.5)
-    this.percentageText.setDepth(2)
 
-    // 載入中文字
-    this.loadingText = this.add.text(progressBarX, progressBarY - 80, '料理廚房準備中…', {
-      fontSize: '18px',
-      color: '#ffffff',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
-      fontStyle: 'bold'
+    // 載入文字（會在 progress 事件中更新位置）
+    this.loadingText = this.add.text(400, 425, '餐廳準備中...', {
+      fontSize: '22px',
+      color: '#FFFFFF',
+      fontFamily: 'Noto Sans TC',
+      fontStyle: 'bold',
+      stroke: '#320A01',
+      strokeThickness: 1
     })
     this.loadingText.setOrigin(0.5)
-    this.loadingText.setDepth(2)
+    this.loadingText.setDepth(6)
 
+    // 左裝飾帽子
+    this.leftDecoHat = this.add.image(0, 0, 'loading_chefhat')
+    this.leftDecoHat.setDisplaySize(24, 20)
+    this.leftDecoHat.setOrigin(0.5)
+    this.leftDecoHat.setDepth(6)
+
+    // 右裝飾帽子
+    this.rightDecoHat = this.add.image(0, 0, 'loading_chefhat')
+    this.rightDecoHat.setDisplaySize(24, 20)
+    this.rightDecoHat.setOrigin(0.5)
+    this.rightDecoHat.setDepth(6)
+
+    // 百分比文字
+    this.percentageText = this.add.text(650, 470, '0%', {
+      fontSize: '24px',
+      color: '#FFFFFF',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontStyle: 'bold',
+      stroke: '#320A01',
+      strokeThickness: 1
+    })
+    this.percentageText.setOrigin(0, 0.5)
+    this.percentageText.setDepth(6)
 
     // ===== 加載所有遊戲資源 =====
     this.load.image('bg_start', 'assets/images/bg_start.png')
@@ -402,29 +447,85 @@ class LoadingScene extends Phaser.Scene {
 
     // 監聽載入進度事件
     this.load.on('progress', (progress) => {
-      // 更新進度條填滿寬度
-      const filledWidth = progress * progressBarWidth
+      const progressBarX = 400
+      const progressBarY = 470
+      const progressBarWidth = 470
+      const progressBarHeight = 24
+      const progressBarRadius = 12
+
+      // 更新進度條填滿
+      const currentFilledWidth = progress * progressBarWidth
       const fillX = progressBarX - progressBarWidth / 2
       const fillY = progressBarY - progressBarHeight / 2
 
       this.progressBarFill.clear()
-      this.progressBarFill.fillStyle(0xFFA500, 1) // 暖橘黃色
-      this.progressBarFill.fillRoundedRect(
-        fillX,
-        fillY,
-        Math.max(0, filledWidth),
-        progressBarHeight,
-        progressBarRadius
+      
+      if (currentFilledWidth > 0) {
+        // 使用漸層色
+        this.progressBarFill.fillGradientStyle(0xFFCA43, 0xFFCA43, 0xFF7700, 0xFF7700, 1)
+        this.progressBarFill.fillRoundedRect(
+          fillX,
+          fillY,
+          currentFilledWidth,
+          progressBarHeight,
+          progressBarRadius
+        )
+        this.progressBarFill.lineStyle(6, 0x320A01, 1)
+        this.progressBarFill.strokeRoundedRect(
+          fillX,
+          fillY,
+          currentFilledWidth,
+          progressBarHeight,
+          progressBarRadius
+        )
+      }
+
+      // 更新高光
+      const highlightWidth = 14
+      this.progressHighlight.clear()
+      if (currentFilledWidth > 0) {
+        const actualHighlightWidth = Math.min(highlightWidth, currentFilledWidth)
+        this.progressHighlight.fillStyle(0xFFFFFF, 0.25)
+        this.progressHighlight.fillRoundedRect(
+          fillX + currentFilledWidth - actualHighlightWidth,
+          fillY,
+          actualHighlightWidth,
+          progressBarHeight,
+          progressBarRadius
+        )
+      }
+
+      // 更新廚師帽位置
+      const hatX = Phaser.Math.Clamp(
+        this.chefHatMinX + (this.chefHatMaxX - this.chefHatMinX) * progress,
+        this.chefHatMinX,
+        this.chefHatMaxX
       )
+      this.chefHat.x = hatX
 
-      // 廚師X位置：從進度條左端到右端
-      const chefMinX = progressBarX - progressBarWidth / 2 + 30
-      const chefMaxX = progressBarX + progressBarWidth / 2 - 30
-      this.chefRunner.x = Phaser.Math.Interpolation.Linear([chefMinX, chefMaxX], progress)
+      // 帽子彈跳效果
+      if (this.chefHatBounceTween === null) {
+        this.chefHatBounceTween = this.tweens.add({
+          targets: this.chefHat,
+          scaleX: this.chefHatOriginalScaleX * 1.05,
+          scaleY: this.chefHatOriginalScaleY * 1.05,
+          duration: 100,
+          yoyo: true,
+          repeat: 0,
+          ease: 'Sine.easeOut',
+          onComplete: () => {
+            // 恢復原始尺寸
+            this.chefHat.setDisplaySize(50, 42)
+            this.chefHatBounceTween = null
+          }
+        })
+      }
 
-      // 廚師上下跳動效果（輕微跳動）
-      const jumpAmount = Math.sin(this.time.elapsed * 0.01) * 8
-      this.chefRunner.y = progressBarY - 60 + jumpAmount
+      // 更新文字與裝飾帽位置
+      this.leftDecoHat.x = this.loadingText.x - this.loadingText.width / 2 - 30
+      this.leftDecoHat.y = this.loadingText.y
+      this.rightDecoHat.x = this.loadingText.x + this.loadingText.width / 2 + 30
+      this.rightDecoHat.y = this.loadingText.y
 
       // 更新百分比
       const percentage = Math.round(progress * 100)
@@ -442,25 +543,45 @@ class LoadingScene extends Phaser.Scene {
       if (this.hasTransitioned) return
       this.hasTransitioned = true
 
+      const progressBarX = 400
+      const progressBarY = 470
+      const progressBarWidth = 470
+      const progressBarHeight = 24
+      const progressBarRadius = 12
+
       // 強制顯示 100%
       this.percentageText.setText('100%')
+      
+      // 進度條填滿至完整
       const filledWidth = progressBarWidth
       const fillX = progressBarX - progressBarWidth / 2
       const fillY = progressBarY - progressBarHeight / 2
+      
       this.progressBarFill.clear()
-      this.progressBarFill.fillStyle(0xFFA500, 1)
+      this.progressBarFill.fillGradientStyle(0xFFCA43, 0xFFCA43, 0xFF7700, 0xFF7700, 1)
       this.progressBarFill.fillRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
-      this.chefRunner.x = progressBarX + progressBarWidth / 2 - 30 // 將廚師移動到最右端
+      this.progressBarFill.lineStyle(6, 0x320A01, 1)
+      this.progressBarFill.strokeRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
+
+      // 高光位於最右端
+      const highlightWidth = 14
+      this.progressHighlight.clear()
+      this.progressHighlight.fillStyle(0xFFFFFF, 0.25)
+      this.progressHighlight.fillRoundedRect(
+        fillX + filledWidth - highlightWidth,
+        fillY,
+        highlightWidth,
+        progressBarHeight,
+        progressBarRadius
+      )
+
+      // 帽子停在右側合法位置
+      this.chefHat.x = this.chefHatMaxX
 
       // 停留 200ms 後進入 IntroScene
       this.time.delayedCall(200, () => {
-        // 清除 LoadingScene 的元素
-        this.bg.destroy()
-        this.progressBarBorder.destroy()
-        this.progressBarFill.destroy()
-        this.chefRunner.destroy()
-        this.percentageText.destroy()
-        this.loadingText.destroy()
+        // 清除 LoadingScene 的元素與 Tween
+        this.cleanupLoadingScene()
 
         // 進入 IntroScene
         this.scene.start('IntroScene')
@@ -468,6 +589,52 @@ class LoadingScene extends Phaser.Scene {
     })
   }
 
+  cleanupLoadingScene() {
+    // 清除背景
+    if (this.loadingBg && this.loadingBg.active) {
+      this.loadingBg.destroy()
+    }
+
+    // 清除進度條
+    if (this.progressBarBg && this.progressBarBg.active) {
+      this.progressBarBg.destroy()
+    }
+    if (this.progressBarFill && this.progressBarFill.active) {
+      this.progressBarFill.destroy()
+    }
+    if (this.progressHighlight && this.progressHighlight.active) {
+      this.progressHighlight.destroy()
+    }
+
+    // 清除帽子 Tween
+    if (this.chefHatBounceTween) {
+      this.chefHatBounceTween.stop()
+      this.chefHatBounceTween = null
+    }
+
+    // 清除廚師帽（會自動清除其 Tween）
+    if (this.chefHat && this.chefHat.active) {
+      this.chefHat.destroy()
+    }
+
+    // 清除文字
+    if (this.loadingText && this.loadingText.active) {
+      this.loadingText.destroy()
+    }
+
+    // 清除裝飾帽
+    if (this.leftDecoHat && this.leftDecoHat.active) {
+      this.leftDecoHat.destroy()
+    }
+    if (this.rightDecoHat && this.rightDecoHat.active) {
+      this.rightDecoHat.destroy()
+    }
+
+    // 清除百分比
+    if (this.percentageText && this.percentageText.active) {
+      this.percentageText.destroy()
+    }
+  }
 
 }
 
