@@ -711,8 +711,29 @@ class IntroScene extends Phaser.Scene {
       })
     })
 
-    // 嘗試播放音訊
-    this.transformSound.play()
+    if (this.sound.isLocked) {
+      console.warn('AudioContext is locked for transform sound. Setting up unlock listener.');
+      // 如果音訊被鎖定，等待 user interaction 來解鎖並播放
+      this.game.events.once('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && this.sound.isLocked) {
+          console.log('Game visible, attempting to unlock audio context...');
+          this.sound.unlock();
+        }
+      });
+      this.input.once('pointerdown', () => {
+        if (this.sound.isLocked) {
+          console.log('Pointerdown, attempting to unlock audio context for transform sound...');
+          this.sound.unlock();
+        }
+      });
+      this.sound.once('unlocked', () => {
+        console.log('AudioContext unlocked for transform sound, playing now.');
+        this.transformSound.play();
+      });
+    } else {
+      // 如果沒有鎖定，直接播放
+      this.transformSound.play();
+    }
 
     // 設置一個檢查機制，如果音訊沒有在短時間內開始播放，則視為播放失敗
     this.musicPlayTimeout = this.time.delayedCall(1000, () => {
@@ -881,8 +902,16 @@ class StartScene extends Phaser.Scene {
          volume: 0.4, // 背景音樂音量為 40%
          loop: true
        })
-       this.bgmTitleSound.play()
-       console.log('StartScene: bgm_title 新建並開始播放')
+       if (this.sound.isLocked) {
+         console.log('AudioContext is locked, waiting for user interaction to play bgm_title');
+         this.sound.once('unlocked', () => {
+           this.bgmTitleSound.play();
+           console.log('StartScene: bgm_title unlocked and started playing');
+         });
+       } else {
+         this.bgmTitleSound.play();
+         console.log('StartScene: bgm_title created and started playing');
+       }
 
 
 
@@ -1968,9 +1997,17 @@ class GameScene extends Phaser.Scene {
         loop: true
       });
       if (this.isMusicOn) {
-        this.bgmSound.play();
+        if (this.sound.isLocked) {
+          console.log('AudioContext is locked for bgm_game_normal, waiting for user interaction to play');
+          this.sound.once('unlocked', () => {
+            this.bgmSound.play();
+            console.log('GameScene: bgm_game_normal unlocked and started playing');
+          });
+        } else {
+          this.bgmSound.play();
+          console.log('GameScene: bgm_game_normal created and started playing');
+        }
       }
-      console.log('GameScene: bgm_game_normal 新建並開始播放');
 
       // 監聽 GameScene 的 shutdown 與 destroy 事件
       this.events.on('shutdown', () => {
