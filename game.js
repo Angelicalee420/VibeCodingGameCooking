@@ -2820,15 +2820,17 @@ class GameScene extends Phaser.Scene {
 
        let totalRequiredAmount = 0; // 本次顧客的「總需求份數」
        
-       if (customerNumber >= 1 && customerNumber <= 10) {
-         totalRequiredAmount = this.currentOrders.length; // 每張固定 1 份，總份數即為任務數量
-       } else if (customerNumber >= 11 && customerNumber <= 15) {
+       if (customerNumber >= 1 && customerNumber <= 20) {
+         totalRequiredAmount = this.currentOrders.length; // 每張任務固定 1 份，總份數即為任務數量
+       } else if (customerNumber >= 21 && customerNumber <= 30) {
          totalRequiredAmount = Phaser.Math.Between(2, 3); // 總需求隨機 2～3 份
-       } else if (customerNumber >= 16 && customerNumber <= 20) {
+         totalRequiredAmount = Math.max(totalRequiredAmount, this.currentOrders.length); // 但不得低於任務張數
+       } else if (customerNumber >= 31 && customerNumber <= 40) {
          totalRequiredAmount = Phaser.Math.Between(2, 4); // 總需求隨機 2～4 份
-       } else if (customerNumber >= 21) {
-         const minRequired = this.currentOrders.length; // 最低為任務張數
-         const maxPossible = this.currentOrders.length * 2 + 1; // 任務張數 × 2，最多再增加 1 份
+         totalRequiredAmount = Math.max(totalRequiredAmount, this.currentOrders.length); // 但不得低於任務張數
+       } else if (customerNumber >= 41) {
+         const minRequired = this.currentOrders.length; // 最低值為任務張數
+         const maxPossible = this.currentOrders.length * 2 + 1; // 最高值維持目前規則
          totalRequiredAmount = Phaser.Math.Between(minRequired, maxPossible);
        }
        
@@ -2839,8 +2841,8 @@ class GameScene extends Phaser.Scene {
        // 將剩餘份數隨機分配到不同任務
        let remainingAmount = totalRequiredAmount - currentTotalAssigned;
        
-       // 處理第 21 位顧客之後的特殊規則：最多只有一張任務可以是 3 份，其餘最多 2 份
-       let allowThreePortions = (customerNumber >= 21); // 第 21 位開始允許一張 3 份
+       // 處理特殊規則：最多只有一張任務可以是 3 份，其餘最多 2 份
+       let allowThreePortions = (customerNumber >= 31); // 第 31 位開始允許一張 3 份
        let threePortionAssigned = false;
        
        while (remainingAmount > 0) {
