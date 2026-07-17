@@ -624,7 +624,6 @@ class IntroScene extends Phaser.Scene {
     this.skipAnimationCheckInterval = null // 檢查是否跳過動畫的間隔
     this.audioDurationTimer = null // 紀錄音訊自然播放完成的計時器
     this.isTransitioning = false // 防止重複點擊
-    this.isTransitioning = false // 防止重複點擊
     this.customCursor = null // 新增自訂游標實例
   }
 
@@ -687,9 +686,7 @@ class IntroScene extends Phaser.Scene {
     // 檢查音訊是否能播放，並設定安全備援
     this.transformSound.once('complete', () => {
       // 音訊自然播放完成，觸發場景轉換
-      if (!this.isTransitioning) {
-        this.transitionToStartScene()
-      }
+      this.transitionToStartScene()
     })
 
     // 處理音訊播放失敗的情況
@@ -698,9 +695,7 @@ class IntroScene extends Phaser.Scene {
       this.audioPlayFailed = true
       // 播放失敗或被阻擋時，使用 5 秒備援計時器
       this.musicPlayTimeout = this.time.delayedCall(5000, () => {
-        if (!this.isTransitioning) {
-          this.transitionToStartScene()
-        }
+        this.transitionToStartScene()
       })
     })
 
@@ -713,9 +708,7 @@ class IntroScene extends Phaser.Scene {
         console.warn('Audio did not start playing in time. Using fallback timer.')
         this.audioPlayFailed = true
         this.time.delayedCall(4000, () => {
-          if (!this.isTransitioning) {
-            this.transitionToStartScene()
-          }
+           this.transitionToStartScene()
          })
        }
      })
@@ -729,10 +722,6 @@ class IntroScene extends Phaser.Scene {
   }
 
   skipIntro() {
-    // 防止重複點擊
-    if (this.isTransitioning) return
-    this.isTransitioning = true
-
     // 取消自動轉換計時器
     if (this.musicPlayTimeout) {
       this.musicPlayTimeout.remove()
@@ -760,6 +749,20 @@ class IntroScene extends Phaser.Scene {
   destroy() {
     // 場景銷毀時完全清理
     this.cleanup()
+  }
+
+  transitionToStartScene() {
+    // 檢查是否正在過渡，避免重複切換
+    if (this.isTransitioning) {
+      return;
+    }
+    this.isTransitioning = true;
+
+    // 清理所有相關計時器和 DOM 元素
+    this.cleanup();
+
+    // 進入 StartScene
+    this.scene.start('StartScene');
   }
 
   cleanup() {
