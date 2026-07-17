@@ -1328,8 +1328,10 @@ class GameScene extends Phaser.Scene {
           this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
           this.customCursor = null; // 新增自訂游標實例
         this.chefSprite = null; // 新增廚師 sprite 引用
-        this.chefAnimationTimer = null; // 新增廚師動畫計時器引用
-        }
+    this.chefAnimationTimer = null; // 新增廚師動畫計時器引用
+    this.currentBubbleIdleTween = null; // 新增泡泡待機動畫 Tween 引用
+    this.currentBubbleBaseState = { x: 0, y: 0, scaleX: 0, scaleY: 0, rotation: 0 }; // 儲存泡泡基準狀態
+    }
 
     // ===== 重設所有遊戲狀態 =====
    resetGameState() {
@@ -2053,6 +2055,8 @@ class GameScene extends Phaser.Scene {
           this.customCursor.destroy();
           this.customCursor = null;
         }
+
+        this.stopCurrentBubbleIdleAnimation(); // 場景關閉時停止泡泡待機動畫
       })
 
       // 在右上角新增設定按鈕
@@ -2097,6 +2101,7 @@ class GameScene extends Phaser.Scene {
           this.escKey.destroy();
           this.escKey = null;
         }
+        this.stopCurrentBubbleIdleAnimation(); // 場景銷毀時停止泡泡待機動畫
       })
 
      // M11-1A: 設定正式背景圖片
@@ -2188,6 +2193,7 @@ class GameScene extends Phaser.Scene {
       fontSize: '13px', color: '#ffffff', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateCurrentBubble()
+    this.startCurrentBubbleIdleAnimation(); // 啟動泡泡待機動畫
 
     // 下一顆泡泡（鍋子右側）
     this.nextBubbleX = 420
@@ -2229,6 +2235,7 @@ class GameScene extends Phaser.Scene {
            this.nextBubbleColor = BUBBLE_COLORS[this.nextBubbleType]
            this.updateCurrentBubble()
            this.updateNextBubble()
+           this.startCurrentBubbleIdleAnimation(); // 泡泡交換後啟動待機動畫
          }
        })
 
@@ -2620,6 +2627,7 @@ class GameScene extends Phaser.Scene {
 
       // 停止並殺死所有 Tween 動畫
       this.tweens.killAll()
+      this.stopCurrentBubbleIdleAnimation(); // 重啟遊戲時停止泡泡待機動畫
 
       // 停止所有音效並銷毀背景音樂
       this.sound.stopAll()
@@ -2652,6 +2660,7 @@ class GameScene extends Phaser.Scene {
 
       // 停止並殺死所有 Tween 動畫
       this.tweens.killAll()
+      this.stopCurrentBubbleIdleAnimation(); // 返回首頁時停止泡泡待機動畫
 
       // 停止所有音效並銷毀背景音樂
       this.sound.stopAll()
@@ -4266,6 +4275,8 @@ class GameScene extends Phaser.Scene {
    shootBubble() {
      if (!this.canShoot || this.flyingBubble || this.isGameOver) return
 
+     this.stopCurrentBubbleIdleAnimation(); // 發射前停止待機動畫
+
      const angle = this.getAimAngle()
      const vx = Math.cos(angle) * BUBBLE_SPEED
      const vy = Math.sin(angle) * BUBBLE_SPEED
@@ -4293,16 +4304,16 @@ class GameScene extends Phaser.Scene {
     // 播放發射音效
     this.playSfx('shoot', { volume: 1 })
 
-     // 鎖定發射與交換
-     this.canShoot = false
-     this.canSwap = false
+      // 鎖定發射與交換
+      this.canShoot = false
+      this.canSwap = false
 
-     // 進入下一顆泡泡
-     this.currentBubbleType = this.nextBubbleType
-     this.nextBubbleType = randomType()
-     // （目前泡泡顯示暫時隱藏，飛行完後再更新）
-     this.updateNextBubble()
-   }
+      // 進入下一顆泡泡
+      this.currentBubbleType = this.nextBubbleType
+      this.nextBubbleType = randomType()
+      // （目前泡泡顯示暫時隱藏，飛行完後再更新）
+      this.updateNextBubble()
+    }
 
   // ===== 更新飛行泡泡 =====
   updateFlyingBubble(delta) {
@@ -4504,6 +4515,7 @@ class GameScene extends Phaser.Scene {
            this.updateCurrentBubble()
            this.canShoot = true
            this.canSwap = true
+           this.startCurrentBubbleIdleAnimation();
            
            // 檢查盤面清空獎勵（所有動畫結束後）
            this.time.delayedCall(100, () => {
@@ -4548,6 +4560,7 @@ class GameScene extends Phaser.Scene {
         this.updateCurrentBubble()
         this.canShoot = true
         this.canSwap = true
+        this.startCurrentBubbleIdleAnimation();
         
         // 檢查盤面清空獎勵（所有動畫結束後）
         this.time.delayedCall(100, () => {
@@ -5071,6 +5084,53 @@ class GameScene extends Phaser.Scene {
       this.customerTimerText.setColor('#FF5138');
     }
 
+    // ===== 啟動目前泡泡待機動畫 =====
+    startCurrentBubbleIdleAnimation() {
+      if (!this.currentBubbleSprite) return;
+
+      // 停止並清除舊的 Tween，避免重複建立
+      if (this.currentBubbleIdleTween) {
+        this.currentBubbleIdleTween.stop();
+        this.currentBubbleIdleTween = null;
+      }
+
+      // 記錄 currentBubbleSprite 當下的基準狀態
+      this.currentBubbleBaseState.x = this.currentBubbleSprite.x;
+      this.currentBubbleBaseState.y = this.currentBubbleSprite.y;
+      this.currentBubbleBaseState.scaleX = this.currentBubbleSprite.scaleX;
+      this.currentBubbleBaseState.scaleY = this.currentBubbleSprite.scaleY;
+      this.currentBubbleBaseState.rotation = this.currentBubbleSprite.rotation;
+
+      this.currentBubbleIdleTween = this.tweens.add({
+        targets: this.currentBubbleSprite,
+        y: this.currentBubbleSprite.y - 4, // Y 軸向上移動 4px
+        scaleX: this.currentBubbleSprite.scaleX * 1.03, // 放大到 1.03 倍
+        scaleY: this.currentBubbleSprite.scaleY * 1.03, // 放大到 1.03 倍
+        rotation: this.currentBubbleSprite.rotation + Phaser.Math.DegToRad(1), // 旋轉 1 度
+        duration: 1600,
+        ease: 'Sine.easeInOut',
+        yoyo: true,
+        repeat: -1
+      });
+    }
+
+    // ===== 停止目前泡泡待機動畫 =====
+    stopCurrentBubbleIdleAnimation() {
+      if (this.currentBubbleIdleTween) {
+        this.currentBubbleIdleTween.stop();
+        this.currentBubbleIdleTween = null;
+      }
+
+      // 恢復泡泡至記錄的基準狀態
+      if (this.currentBubbleSprite) {
+        this.currentBubbleSprite.x = this.currentBubbleBaseState.x;
+        this.currentBubbleSprite.y = this.currentBubbleBaseState.y;
+        this.currentBubbleSprite.scaleX = this.currentBubbleBaseState.scaleX;
+        this.currentBubbleSprite.scaleY = this.currentBubbleBaseState.scaleY;
+        this.currentBubbleSprite.rotation = this.currentBubbleBaseState.rotation;
+      }
+    }
+
     // ===== 重新補充盤面五排 =====
     refillBoardWithFiveRows() {
       // 1. 清空盤面資料 - 銷毀所有現有泡泡精靈
@@ -5252,13 +5312,14 @@ class GameScene extends Phaser.Scene {
       }
 
       // 停止背景音樂並播放遊戲結束音效
-      if (this.bgmSound && this.bgmSound.isPlaying) {
-        this.bgmSound.stop()
-      }
-      this.playSfx('game_over', { volume: 1 })
+       if (this.bgmSound && this.bgmSound.isPlaying) {
+         this.bgmSound.stop()
+       }
+       this.playSfx('game_over', { volume: 1 })
+       this.stopCurrentBubbleIdleAnimation(); // 遊戲結束時停止泡泡待機動畫
 
-      // ===== 背景 =====
-      // the_end_bg.png 800×600
+       // ===== 背景 =====
+       // the_end_bg.png 800×600
       const bg = this.add.image(400, 300, 'the_end_bg')
       bg.setDisplaySize(800, 600)
       bg.setDepth(20)
