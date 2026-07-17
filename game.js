@@ -259,7 +259,7 @@ class LoadingScene extends Phaser.Scene {
     // 尾端廚師帽
     const chefHatMinX = progressBarX - progressBarWidth / 2 + 25
     const chefHatMaxX = progressBarX + progressBarWidth / 2 - 25
-    this.chefHat = this.add.image(chefHatMinX, progressBarY - 25, 'loading_chefhat')
+      this.chefHat = this.add.image(chefHatMinX, progressBarY - 8, 'loading_chefhat')
     this.chefHat.setDisplaySize(50, 42)
     this.chefHat.setRotation(Phaser.Math.DegToRad(-8)) // 初始旋轉 -8°
     this.chefHat.setDepth(5)
@@ -461,7 +461,7 @@ class LoadingScene extends Phaser.Scene {
       
       if (currentFilledWidth > 0) {
         // 使用漸層色
-        this.progressBarFill.fillGradientStyle(0xFFCA43, 0xFFCA43, 0xFF7700, 0xFF7700, 1)
+        this.progressBarFill.fillGradientStyle(0xFFCA43, 0xFF7700, 0xFFCA43, 0xFF7700, 1)
         this.progressBarFill.fillRoundedRect(
           fillX,
           fillY,
@@ -479,20 +479,8 @@ class LoadingScene extends Phaser.Scene {
         )
       }
 
-      // 更新高光
-      const highlightWidth = 14
+      // 移除高光
       this.progressHighlight.clear()
-      if (currentFilledWidth > 0) {
-        const actualHighlightWidth = Math.min(highlightWidth, currentFilledWidth)
-        this.progressHighlight.fillStyle(0xFFFFFF, 0.25)
-        this.progressHighlight.fillRoundedRect(
-          fillX + currentFilledWidth - actualHighlightWidth,
-          fillY,
-          actualHighlightWidth,
-          progressBarHeight,
-          progressBarRadius
-        )
-      }
 
       // 更新廚師帽位置
       const hatX = Phaser.Math.Clamp(
@@ -557,22 +545,13 @@ class LoadingScene extends Phaser.Scene {
       const fillY = progressBarY - progressBarHeight / 2
       
       this.progressBarFill.clear()
-      this.progressBarFill.fillGradientStyle(0xFFCA43, 0xFFCA43, 0xFF7700, 0xFF7700, 1)
+      this.progressBarFill.fillGradientStyle(0xFFCA43, 0xFF7700, 0xFFCA43, 0xFF7700, 1)
       this.progressBarFill.fillRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
       this.progressBarFill.lineStyle(6, 0x320A01, 1)
       this.progressBarFill.strokeRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
 
-      // 高光位於最右端
-      const highlightWidth = 14
+      // 移除高光
       this.progressHighlight.clear()
-      this.progressHighlight.fillStyle(0xFFFFFF, 0.25)
-      this.progressHighlight.fillRoundedRect(
-        fillX + filledWidth - highlightWidth,
-        fillY,
-        highlightWidth,
-        progressBarHeight,
-        progressBarRadius
-      )
 
       // 帽子停在右側合法位置
       this.chefHat.x = this.chefHatMaxX
