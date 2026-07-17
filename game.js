@@ -677,22 +677,19 @@ class IntroScene extends Phaser.Scene {
     // 綁定跳過按鈕事件
     this.skipButtonPointerDownHandler = () => this.skipIntro();
     this.skipButtonPointerOverHandler = () => {
-      if (this.customCursor) {
-        this.customCursor.setVisible(false); // 隱藏自訂游標
-        this.game.canvas.style.cursor = 'pointer'; // 顯示系統 pointer 游標
-      }
+      // 不操作 CustomCursor
+      // 不呼叫 setHoverState()
+      // 只維持 DOM 按鈕的系統 pointer 游標
     };
     this.skipButtonPointerOutHandler = () => {
-      if (this.customCursor) {
-        this.customCursor.setVisible(true); // 恢復自訂游標顯示
-        this.customCursor.setHoverState(false); // 恢復自訂游標一般狀態
-        this.game.canvas.style.cursor = 'none'; // 恢復遊戲 Canvas 的 cursor: none
-      }
+      // 不操作 CustomCursor
+      // 不呼叫 setVisible()
+      // 不需要修改 Canvas 游標
+      // 離開 DOM 按鈕後，由原本 Phaser Canvas 的自訂游標流程自然恢復
     };
 
     this.skipButtonDOM.addEventListener('pointerdown', this.skipButtonPointerDownHandler);
-    this.skipButtonDOM.addEventListener('pointerover', this.skipButtonPointerOverHandler);
-    this.skipButtonDOM.addEventListener('pointerout', this.skipButtonPointerOutHandler);
+    // 移除 pointerover 和 pointerout 事件綁定
 
     // 播放背景音樂
     this.transformSound = this.sound.add('transform', { volume: 0.5, loop: false })
@@ -809,8 +806,7 @@ class IntroScene extends Phaser.Scene {
       this.skipButtonDOM.parentNode.removeChild(this.skipButtonDOM);
       this.skipButtonDOM = null;
       this.skipButtonPointerDownHandler = null;
-      this.skipButtonPointerOverHandler = null;
-      this.skipButtonPointerOutHandler = null;
+      // 移除 pointerover 和 pointerout 事件處理器引用
     }
 
     if (this.transformSound) {
