@@ -3706,6 +3706,7 @@ class GameScene extends Phaser.Scene {
             
             if (this.customerImage && this.textures.exists(textureKey)) {
               this.customerImage.setTexture(textureKey);
+              this.customerImage.setDisplaySize(57, 68);
             }
 
             currentFrameIndex++;
