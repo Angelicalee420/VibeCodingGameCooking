@@ -2025,19 +2025,20 @@ class GameScene extends Phaser.Scene {
         fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
       }).setOrigin(1, 0.5) // 右中對齊
 
-      contentContainer.add([ingredientGroup, nameText, countText])
-      
-      this.taskCards.push({
-        cardBg: cardBg,
-        contentContainer: contentContainer,
-        ingredientGroup: ingredientGroup,
-        nameText: nameText,
-        countText: countText
-      })
-    }
+       contentContainer.add([ingredientGroup, nameText, countText])
+       
+       this.taskCards.push({
+         cardBg: cardBg,
+         contentContainer: contentContainer,
+         ingredientGroup: ingredientGroup,
+         nameText: nameText,
+         countText: countText,
+         doneStamp: null // 初始化完成印章引用為 null
+       })
+     }
 
-    // ========== 初始化任務資料 ==========
-    this.initOrders()
+     // ========== 初始化任務資料 ==========
+     this.initOrders()
 
     // 更新任務卡顯示
     this.updateTaskCards()
@@ -2408,12 +2409,19 @@ class GameScene extends Phaser.Scene {
   }
 
   // ===== 初始化任務資料 =====
-   initOrders(playAnimation = true) {
-    // 清除舊的任務卡容器、位置和狀態
-    this.taskCardContainers.forEach(container => container.destroy());
-    this.taskCardContainers = [];
-    this.taskCardOriginalPositions = [];
-    this.taskCardDoneStatus = [];
+    initOrders(playAnimation = true) {
+     // 清除舊的任務卡容器、位置和狀態
+     this.taskCardContainers.forEach(container => container.destroy());
+     this.taskCardContainers = [];
+     this.taskCardOriginalPositions = [];
+     this.taskCardDoneStatus = [];
+     
+     // 清理舊的 doneStamp 引用
+     this.taskCards.forEach(card => {
+       if (card.doneStamp) {
+         card.doneStamp = null;
+       }
+     });
 
     let numOrders = 0;
     const customerNumber = this.customerCount + 1; // 從 1 開始計算顧客數
@@ -2620,19 +2628,20 @@ class GameScene extends Phaser.Scene {
         fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
       }).setOrigin(1, 0.5); // 右中對齊
 
-      contentContainer.add(cardBg); // 將背景加入容器
-      contentContainer.add(ingredientGroup);
-      contentContainer.add(nameText);
-      contentContainer.add(countText);
-      
-      this.taskCards.push({
-        cardBg: cardBg,
-        contentContainer: contentContainer,
-        ingredientGroup: ingredientGroup,
-        nameText: nameText,
-        countText: countText
-      });
-      this.taskCardContainers.push(contentContainer); // 儲存容器引用
+       contentContainer.add(cardBg); // 將背景加入容器
+       contentContainer.add(ingredientGroup);
+       contentContainer.add(nameText);
+       contentContainer.add(countText);
+       
+       this.taskCards.push({
+         cardBg: cardBg,
+         contentContainer: contentContainer,
+         ingredientGroup: ingredientGroup,
+         nameText: nameText,
+         countText: countText,
+         doneStamp: null // 初始化完成印章引用為 null
+       });
+       this.taskCardContainers.push(contentContainer); // 儲存容器引用
 
       if (playAnimation) {
         // 設定初始動畫狀態
@@ -3026,11 +3035,38 @@ class GameScene extends Phaser.Scene {
     const container = this.taskCardContainers[cardIndex];
     if (!container) return;
 
-    // 將背景圖切換為 ui_order_done
-    const cardBg = this.taskCards[cardIndex].cardBg;
-    if (cardBg) {
-      cardBg.setTexture('ui_order_done');
+    const taskCardData = this.taskCards[cardIndex];
+    
+    // 檢查是否已經建立過完成印章，避免重複疊加
+    if (taskCardData.doneStamp) {
+      // 如果已存在，表示已經建立過，則不再建立
+      this.taskCardDoneStatus[cardIndex] = true;
+      return;
     }
+
+    // 疊加完成印章 ui_order_done.png
+    // 建立完成印章，與任務卡同樣尺寸和位置
+    const doneStamp = this.add.image(0, 0, 'ui_order_done')
+      .setDisplaySize(
+        taskCardData.cardBg.displayWidth,
+        taskCardData.cardBg.displayHeight
+      )
+      .setOrigin(0.5);
+    
+    // 將完成印章加入容器
+    container.add(doneStamp);
+    
+    // 儲存完成印章引用，避免重複建立
+    taskCardData.doneStamp = doneStamp;
+    
+    // 完成印章初始透明度為 0，進場淡入
+    doneStamp.setAlpha(0);
+    this.tweens.add({
+      targets: doneStamp,
+      alpha: 1,
+      duration: 300,
+      ease: 'Linear'
+    });
 
     // 卡片放大縮小動畫
     this.tweens.add({
@@ -3090,8 +3126,8 @@ class GameScene extends Phaser.Scene {
           taskCardData.nameText.setText(order.name);
           taskCardData.countText.setText(`${order.progress}/${order.required}`);
 
-          // 根據任務完成狀態設定文字顏色
-          const textColor = order.progress >= order.required ? '#FFFFFF' : '#46260a';
+          // 文字顏色固定為 #46260a，無論任務是否完成
+          const textColor = '#46260a';
           taskCardData.nameText.setColor(textColor);
           taskCardData.countText.setColor(textColor);
 
@@ -3113,7 +3149,7 @@ class GameScene extends Phaser.Scene {
         const ingredients = order.ingredients;
         const ingredientBubbleSize = 26;
         const plusSignFontSize = 22;
-        const plusSignColor = order.progress >= order.required ? '#FFFFFF' : '#46260a';
+        const plusSignColor = '#46260a'; // 固定顏色
 
         let currentX = 0;
         ingredients.forEach((ingredient, index) => {
