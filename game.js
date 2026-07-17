@@ -3012,12 +3012,71 @@ class GameScene extends Phaser.Scene {
   }
 
   // ===== 新增分數 =====
-  addScore(points) {
-    this.score += points
-    if (this.scoreText) this.scoreText.setText(this.score)
-  }
+   addScore(points) {
+     this.score += points
+     if (this.scoreText) this.scoreText.setText(this.score)
+   }
 
-  // ===== 初始化顧客倒數計時器 =====
+   // ===== 顯示 Combo 文字動畫 =====
+   showComboText(comboCount, bonusScore) {
+     // 建立容器來容納 Combo 文字
+     const container = this.add.container(400, 200)
+     container.setDepth(1000) // 確保在最上層
+     
+     // 獲得既有的文字樣式配置
+     const textStyle = {
+       fontSize: '36px',
+       fontFamily: 'Noto Sans TC',
+       fontStyle: 'bold',
+       color: '#f5b53f', // 金黃色
+       stroke: '#221507', // 深咖啡色
+       strokeThickness: 2
+     }
+     
+     // 建立 Combo 文字
+     const comboText = this.add.text(0, 0, `Combo x${comboCount}`, textStyle)
+     comboText.setOrigin(0.5)
+     container.add(comboText)
+     
+     // 建立 Bonus 分數文字
+     const bonusText = this.add.text(0, 35, `Bonus +${bonusScore}`, textStyle)
+     bonusText.setOrigin(0.5)
+     container.add(bonusText)
+     
+     // 設定初始狀態
+     container.setAlpha(0)
+     container.setScale(0.8)
+     
+     // 建立動畫序列
+     // Alpha: 0 → 1 → 0
+     // Scale: 0.8 → 1.15 → 1.0
+     // Y: +25px 向上漂浮
+     // 總時間 800ms
+     
+     const tween1 = this.tweens.add({
+       targets: container,
+       alpha: { from: 0, to: 1 },
+       scale: { from: 0.8, to: 1.15 },
+       y: container.y - 25,
+       duration: 400,
+       ease: 'Cubic.easeOut'
+     })
+     
+     const tween2 = this.tweens.add({
+       targets: container,
+       alpha: { from: 1, to: 0 },
+       scale: { from: 1.15, to: 1.0 },
+       duration: 400,
+       delay: 400,
+       ease: 'Cubic.easeIn',
+       onComplete: () => {
+         // 動畫結束後完全銷毀容器
+         container.destroy()
+       }
+     })
+   }
+
+   // ===== 初始化顧客倒數計時器 =====
    initCustomerTimer() {
      // 停止上一位顧客可能殘留的警告音
      this.stopCountdownWarning();
@@ -3098,152 +3157,182 @@ class GameScene extends Phaser.Scene {
      }
    }
 
-    // ===== 顧客成功處理 =====
-    customerPass() {
-      // 立即停止目前倒數警告音，並清空警告音引用
-      this.stopCountdownWarning();
-      // 清除倒數文字動畫
-      this.clearCountdownTextAnimation();
-      
-      console.log('進入 customerPass 函式')
-      if (this.isCustomerTransitioning) return
-      this.isCustomerTransitioning = true
-      
-      this.customerCount++
-      this.customerCountText.setText(this.customerCount)
-      this.updateLevelHUD(); // 更新 HUD 階段顯示
-      this.setEmotion('happy')
-    this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
+     // ===== 顧客成功處理 =====
+     customerPass() {
+       // 立即停止目前倒數警告音，並清空警告音引用
+       this.stopCountdownWarning();
+       // 清除倒數文字動畫
+       this.clearCountdownTextAnimation();
+       
+       console.log('進入 customerPass 函式')
+       if (this.isCustomerTransitioning) return
+       this.isCustomerTransitioning = true
+       
+       this.customerCount++
+       this.customerCountText.setText(this.customerCount)
+       this.updateLevelHUD(); // 更新 HUD 階段顯示
+       this.setEmotion('happy')
+     this.updateCustomerImage(this.currentCustomer.id, this.currentEmotion)
 
-      // 觸發顧客成功獎勵
-      if (this.currentCustomer) {
-        this.triggerReward(this.currentCustomer.rewardType)
-      }
+       // ===== 新增：Combo 系統 =====
+       // Combo 計數 +1
+       this.comboCount++
+       
+       // 計算額外 Combo 分數
+       let comboBonus = 0
+       if (this.comboCount === 2) {
+         comboBonus = 100
+       } else if (this.comboCount === 3) {
+         comboBonus = 250
+       } else if (this.comboCount === 4) {
+         comboBonus = 450
+       } else if (this.comboCount === 5) {
+         comboBonus = 700
+       } else if (this.comboCount === 6) {
+         comboBonus = 1000
+       } else if (this.comboCount >= 7) {
+         comboBonus = 1000 + (this.comboCount - 6) * 400
+       }
+       
+       // 加分並顯示 Combo 提示（只有 Combo >= 2 時）
+       if (this.comboCount >= 2) {
+         this.addScore(comboBonus)
+         // 顯示 Combo 文字動畫
+         this.showComboText(this.comboCount, comboBonus)
+       }
 
-      // 顯示成功通知訊息
+       // 觸發顧客成功獎勵
+       if (this.currentCustomer) {
+         this.triggerReward(this.currentCustomer.rewardType)
+       }
+
+       // 顯示成功通知訊息
 
 
-      // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
-      this.time.delayedCall(2100, () => {
-        // 延遲約 0.3 秒播放顧客成功音效
-        this.time.delayedCall(300, () => {
-          this.playSfx('customer_success', { volume: 1 })
-        })
-        
-        this.resetCustomerAndOrders()
-        this.isCustomerTransitioning = false
-        
-        // 顯示下一位顧客到達的通知
-        this.time.delayedCall(300, () => {
-          this.showCustomerNotification('arrival')
-        })
-      }, [], this)
-    }
+       // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
+       this.time.delayedCall(2100, () => {
+         // 延遲約 0.3 秒播放顧客成功音效
+         this.time.delayedCall(300, () => {
+           this.playSfx('customer_success', { volume: 1 })
+         })
+         
+         this.resetCustomerAndOrders()
+         this.isCustomerTransitioning = false
+         
+         // 顯示下一位顧客到達的通知
+         this.time.delayedCall(300, () => {
+           this.showCustomerNotification('arrival')
+         })
+       }, [], this)
+     }
 
-   // ===== 顧客失敗處理 =====
-    customerFail() {
-      // 立即停止目前倒數警告音，並清空警告音引用
-      this.stopCountdownWarning();
-      // 清除倒數文字動畫
-      this.clearCountdownTextAnimation();
-      
-      if (this.isCustomerTransitioning) return
-      this.isCustomerTransitioning = true
+    // ===== 顧客失敗處理 =====
+     customerFail() {
+       // 立即停止目前倒數警告音，並清空警告音引用
+       this.stopCountdownWarning();
+       // 清除倒數文字動畫
+       this.clearCountdownTextAnimation();
+       
+       if (this.isCustomerTransitioning) return
+       this.isCustomerTransitioning = true
 
-      this.customerCount++
-      this.customerCountText.setText(this.customerCount)
-      this.updateLevelHUD(); // 更新 HUD 階段顯示
+       // ===== 新增：Combo 系統 - 失敗時歸零 =====
+       this.comboCount = 0
 
-      // 隨機決定懲罰類型（冷凍或燒焦），但要先決定，再播放音效
-      const shouldFreeze = Math.random() < 0.5
+       this.customerCount++
+       this.customerCountText.setText(this.customerCount)
+       this.updateLevelHUD(); // 更新 HUD 階段顯示
 
-      // 隨機顯示對應情緒
-      const emotion = shouldFreeze ? 'sad' : 'angry'
-      this.setEmotion(emotion)
-      this.updateCustomerImage(this.currentCustomer.id, emotion) // 更新右上角顧客立繪
+       // 隨機決定懲罰類型（冷凍或燒焦），但要先決定，再播放音效
+       const shouldFreeze = Math.random() < 0.5
 
-      // 顯示對應的失敗通知訊息
-      const notificationType = shouldFreeze ? 'sad' : 'angry'
-      this.showCustomerNotification(notificationType)
+       // 隨機顯示對應情緒
+       const emotion = shouldFreeze ? 'sad' : 'angry'
+       this.setEmotion(emotion)
+       this.updateCustomerImage(this.currentCustomer.id, emotion) // 更新右上角顧客立繪
 
-      // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
-      this.time.delayedCall(2100, () => {
-        // 重設本次顧客失敗音旗標
-        this.hasPlayedCurrentCustomerFailSound = false
+       // 顯示對應的失敗通知訊息
+       const notificationType = shouldFreeze ? 'sad' : 'angry'
+       this.showCustomerNotification(notificationType)
 
-        if (shouldFreeze) {
-          // 冷凍事件
-          const normalBubbles = []
-          for (let r = 0; r < this.grid.length; r++) {
-            if (!this.grid[r]) continue
-            for (let c = 0; c < this.grid[r].length; c++) {
-              const bubble = this.grid[r][c]
-              if (bubble && !bubble.frozen && !bubble.burned) {
-                normalBubbles.push(bubble)
-              }
-            }
-          }
+       // 在通知消失後進行轉換（通知總時間：250ms淡入 + 1350ms停留 + 250ms淡出 = 1850ms）
+       this.time.delayedCall(2100, () => {
+         // 重設本次顧客失敗音旗標
+         this.hasPlayedCurrentCustomerFailSound = false
 
-          Phaser.Utils.Array.Shuffle(normalBubbles)
-          const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+         if (shouldFreeze) {
+           // 冷凍事件
+           const normalBubbles = []
+           for (let r = 0; r < this.grid.length; r++) {
+             if (!this.grid[r]) continue
+             for (let c = 0; c < this.grid[r].length; c++) {
+               const bubble = this.grid[r][c]
+               if (bubble && !bubble.frozen && !bubble.burned) {
+                 normalBubbles.push(bubble)
+               }
+             }
+           }
 
-          for (const bubble of bubblesToFreeze) {
-            bubble.frozen = true
-            bubble.burned = false
-            this.updateBubbleAppearance(bubble)
-            this.playBubbleShakeAnimation(bubble, 3, 350) // 冷凍抖動
-          }
+           Phaser.Utils.Array.Shuffle(normalBubbles)
+           const bubblesToFreeze = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
 
-          // 播放冷凍懲罰音效：先播放 customer_fail_sad，約 0.3 秒後播放 freeze
-          if (!this.hasPlayedCurrentCustomerFailSound && bubblesToFreeze.length > 0) {
-            this.hasPlayedCurrentCustomerFailSound = true
-            this.playSfx('customer_fail_sad', { volume: 1 })
-            this.time.delayedCall(300, () => {
-              this.playSfx('freeze', { volume: 1 })
-            })
-          }
-        } else {
-          // 燒焦事件
-          const normalBubbles = []
-          for (let r = 0; r < this.grid.length; r++) {
-            if (!this.grid[r]) continue
-            for (let c = 0; c < this.grid[r].length; c++) {
-              const bubble = this.grid[r][c]
-              if (bubble && !bubble.frozen && !bubble.burned) {
-                normalBubbles.push(bubble)
-              }
-            }
-          }
+           for (const bubble of bubblesToFreeze) {
+             bubble.frozen = true
+             bubble.burned = false
+             this.updateBubbleAppearance(bubble)
+             this.playBubbleShakeAnimation(bubble, 3, 350) // 冷凍抖動
+           }
 
-          Phaser.Utils.Array.Shuffle(normalBubbles)
-          const bubblesToBurn = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
+           // 播放冷凍懲罰音效：先播放 customer_fail_sad，約 0.3 秒後播放 freeze
+           if (!this.hasPlayedCurrentCustomerFailSound && bubblesToFreeze.length > 0) {
+             this.hasPlayedCurrentCustomerFailSound = true
+             this.playSfx('customer_fail_sad', { volume: 1 })
+             this.time.delayedCall(300, () => {
+               this.playSfx('freeze', { volume: 1 })
+             })
+           }
+         } else {
+           // 燒焦事件
+           const normalBubbles = []
+           for (let r = 0; r < this.grid.length; r++) {
+             if (!this.grid[r]) continue
+             for (let c = 0; c < this.grid[r].length; c++) {
+               const bubble = this.grid[r][c]
+               if (bubble && !bubble.frozen && !bubble.burned) {
+                 normalBubbles.push(bubble)
+               }
+             }
+           }
 
-          for (const bubble of bubblesToBurn) {
-            bubble.burned = true
-            bubble.frozen = false
-            this.updateBubbleAppearance(bubble)
-            this.playBubbleShakeAnimation(bubble, 3, 350) // 燒焦抖動
-          }
+           Phaser.Utils.Array.Shuffle(normalBubbles)
+           const bubblesToBurn = normalBubbles.slice(0, Math.min(5, normalBubbles.length))
 
-          // 播放燒焦懲罰音效：先播放 customer_fail_angry，約 0.3 秒後播放 burn
-          if (!this.hasPlayedCurrentCustomerFailSound && bubblesToBurn.length > 0) {
-            this.hasPlayedCurrentCustomerFailSound = true
-            this.playSfx('customer_fail_angry', { volume: 1 })
-            this.time.delayedCall(300, () => {
-              this.playSfx('burn', { volume: 1 })
-            })
-          }
-        }
+           for (const bubble of bubblesToBurn) {
+             bubble.burned = true
+             bubble.frozen = false
+             this.updateBubbleAppearance(bubble)
+             this.playBubbleShakeAnimation(bubble, 3, 350) // 燒焦抖動
+           }
 
-        this.resetCustomerAndOrders()
-        this.isCustomerTransitioning = false
+           // 播放燒焦懲罰音效：先播放 customer_fail_angry，約 0.3 秒後播放 burn
+           if (!this.hasPlayedCurrentCustomerFailSound && bubblesToBurn.length > 0) {
+             this.hasPlayedCurrentCustomerFailSound = true
+             this.playSfx('customer_fail_angry', { volume: 1 })
+             this.time.delayedCall(300, () => {
+               this.playSfx('burn', { volume: 1 })
+             })
+           }
+         }
 
-        // 顯示下一位顧客到達的通知
-        this.time.delayedCall(300, () => {
-          this.showCustomerNotification('arrival')
-        })
-      }, [], this)
-    }
+         this.resetCustomerAndOrders()
+         this.isCustomerTransitioning = false
+
+         // 顯示下一位顧客到達的通知
+         this.time.delayedCall(300, () => {
+           this.showCustomerNotification('arrival')
+         })
+       }, [], this)
+     }
 
   // ===== 更新泡泡外觀（統一處理冷凍和燒焦）=====
   updateBubbleAppearance(bubble) {
