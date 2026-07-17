@@ -258,7 +258,7 @@ class LoadingScene extends Phaser.Scene {
 
     // 尾端廚師帽
     const chefHatMinX = progressBarX - progressBarWidth / 2 + 25
-    const chefHatMaxX = progressBarX + progressBarWidth / 2 - 25
+    const chefHatMaxX = progressBarX + progressBarWidth / 2 - 15
       this.chefHat = this.add.image(chefHatMinX, progressBarY - 8, 'loading_chefhat')
     this.chefHat.setDisplaySize(50, 42)
     this.chefHat.setRotation(Phaser.Math.DegToRad(-8)) // 初始旋轉 -8°
@@ -461,7 +461,7 @@ class LoadingScene extends Phaser.Scene {
       
       if (currentFilledWidth > 0) {
         // 使用漸層色
-        this.progressBarFill.fillGradientStyle(0xFFCA43, 0xFF7700, 0xFFCA43, 0xFF7700, 1)
+        this.progressBarFill.fillStyle(0xFF9F1C, 1)
         this.progressBarFill.fillRoundedRect(
           fillX,
           fillY,
@@ -469,14 +469,7 @@ class LoadingScene extends Phaser.Scene {
           progressBarHeight,
           progressBarRadius
         )
-        this.progressBarFill.lineStyle(6, 0x320A01, 1)
-        this.progressBarFill.strokeRoundedRect(
-          fillX,
-          fillY,
-          currentFilledWidth,
-          progressBarHeight,
-          progressBarRadius
-        )
+
       }
 
       // 移除高光
@@ -545,10 +538,9 @@ class LoadingScene extends Phaser.Scene {
       const fillY = progressBarY - progressBarHeight / 2
       
       this.progressBarFill.clear()
-      this.progressBarFill.fillGradientStyle(0xFFCA43, 0xFF7700, 0xFFCA43, 0xFF7700, 1)
+      this.progressBarFill.fillStyle(0xFF9F1C, 1)
       this.progressBarFill.fillRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
-      this.progressBarFill.lineStyle(6, 0x320A01, 1)
-      this.progressBarFill.strokeRoundedRect(fillX, fillY, filledWidth, progressBarHeight, progressBarRadius)
+
 
       // 移除高光
       this.progressHighlight.clear()
