@@ -2725,16 +2725,16 @@ class GameScene extends Phaser.Scene {
     let numOrders = 0;
     const customerNumber = this.customerCount + 1; // 從 1 開始計算顧客數
 
-    if (customerNumber >= 1 && customerNumber <= 5) {
-      numOrders = 1;
-    } else if (customerNumber >= 6 && customerNumber <= 10) {
-      numOrders = Phaser.Math.Between(1, 2); // 隨機 1 到 2 張任務
+    if (customerNumber >= 1 && customerNumber <= 10) {
+      numOrders = 1; // 第 1～10 位顧客：固定 1 張任務
     } else if (customerNumber >= 11 && customerNumber <= 20) {
-      numOrders = 2;
+      numOrders = Phaser.Math.Between(1, 2); // 第 11～20 位顧客：隨機 1～2 張任務
     } else if (customerNumber >= 21 && customerNumber <= 30) {
-      numOrders = Phaser.Math.Between(2, 3); // 隨機 2 到 3 張任務
-    } else if (customerNumber >= 31) {
-      numOrders = Phaser.Math.Between(2, 5); // 隨機 2 到 5 張任務
+      numOrders = 2; // 第 21～30 位顧客：固定 2 張任務
+    } else if (customerNumber >= 31 && customerNumber <= 40) {
+      numOrders = Phaser.Math.Between(2, 3); // 第 31～40 位顧客：隨機 2～3 張任務
+    } else if (customerNumber >= 41) {
+      numOrders = Phaser.Math.Between(2, 5); // 第 41 位顧客起：隨機 2～5 張任務
     }
 
      let availableRecipes = RECIPES_BASIC.slice();
