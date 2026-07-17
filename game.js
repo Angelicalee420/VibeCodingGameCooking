@@ -893,6 +893,63 @@ class StartScene extends Phaser.Scene {
     playButton.setInteractive()
     playButton.setDepth(2)
 
+    // 永久微動態
+    this.tweens.add({
+      targets: playButton,
+      props: {
+        scaleX: { value: 1.03, duration: 1300, ease: 'Sine.easeInOut' },
+        scaleY: { value: 1.03, duration: 1300, ease: 'Sine.easeInOut' },
+        y: { value: playButton.y + 3, duration: 1300, ease: 'Sine.easeInOut' }
+      },
+      yoyo: true,
+      repeat: -1
+    })
+
+    // 處理按鈕的滑鼠互動來更新自訂游標狀態
+    playButton.on('pointerover', () => {
+      if (this.customCursor) {
+        this.customCursor.setHoverState(true)
+      }
+      // 停止微動態 Tween
+      this.tweens.getTweensOf(playButton).forEach(tween => {
+        if (tween.id !== undefined && !tween.isPaused) { // 檢查是否為永久微動態 Tween
+          tween.pause()
+        }
+      })
+      // Hover 特效
+      this.tweens.add({
+        targets: playButton,
+        scaleX: 1.08,
+        scaleY: 1.08,
+        alpha: 0.95,
+        duration: 120,
+        ease: 'Back.easeOut'
+      })
+    })
+
+    playButton.on('pointerout', () => {
+      if (this.customCursor) {
+        this.customCursor.setHoverState(false)
+      }
+      // 恢復 Scale 和 Alpha
+      this.tweens.add({
+        targets: playButton,
+        scaleX: 1,
+        scaleY: 1,
+        alpha: 1,
+        duration: 120,
+        ease: 'Back.easeOut',
+        onComplete: () => {
+          // 重新啟動微動態 Tween
+          this.tweens.getTweensOf(playButton).forEach(tween => {
+            if (tween.id !== undefined && tween.isPaused) {
+              tween.resume()
+            }
+          })
+        }
+      })
+    })
+
     // 「操作說明」圖片按鈕
     const coachingButton = this.add.image(734, 537, 'coaching')
     coachingButton.setDisplaySize(100, 96)
@@ -906,10 +963,33 @@ class StartScene extends Phaser.Scene {
     playButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
     coachingButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
 
-    // 處理按鈕的滑鼠互動來更新自訂游標狀態
-    this.mainButtons.forEach(element => {
-      element.on('pointerover', () => this.customCursor.setHoverState(true));
-      element.on('pointerout', () => this.customCursor.setHoverState(false));
+    // 「操作說明」按鈕的 Hover 特效
+    coachingButton.on('pointerover', () => {
+      if (this.customCursor) {
+        this.customCursor.setHoverState(true);
+      }
+      this.tweens.add({
+        targets: coachingButton,
+        scaleX: 1.08,
+        scaleY: 1.08,
+        rotation: Phaser.Math.Between(-2, 2) * 0.0174533, // 轉換度數為弧度
+        duration: 120,
+        ease: 'Back.easeOut'
+      });
+    });
+
+    coachingButton.on('pointerout', () => {
+      if (this.customCursor) {
+        this.customCursor.setHoverState(false);
+      }
+      this.tweens.add({
+        targets: coachingButton,
+        scaleX: 1,
+        scaleY: 1,
+        rotation: 0,
+        duration: 120,
+        ease: 'Back.easeOut'
+      });
     });
 
      this.setGifBackground(); // Set GIF background when entering StartScene
