@@ -1326,6 +1326,8 @@ class GameScene extends Phaser.Scene {
           this.taskCardDoneStatus = [] // 追蹤任務卡是否已播放完成動畫
           this.nextCustomerInfo = null // 儲存下一個顧客的資料，用於過渡動畫
           this.customCursor = null; // 新增自訂游標實例
+        this.chefSprite = null; // 新增廚師 sprite 引用
+        this.chefAnimationTimer = null; // 新增廚師動畫計時器引用
         }
 
     // ===== 重設所有遊戲狀態 =====
@@ -3419,22 +3421,33 @@ class GameScene extends Phaser.Scene {
             duration: 200, // 動畫 200ms
             ease: 'Cubic.easeOut',
             delay: index * 60, // 每張間隔 60ms
-            onComplete: () => {
-              container.setVisible(false);
-              completedAnimations++;
-              if (completedAnimations === activeCardCount) {
-                // 所有卡片離場後，才重設顧客與任務資料
-                this.performCustomerAndOrderReset();
-              }
-            }
-          });
-        }
-      });
-    } else {
-      // 如果沒有活躍的卡片，直接重設
-      this.performCustomerAndOrderReset();
-    }
-  }
+             onComplete: () => {
+               container.setVisible(false);
+               completedAnimations++;
+               if (completedAnimations === activeCardCount) {
+                 // 所有卡片離場後，才重設顧客與任務資料
+                 this.performCustomerAndOrderReset();
+               }
+             }
+           });
+         }
+       });
+     } else {
+       // 如果沒有活躍的卡片，直接重設
+       this.performCustomerAndOrderReset();
+     }
+   }
+
+   // ===== 清除廚師動畫所有計時器 =====
+   clearChefAnimationTimers() {
+     if (this.chefAnimationTimer) {
+       this.chefAnimationTimer.remove();
+       this.chefAnimationTimer = null;
+     }
+     if (this.chefSprite) {
+       this.chefSprite.setVisible(false);
+     }
+   }
 
   // 執行顧客和訂單的實際重設邏輯
   performCustomerAndOrderReset() {
@@ -5207,44 +5220,48 @@ class GameScene extends Phaser.Scene {
 
       // ===== 廚師動畫 =====
       // 位置：X=111, Y=435，尺寸：150×298
-      const chefFrames = ['the_end_chef_01', 'the_end_chef_02', 'the_end_chef_03', 'the_end_chef_02', 'the_end_chef_01']
-      let currentChefFrameIndex = 0
-      
-      const chefSprite = this.add.image(111, 435, chefFrames[0])
-      chefSprite.setDisplaySize(150, 298)
-      chefSprite.setDepth(21)
-      chefSprite.setOrigin(0.5)
+      // 確保每次呼叫 triggerGameOver 時，清除舊的動畫計時器
+      this.clearChefAnimationTimers();
 
-       // 廚師動畫循環：循環每個幀 80ms，停留 3 秒後重複
-       let chefAnimationTimer = null
-       let chefPauseTimer = null
-
-      const playNextFrame = () => {
-        if (currentChefFrameIndex < chefFrames.length) {
-          chefSprite.setTexture(chefFrames[currentChefFrameIndex])
-          currentChefFrameIndex++
-          chefAnimationTimer = this.time.delayedCall(80, playNextFrame, [], this)
-        } else {
-          // 動畫播放完成，停留 3 秒
-          currentChefFrameIndex = 0 // 重設幀索引以便下次循環
-          chefPauseTimer = this.time.delayedCall(2000, animateChef, [], this)
-        }
+      if (!this.chefSprite) {
+        this.chefSprite = this.add.image(111, 435, 'the_end_chef_01');
+        this.chefSprite.setDisplaySize(150, 298);
+        this.chefSprite.setDepth(21);
+        this.chefSprite.setOrigin(0.5);
+      } else {
+        // 重設為第一幀，確保動畫從頭開始
+        this.chefSprite.setTexture('the_end_chef_01');
       }
 
-      const animateChef = () => {
-        // 清除之前的計時器，避免重複
-        if (chefAnimationTimer) {
-          chefAnimationTimer.remove()
-          chefAnimationTimer = null
+      const chefAnimationSequence = [
+        { key: 'the_end_chef_01', duration: 175 },
+        { key: 'the_end_chef_02', duration: 175 },
+        { key: 'the_end_chef_03', duration: 175 },
+        { key: 'the_end_chef_03', duration: 2000 }, // 停留在 the_end_chef_03 共 2 秒
+        { key: 'the_end_chef_02', duration: 175 },
+        { key: 'the_end_chef_01', duration: 175 },
+        { key: 'the_end_chef_01', duration: 2000 }  // 停留在 the_end_chef_01 共 2 秒
+      ];
+
+      let currentSequenceIndex = 0;
+
+      const playChefAnimation = () => {
+        // 清除現有的計時器，避免重複建立
+        if (this.chefAnimationTimer) {
+          this.chefAnimationTimer.remove();
         }
-        if (chefPauseTimer) {
-          chefPauseTimer.remove()
-          chefPauseTimer = null
+
+        const currentFrameData = chefAnimationSequence[currentSequenceIndex];
+        if (currentFrameData) {
+          this.chefSprite.setTexture(currentFrameData.key);
+          this.chefAnimationTimer = this.time.delayedCall(currentFrameData.duration, () => {
+            currentSequenceIndex = (currentSequenceIndex + 1) % chefAnimationSequence.length;
+            playChefAnimation(); // 繼續播放下一個幀
+          }, [], this);
         }
-        currentChefFrameIndex = 0 // 確保每次動畫開始都從第一幀開始
-        playNextFrame()
-      }
-      animateChef()
+      };
+
+      playChefAnimation(); // 開始播放動畫
 
       // ===== 統計數字（無標題） =====
       const textStyle = {
@@ -5307,6 +5324,7 @@ class GameScene extends Phaser.Scene {
       })
 
       retryButton.on('pointerdown', () => {
+        this.clearChefAnimationTimers(); // 清除廚師動畫計時器
         if (this.bgmSound && this.bgmSound.isPlaying) {
           this.bgmSound.stop()
         }
@@ -5349,6 +5367,7 @@ class GameScene extends Phaser.Scene {
       })
 
       homeButton.on('pointerdown', () => {
+        this.clearChefAnimationTimers(); // 清除廚師動畫計時器
         if (this.bgmSound && this.bgmSound.isPlaying) {
           this.bgmSound.stop()
         }
