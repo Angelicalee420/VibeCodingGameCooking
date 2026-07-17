@@ -5227,7 +5227,7 @@ class GameScene extends Phaser.Scene {
         } else {
           // 動畫播放完成，停留 3 秒
           currentChefFrameIndex = 0 // 重設幀索引以便下次循環
-          chefPauseTimer = this.time.delayedCall(3000, animateChef, [], this)
+          chefPauseTimer = this.time.delayedCall(2000, animateChef, [], this)
         }
       }
 
