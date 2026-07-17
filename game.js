@@ -2828,41 +2828,33 @@ class GameScene extends Phaser.Scene {
        } else if (customerNumber >= 31 && customerNumber <= 40) {
          totalRequiredAmount = Phaser.Math.Between(2, 4); // 總需求隨機 2～4 份
          totalRequiredAmount = Math.max(totalRequiredAmount, this.currentOrders.length); // 但不得低於任務張數
-        } else if (customerNumber >= 41) {
-          const minRequired = this.currentOrders.length; // 最低值為任務張數
-          let maxPossible;
-          switch (this.currentOrders.length) {
-            case 2: maxPossible = 3; break; // 2 張任務：最高 3 份
-            case 3: maxPossible = 4; break; // 3 張任務：最高 4 份
-            case 4: maxPossible = 6; break; // 4 張任務：最高 6 份
-            case 5: maxPossible = 8; break; // 5 張任務：最高 8 份
-            default: maxPossible = this.currentOrders.length * 2 + 1; break; // 其他情況保持不變
-          }
-          let minAmount, maxAmount;
-          switch (numOrders) {
-            case 2:
-              minAmount = 2;
-              maxAmount = 3;
-              break;
-            case 3:
-              minAmount = 3;
-              maxAmount = 4;
-              break;
-            case 4:
-              minAmount = 4;
-              maxAmount = 6;
-              break;
-            case 5:
-              minAmount = 5;
-              maxAmount = 8;
-              break;
-            default:
-              minAmount = minRequired;
-              maxAmount = maxPossible;
-              break;
-          }
-          totalRequiredAmount = Phaser.Math.Between(minAmount, maxAmount);
-        }
+         } else if (customerNumber >= 41) {
+           let minAmount, maxAmount;
+           switch (numOrders) {
+             case 2:
+               minAmount = 2;
+               maxAmount = 3;
+               break;
+             case 3:
+               minAmount = 3;
+               maxAmount = 4;
+               break;
+             case 4:
+               minAmount = 4;
+               maxAmount = 6;
+               break;
+             case 5:
+               minAmount = 5;
+               maxAmount = 8;
+               break;
+             default:
+               // 如果 numOrders 不是 2-5 之間的數，則預設為任務數量到任務數量 + 3
+               minAmount = numOrders;
+               maxAmount = numOrders + 3;
+               break;
+           }
+           totalRequiredAmount = Phaser.Math.Between(minAmount, maxAmount);
+         }
        
        // 分配規則
        let assignedCounts = new Array(this.currentOrders.length).fill(1); // 每張任務至少 1 份
