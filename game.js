@@ -175,11 +175,8 @@ class BootScene extends Phaser.Scene {
 
   preload() {
     // BootScene 只負責載入 Loading 與 Intro 畫面立即需要的必要資源
-    this.load.image('bg_main', 'assets/images/bg_main.png')
-    this.load.image('chef_run', 'assets/images/chef_run.png')
-    this.load.image('intro', 'assets/images/intro.png')
     this.load.image('loading_background', 'assets/images/loading_background.png')
-    this.load.image('loading_chefhat', 'assets/images/loading_chef hat.png')
+    this.load.image('loading_chefhat', 'assets/images/loading_chefhat.png')
   }
 
   create() {
@@ -320,6 +317,8 @@ class LoadingScene extends Phaser.Scene {
     this.percentageText.setDepth(6)
 
     // ===== 加載所有遊戲資源 =====
+    this.load.image('bg_main', 'assets/images/bg_main.png')
+    this.load.image('intro', 'assets/images/intro.png')
     this.load.image('bg_start', 'assets/images/bg_start.png')
 
     this.load.image('ui_cursor', 'assets/images/ui_cursor.png')
