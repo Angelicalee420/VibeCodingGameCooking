@@ -365,6 +365,13 @@ class LoadingScene extends Phaser.Scene {
      this.load.image('customer_05_angry', 'assets/images/customer_05_angry.png')
      this.load.image('customer_05_sad', 'assets/images/customer_05_sad.png')
 
+     // 加載 customer_XX_satisfied 圖片
+     this.load.image('customer_01_satisfied', 'assets/images/customer_01_satisfied.png')
+     this.load.image('customer_02_satisfied', 'assets/images/customer_02_satisfied.png')
+     this.load.image('customer_03_satisfied', 'assets/images/customer_03_satisfied.png')
+     this.load.image('customer_04_satisfied', 'assets/images/customer_04_satisfied.png')
+     this.load.image('customer_05_satisfied', 'assets/images/customer_05_satisfied.png')
+
      // 載入顧客圖片輪播幀 (M9-6: 正常圖片輪播)
      // customer_01 default 幀
      this.load.image('customer_01_default_01', 'assets/images/customer_01_default_01.png')
