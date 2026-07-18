@@ -5509,10 +5509,9 @@ class GameScene extends Phaser.Scene {
       const textStyle = {
         fontSize: '50px',
         color: '#4d2606',
-       fontFamily: 'Fredoka, Huninn, Noto Sans TC, Arial, sans-serif',
+        fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
         fontStyle: 'bold',
-        stroke: '#4d2606',
-        strokeThickness: 1
+        fontWeight: 700
       }
 
       // 總分 X=391, Y=220
