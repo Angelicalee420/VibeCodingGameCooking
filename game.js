@@ -5768,10 +5768,10 @@ class GameScene extends Phaser.Scene {
       .setDepth(15)
       .setScale(0) // 初始縮放為0
 
-    const flashDuration = Phaser.Math.Between(120, 180) // 隨機 120-180ms
+    const flashDuration = Phaser.Math.Between(80, 120) // 隨機 80-120ms
     effectElements.tweens.push(this.tweens.add({
       targets: effectElements.whiteFlash,
-      scale: 1.5, // 擴大到一定大小
+      scale: 2.5, // 擴大到一定大小
       alpha: 0, // 淡出
       duration: flashDuration,
       ease: 'Quad.easeOut',
@@ -5815,8 +5815,8 @@ class GameScene extends Phaser.Scene {
 
     // 初始進場尺寸為正常展示尺寸的 35%
     const initialScale = baseScale * 0.35
-    // 彈出時放大至正常展示尺寸的 1.15 倍
-    const peakScale = baseScale * 1.15
+    // 彈出時放大至正常展示尺寸的 1.3 倍
+    const peakScale = baseScale * 1.3
 
     effectElements.dishImage = this.add.image(effectX, effectY, dishTexture)
       .setScale(initialScale)
@@ -5827,8 +5827,9 @@ class GameScene extends Phaser.Scene {
       targets: effectElements.dishImage,
       scaleX: peakScale,
       scaleY: peakScale,
-      duration: 300,
+      duration: 400,
       ease: 'Back.easeOut',
+      rotation: Phaser.Math.DegToRad(12), // 新增旋轉效果
       onComplete: () => {
         effectElements.tweens.push(this.tweens.add({
           targets: effectElements.dishImage,
@@ -5840,8 +5841,8 @@ class GameScene extends Phaser.Scene {
       }
     }))
 
-    // ===== 3. 兩圈金色擴散圓環 =====
-    const ringColor = 0xFFD700 // 金色
+    // ===== 3. 三圈金色擴散圓環 =====
+    const ringColor = 0xFFFF00 // 更亮的金黃色
     const ringDuration = 550 // 總持續時間
 
     // 第一圈立即播放
@@ -5849,15 +5850,15 @@ class GameScene extends Phaser.Scene {
       .setDepth(14)
 
     effectElements.tweens.push(this.tweens.add({
-      targets: { radius: 1, alpha: 0.8 },
-      radius: 120, // 擴大半徑
+      targets: { radius: 1, alpha: 0.9 },
+      radius: 180, // 擴大半徑
       alpha: 0, // 淡出
       duration: ringDuration,
       ease: 'Quad.easeOut',
       onUpdate: (tween) => {
         if (effectElements.goldenRing1 && effectElements.goldenRing1.active) {
           effectElements.goldenRing1.clear()
-          effectElements.goldenRing1.lineStyle(3, ringColor, tween.targets[0].alpha)
+          effectElements.goldenRing1.lineStyle(6, ringColor, tween.targets[0].alpha)
           effectElements.goldenRing1.strokeCircle(effectX, effectY, tween.targets[0].radius)
         }
       },
@@ -5875,15 +5876,15 @@ class GameScene extends Phaser.Scene {
         .setDepth(14)
 
       effectElements.tweens.push(this.tweens.add({
-        targets: { radius: 1, alpha: 0.8 },
-        radius: 120,
+        targets: { radius: 1, alpha: 0.9 },
+        radius: 180,
         alpha: 0,
         duration: ringDuration,
         ease: 'Quad.easeOut',
         onUpdate: (tween) => {
           if (effectElements.goldenRing2 && effectElements.goldenRing2.active) {
             effectElements.goldenRing2.clear()
-            effectElements.goldenRing2.lineStyle(3, ringColor, tween.targets[0].alpha)
+            effectElements.goldenRing2.lineStyle(6, ringColor, tween.targets[0].alpha)
             effectElements.goldenRing2.strokeCircle(effectX, effectY, tween.targets[0].radius)
           }
         },
@@ -5896,6 +5897,32 @@ class GameScene extends Phaser.Scene {
       }))
     })
 
+    // 第三圈延遲約 200ms (新增)
+    this.time.delayedCall(200, () => {
+      effectElements.goldenRing3 = this.add.graphics()
+        .setDepth(14)
+
+      effectElements.tweens.push(this.tweens.add({
+        targets: { radius: 1, alpha: 0.9 },
+        radius: 180,
+        alpha: 0,
+        duration: ringDuration,
+        ease: 'Quad.easeOut',
+        onUpdate: (tween) => {
+          if (effectElements.goldenRing3 && effectElements.goldenRing3.active) {
+            effectElements.goldenRing3.clear()
+            effectElements.goldenRing3.lineStyle(6, ringColor, tween.targets[0].alpha)
+            effectElements.goldenRing3.strokeCircle(effectX, effectY, tween.targets[0].radius)
+          }
+        },
+        onComplete: () => {
+          if (effectElements.goldenRing3) {
+            effectElements.goldenRing3.destroy()
+            effectElements.goldenRing3 = null
+          }
+        }
+      }))
+    })
     // ===== 4. 12 條分段放射光 (三層柔光，每條 9 段) =====
     // 外層柔光
     effectElements.radialGlowOuter = this.add.graphics()
@@ -5916,8 +5943,8 @@ class GameScene extends Phaser.Scene {
     effectElements.radialGlowCore = this.add.graphics()
       .setDepth(13)
 
-    // 預先生成光柱配置（12 條，每條配置固定，不在 onUpdate 中隨機生成）
-    const rayCount = 12
+    // 預先生成光柱配置（16 條，每條配置固定，不在 onUpdate 中隨機生成）
+    const rayCount = 16
     const rayConfigs = []
     for (let i = 0; i < rayCount; i++) {
       // 基礎角度均勻分布
@@ -5937,12 +5964,12 @@ class GameScene extends Phaser.Scene {
     // 每條光柱配置參數
     const segmentCount = 9
     // 線寬與 Alpha 配置（9 段）
-    const lineWidths = [24, 20, 18, 14, 10, 7, 4, 2, 1]
-    const alphas = [0.34, 0.28, 0.24, 0.20, 0.15, 0.08, 0.04, 0.02, 0.01]
+    const lineWidths = [36, 30, 27, 21, 15, 10.5, 6, 3, 1.5]
+    const alphas = [0.425, 0.35, 0.30, 0.25, 0.19, 0.10, 0.05, 0.025, 0.0125]
     const colors = [0xffffd6, 0xffffd6, 0xffedb8, 0xffedb8, 0xffedb8, 0xffe6a8, 0xffe6a8, 0xffe6a8, 0xffe6a8]
 
     // 動畫參數
-    const animationDuration = 560 // 約 560ms 內完成動畫
+    const animationDuration = 700 // 約 700ms 內完成動畫
     const maxRotationAngle = Phaser.Math.DegToRad(14) // 約 14 度旋轉
     const extensionLength = 12 // 光柱伸長約 10～14px
 
@@ -5958,13 +5985,13 @@ class GameScene extends Phaser.Scene {
         let currentAlpha; // 計算出的當前 alpha 值
         const progress = tween.progress;
 
-        // 前 160ms 維持 Alpha 1，之後 400ms 淡出至 0
-        if (progress <= (160 / animationDuration)) {
+        // 前 200ms 維持 Alpha 1，之後 500ms 淡出至 0
+        if (progress <= (200 / animationDuration)) {
           currentAlpha = 1;
         } else {
-          // 計算淡出階段的進度 (從 160ms 到 560ms)
-          const fadeOutDuration = animationDuration - 160;
-          const fadeOutProgress = (tween.elapsed - 160) / fadeOutDuration;
+          // 計算淡出階段的進度 (從 200ms 到 700ms)
+          const fadeOutDuration = animationDuration - 200;
+          const fadeOutProgress = (tween.elapsed - 200) / fadeOutDuration;
           currentAlpha = 1 - fadeOutProgress; // 從 1 淡出到 0
         }
 
@@ -6034,17 +6061,17 @@ class GameScene extends Phaser.Scene {
 
     // ===== 5. 「料理名稱＋完成！」文字 (下方顯示，固定位置，縮放彈跳後淡出) =====
     const textBaseY = effectY + 85; // 文字位置固定在料理中心下方 85px
-    const textInitialScale = 0.85; // 初始縮放為正常大小的 85%
-    const textPeakScale = 1.10; // 略微放大至正常大小的 110%
-    const textNormalScale = 1.00; // 回彈至正常大小 100%
+    const textInitialScale = 0.75; // 初始縮放為正常大小的 75%
+    const textPeakScale = 1.25; // 略微放大至正常大小的 1.25 倍
+    const textNormalScale = 1.05; // 回彈至正常大小 1.05 倍
 
     effectElements.dishText = this.add.text(effectX, textBaseY, `${dishName} 完成！`, {
-      fontSize: '24px',
-      color: '#FFFFFF',
-      fontFamily: '"Noto Sans TC", Arial, sans-serif',
+      fontSize: '32px',
+      color: '#FFD700',
+      fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold',
       stroke: '#46260a',
-      strokeThickness: 3
+      strokeThickness: 5
     })
       .setOrigin(0.5)
       .setAlpha(0)
@@ -6057,7 +6084,7 @@ class GameScene extends Phaser.Scene {
       alpha: 1, // 淡入
       scaleX: textPeakScale, // 略微放大
       scaleY: textPeakScale,
-      duration: Phaser.Math.Between(180, 220), // 180～220ms
+      duration: Phaser.Math.Between(200, 250), // 200～250ms
       ease: 'Quad.easeOut',
       onComplete: () => {
         // 第二段：回彈至正常大小
@@ -6065,11 +6092,11 @@ class GameScene extends Phaser.Scene {
           targets: effectElements.dishText,
           scaleX: textNormalScale, // 回彈至正常大小
           scaleY: textNormalScale,
-          duration: Phaser.Math.Between(120, 160), // 120～160ms
+          duration: Phaser.Math.Between(150, 200), // 150～200ms
           ease: 'Sine.easeIn',
           onComplete: () => {
             // 第三段：停留後淡出
-            this.time.delayedCall(Phaser.Math.Between(400, 450), () => { // 停留 400～450ms
+            this.time.delayedCall(Phaser.Math.Between(500, 550), () => { // 停留 500～550ms
               effectElements.tweens.push(this.tweens.add({
                 targets: effectElements.dishText,
                 alpha: 0, // 淡出
@@ -6107,14 +6134,15 @@ class GameScene extends Phaser.Scene {
       }))
     })
 
-    // ===== 7. 整段演出控制在約 870ms，清理所有臨時物件 (最終清理) =====
-    this.time.delayedCall(1170, () => {
+    // ===== 7. 整段演出控制在約 1500ms，清理所有臨時物件 (最終清理) =====
+    this.time.delayedCall(1500, () => {
       // 確保所有未銷毀的物件都被銷毀
       if (effectElements.whiteFlash) { effectElements.whiteFlash.destroy(); effectElements.whiteFlash = null; }
       if (effectElements.dishImage) { effectElements.dishImage.destroy(); effectElements.dishImage = null; }
       if (effectElements.dishText) { effectElements.dishText.destroy(); effectElements.dishText = null; }
       if (effectElements.goldenRing1 && effectElements.goldenRing1.active) { effectElements.goldenRing1.destroy(); effectElements.goldenRing1 = null; }
       if (effectElements.goldenRing2 && effectElements.goldenRing2.active) { effectElements.goldenRing2.destroy(); effectElements.goldenRing2 = null; }
+      if (effectElements.goldenRing3 && effectElements.goldenRing3.active) { effectElements.goldenRing3.destroy(); effectElements.goldenRing3 = null; }
       if (effectElements.radialGlowOuter) { effectElements.radialGlowOuter.destroy(); effectElements.radialGlowOuter = null; }
       if (effectElements.radialGlowMiddle) { effectElements.radialGlowMiddle.destroy(); effectElements.radialGlowMiddle = null; }
       if (effectElements.radialGlowCore) { effectElements.radialGlowCore.destroy(); effectElements.radialGlowCore = null; }
