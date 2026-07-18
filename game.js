@@ -284,7 +284,7 @@ class LoadingScene extends Phaser.Scene {
     this.loadingText = this.add.text(400, 425, '餐廳準備中...', {
       fontSize: '22px',
       color: '#FFFFFF',
-      fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+      fontFamily: 'Noto Sans TC',
       fontStyle: 'bold',
       stroke: '#320A01',
       strokeThickness: 1
@@ -308,7 +308,7 @@ class LoadingScene extends Phaser.Scene {
     this.percentageText = this.add.text(650, 470, '0%', {
       fontSize: '24px',
       color: '#FFFFFF',
-      fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold',
       stroke: '#320A01',
       strokeThickness: 1
@@ -1184,7 +1184,7 @@ class StartScene extends Phaser.Scene {
     const titleText = this.add.text(400, 240, title, {
       fontSize: '24px',
       color: '#ffffff',
-      fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+      fontFamily: 'Arial',
       fontStyle: 'bold'
     })
     titleText.setOrigin(0.5)
@@ -1194,7 +1194,7 @@ class StartScene extends Phaser.Scene {
     const messageText = this.add.text(400, 300, message, {
       fontSize: '18px',
       color: '#e0e0e0',
-      fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif'
+      fontFamily: 'Arial'
     })
     messageText.setOrigin(0.5)
     messageText.setDepth(12)
@@ -1210,7 +1210,7 @@ class StartScene extends Phaser.Scene {
     const buttonText = this.add.text(400, 370, '關閉', {
       fontSize: '16px',
       color: '#ffffff',
-      fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+      fontFamily: 'Arial',
       fontStyle: 'bold'
     })
     buttonText.setOrigin(0.5)
@@ -1497,7 +1497,7 @@ class GameScene extends Phaser.Scene {
       // 建立文字 (初始完全透明)
       this.notificationText = this.add.text(0, 0, message, {
         fontSize: '26px',
-        fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
         fontStyle: 'bold',
         color: '#f5b53f',
         stroke: '#221507',
@@ -2173,7 +2173,7 @@ class GameScene extends Phaser.Scene {
 
     const statusTextStyle = {
       fontSize: '16px',
-      fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold',
       strokeThickness: 1,
       stroke: '#221507'
@@ -2254,7 +2254,7 @@ class GameScene extends Phaser.Scene {
     this.currentBubbleSprite = this.add.sprite(this.currentBubbleX, this.currentBubbleY, `bubble_${this.currentBubbleType}`).setOrigin(0.5).setDepth(10)
     this.currentBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2, BUBBLE_RADIUS * 2)
     this.currentBubbleLabel = this.add.text(this.currentBubbleX, this.currentBubbleY, '', {
-      fontSize: '13px', color: '#ffffff',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
+      fontSize: '13px', color: '#ffffff', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateCurrentBubble()
     this.startCurrentBubbleIdleAnimation(); // 啟動泡泡待機動畫
@@ -2265,13 +2265,13 @@ class GameScene extends Phaser.Scene {
     this.nextBubbleSprite = this.add.sprite(this.nextBubbleX, this.nextBubbleY, `bubble_${this.nextBubbleType}`).setOrigin(0.5).setDepth(10)
     this.nextBubbleSprite.setDisplaySize(BUBBLE_RADIUS * 2 * 0.9, BUBBLE_RADIUS * 2 * 0.9)
     this.nextBubbleLabel = this.add.text(this.nextBubbleX, this.nextBubbleY, '', {
-      fontSize: '11px', color: '#ffffff',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
+      fontSize: '11px', color: '#ffffff', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(10).setVisible(false) // 標籤隱藏
     this.updateNextBubble()
 
     // 下一顆泡泡提示文字
     this.swapHintText = this.add.text(this.nextBubbleX, this.nextBubbleY + 30, '按 X 交換', {
-      fontSize: '12px', color: '#81FF00',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', stroke: '#221507', strokeThickness: 1
+      fontSize: '12px', color: '#81FF00', fontFamily: 'Noto Sans TC, Arial, sans-serif', stroke: '#221507', strokeThickness: 1
     }).setOrigin(0.5)
 
     // 瞄準線圖形（深度低於泡泡）
@@ -2306,11 +2306,11 @@ class GameScene extends Phaser.Scene {
     this.customerImageContainer = this.add.container(695, 97)
 
     this.customerNameText = this.add.text(700, 215, '', {
-      fontSize: '18px', color: '#ffffff',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
+      fontSize: '18px', color: '#ffffff', fontFamily: 'Arial', fontStyle: 'bold'
     }).setOrigin(0.5).setVisible(false)
 
     this.customerTimerText = this.add.text(630, 97, '30 秒', {
-      fontSize: '20px', color: '#FF5138',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', fontStyle: 'bold', stroke: '#1F1902', strokeThickness: 1
+      fontSize: '20px', color: '#FF5138', fontFamily: 'Noto Sans TC, Arial, sans-serif', fontStyle: 'bold', stroke: '#1F1902', strokeThickness: 1
     }).setOrigin(0.5).setText(`${this.customerTimer} 秒`)
 
     // 初始化顧客倒數計時器
@@ -2408,12 +2408,12 @@ class GameScene extends Phaser.Scene {
 
       // 料理名稱
       const nameText = this.add.text(textStartX + 3, 15, '', { // 相對於 contentContainer 的偏移
-        fontSize: '14px', color: '#46260a',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', fontStyle: 'bold', align: 'left'
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold', align: 'left'
       }).setOrigin(0, 0.5)
 
       // 進度計數
       const countText = this.add.text(cardWidth / 2 - 15, 15, '', { // 相對於 contentContainer 的偏移，靠右對齊
-        fontSize: '14px', color: '#46260a',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
       }).setOrigin(1, 0.5) // 右中對齊
 
        contentContainer.add([ingredientGroup, nameText, countText])
@@ -3045,12 +3045,12 @@ class GameScene extends Phaser.Scene {
 
       // 料理名稱
       const nameText = this.add.text(textStartX + 3, 15, '', { // 相對於 contentContainer 的偏移
-        fontSize: '14px', color: '#46260a',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', fontStyle: 'bold', align: 'left'
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold', align: 'left'
       }).setOrigin(0, 0.5);
 
       // 進度計數
       const countText = this.add.text(cardWidth / 2 - 15, 15, '', { // 相對於 contentContainer 的偏移，靠右對齊
-        fontSize: '14px', color: '#46260a',       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
+        fontSize: '14px', color: '#46260a', fontFamily: '"Noto Sans TC", Arial, sans-serif', fontStyle: 'bold'
       }).setOrigin(1, 0.5); // 右中對齊
 
        contentContainer.add(cardBg); // 將背景加入容器
@@ -3118,7 +3118,7 @@ class GameScene extends Phaser.Scene {
      // 獲得既有的文字樣式配置
      const textStyle = {
        fontSize: '30px',
-       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+       fontFamily: 'Noto Sans TC',
        fontStyle: 'bold',
        color: '#FFF082', // 金黃色
        stroke: '#221507',
@@ -3794,7 +3794,7 @@ class GameScene extends Phaser.Scene {
             const plus = this.add.text(currentX + plusSignFontSize / 2, 0, '+', {
               fontSize: `${plusSignFontSize}px`,
               color: plusSignColor,
-              fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+              fontFamily: 'Arial',
               fontStyle: 'bold'
             }).setOrigin(0.5);
             taskCardData.ingredientGroup.add(plus);
@@ -5088,7 +5088,7 @@ class GameScene extends Phaser.Scene {
       // 建立文字 (初始完全透明)
       this.notificationText = this.add.text(400, 300, message, {
         fontSize: '26px',
-        fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+        fontFamily: '"Noto Sans TC", Arial, sans-serif',
         fontStyle: 'bold',
         color: '#f5b53f',
         stroke: '#221507',
@@ -5509,9 +5509,10 @@ class GameScene extends Phaser.Scene {
       const textStyle = {
         fontSize: '50px',
         color: '#4d2606',
-        fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+        fontFamily: 'Noto Sans TC',
         fontStyle: 'bold',
-        fontWeight: 700
+        stroke: '#4d2606',
+        strokeThickness: 1
       }
 
       // 總分 X=391, Y=220
@@ -6028,7 +6029,7 @@ class GameScene extends Phaser.Scene {
     effectElements.dishText = this.add.text(effectX, textBaseY, `${dishName} 完成！`, {
       fontSize: '24px',
       color: '#FFFFFF',
-      fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
+      fontFamily: '"Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold',
       stroke: '#46260a',
       strokeThickness: 3
