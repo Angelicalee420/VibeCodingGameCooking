@@ -2117,9 +2117,9 @@ class GameScene extends Phaser.Scene {
       })
 
       // 在右上角新增設定按鈕
-      const settingsButton = this.add.image(this.game.config.width - 15 - 20, 15 + 20, 'btn_settings')
+      const settingsButton = this.add.image(766, 26, 'btn_settings')
         .setOrigin(0.5)
-        .setDisplaySize(40, 40)
+        .setDisplaySize(31, 31)
         .setInteractive() // 高於 HUD (通常 Depth 會是 1~10，這裡設定 99 確保高於一般 HUD)
 
       settingsButton.on('pointerdown', () => {
@@ -3112,16 +3112,16 @@ class GameScene extends Phaser.Scene {
    // ===== 顯示 Combo 文字動畫 =====
    showComboText(comboCount, bonusScore) {
      // 建立容器來容納 Combo 文字
-     const container = this.add.container(400, 200)
+     const container = this.add.container(290, 170)
      container.setDepth(1000) // 確保在最上層
      
      // 獲得既有的文字樣式配置
      const textStyle = {
-       fontSize: '36px',
+       fontSize: '30px',
        fontFamily: 'Noto Sans TC',
        fontStyle: 'bold',
-       color: '#f5b53f', // 金黃色
-       stroke: '#221507', // 深咖啡色
+       color: '#FFF082', // 金黃色
+       stroke: '#221507',
        strokeThickness: 2
      }
      
@@ -6057,7 +6057,7 @@ class GameScene extends Phaser.Scene {
           ease: 'Sine.easeIn',
           onComplete: () => {
             // 第三段：停留後淡出
-            this.time.delayedCall(Phaser.Math.Between(100, 150), () => { // 停留 100～150ms
+            this.time.delayedCall(Phaser.Math.Between(400, 450), () => { // 停留 400～450ms
               effectElements.tweens.push(this.tweens.add({
                 targets: effectElements.dishText,
                 alpha: 0, // 淡出
@@ -6075,7 +6075,7 @@ class GameScene extends Phaser.Scene {
     }))
 
     // ===== 6. 約 560ms 後，料理圖片縮小並飛向右上方完成料理顯示區，再淡出銷毀 =====
-    this.time.delayedCall(560, () => {
+    this.time.delayedCall(860, () => {
       const targetX = 617 + (this.completedDishNames.length * 38) - 19; // 右上方完成料理顯示區的 X 座標
       const targetY = 151; // 右上方完成料理顯示區的 Y 座標
 
@@ -6096,7 +6096,7 @@ class GameScene extends Phaser.Scene {
     })
 
     // ===== 7. 整段演出控制在約 870ms，清理所有臨時物件 (最終清理) =====
-    this.time.delayedCall(870, () => {
+    this.time.delayedCall(1170, () => {
       // 確保所有未銷毀的物件都被銷毀
       if (effectElements.whiteFlash) { effectElements.whiteFlash.destroy(); effectElements.whiteFlash = null; }
       if (effectElements.dishImage) { effectElements.dishImage.destroy(); effectElements.dishImage = null; }
