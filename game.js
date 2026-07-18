@@ -5323,8 +5323,8 @@ class GameScene extends Phaser.Scene {
       this.isBoardClearRewardTriggered = true
 
       // 1. 立即加分 500 分
-      this.addScore(500)
-      console.log('盤面清空獎勵：加分 500')
+      this.addScore(5000)
+      console.log('盤面清空獎勵：加分 5000')
 
       // 2. 顯示通知
       this.showBoardClearNotification()
@@ -5348,7 +5348,7 @@ class GameScene extends Phaser.Scene {
         this.clearNotification()
       }
 
-      const message = '主廚大爆發！ +500'
+      const message = '主廚大爆發！ +5000'
 
       // 設定通知為活動狀態
       this.isNotificationActive = true
