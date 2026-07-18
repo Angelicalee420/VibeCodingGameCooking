@@ -1377,7 +1377,7 @@ class StartScene extends Phaser.Scene {
      }
 
      // 清空相關引用 (已在 destroy 和 shutdown 中處理，這裡確保一致性)
-     this.mainButtons = [] // 再次清空，確保沒有舊引用
+// 【刪除】this.mainButtons = []
 
      this.isPopupOpen = false
      this.enableMainButtons() // 啟用主介面按鈕
