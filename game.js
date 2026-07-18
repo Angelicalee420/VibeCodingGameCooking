@@ -3120,7 +3120,7 @@ class GameScene extends Phaser.Scene {
        fontSize: '30px',
        fontFamily: 'Noto Sans TC',
        fontStyle: 'bold',
-       color: '#FFF082', // 金黃色
+       color: '#f5b53f', // 金黃色
        stroke: '#221507',
        strokeThickness: 2
      }
@@ -6066,12 +6066,12 @@ class GameScene extends Phaser.Scene {
     const textNormalScale = 1.05; // 回彈至正常大小 1.05 倍
 
     effectElements.dishText = this.add.text(effectX, textBaseY, `${dishName} 完成！`, {
-      fontSize: '28px',
+      fontSize: '30px',
       color: '#f5b53f',
       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold',
       stroke: '#221507',
-      strokeThickness: 1
+      strokeThickness: 2
     })
       .setOrigin(0.5)
       .setAlpha(0)
