@@ -6066,12 +6066,12 @@ class GameScene extends Phaser.Scene {
     const textNormalScale = 1.05; // 回彈至正常大小 1.05 倍
 
     effectElements.dishText = this.add.text(effectX, textBaseY, `${dishName} 完成！`, {
-      fontSize: '32px',
-      color: '#FFD700',
+      fontSize: '28px',
+      color: '#f5b53f',
       fontFamily: '"Fredoka","Huninn","Noto Sans TC", Arial, sans-serif',
       fontStyle: 'bold',
-      stroke: '#46260a',
-      strokeThickness: 5
+      stroke: '#221507',
+      strokeThickness: 1
     })
       .setOrigin(0.5)
       .setAlpha(0)
