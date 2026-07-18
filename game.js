@@ -906,21 +906,48 @@ class IntroScene extends Phaser.Scene {
 
 // ===== 啟動場景 =====
 class StartScene extends Phaser.Scene {
-   constructor() {
+    constructor() {
      super({ key: 'StartScene' })
      this.isPopupOpen = false
      this.mainButtons = [] // 用於儲存主介面按鈕的引用
      this.bgmTitleSound = null // 開始場景背景音樂
-    this.customCursor = null // 新增自訂游標實例
-    this.transformSound = null // 新增音效實例
+     this.customCursor = null // 新增自訂游標實例
     
     // ===== 操作教學相關屬性 =====
     this.tutorialBg = null // 教學背景圖片
     this.closeButton = null // 關閉按鈕
     this.closeButtonTween = null // 關閉按鈕的 Tween
+    this.closeButtonBaseScaleX = 1 // 關閉按鈕基準 Scale X
+    this.closeButtonBaseScaleY = 1 // 關閉按鈕基準 Scale Y
    }
 
      create() {
+    // 每次進入 StartScene.create() 時，重新初始化相關屬性
+    this.isPopupOpen = false
+    this.mainButtons.forEach(button => {
+        if (button && button.active) {
+            button.destroy()
+        }
+    })
+    this.mainButtons = [] // 清空 mainButtons 陣列
+    if (this.tutorialBg && this.tutorialBg.active) {
+        this.tutorialBg.destroy()
+    }
+    this.tutorialBg = null
+    if (this.closeButton && this.closeButton.active) {
+        this.closeButton.destroy()
+    }
+    this.closeButton = null
+    if (this.closeButtonTween) {
+        this.closeButtonTween.stop()
+        this.closeButtonTween = null
+    }
+    // 將自訂游標 Hover 狀態恢復為 false
+    if (this.customCursor) {
+        this.customCursor.setHoverState(false)
+    }
+
+
     // 檢查游標紋理是否存在
     const cursorTexturesExist = this.textures.exists('ui_cursor') &&
                                 this.textures.exists('ui_cursor_hover') &&
@@ -1088,7 +1115,7 @@ class StartScene extends Phaser.Scene {
      this.setGifBackground(); // Set GIF background when entering StartScene
 
 
-      // 監聽 StartScene 的 shutdown 與 destroy 事件 (使用 once 避免重複綁定)
+       // 監聽 StartScene 的 shutdown 與 destroy 事件 (使用 once 避免重複綁定)
       this.events.once('shutdown', () => {
         // 場景關閉時清理
         if (this.bgmTitleSound) {
@@ -1113,6 +1140,12 @@ class StartScene extends Phaser.Scene {
         if (this.closeButton && this.closeButton.active) {
           this.closeButton.destroy()
           this.closeButton = null
+        }
+        this.mainButtons = [] // 清空 mainButtons
+        this.isPopupOpen = false // 恢復 isPopupOpen 狀態
+        // 將自訂游標 Hover 狀態恢復為 false
+        if (this.customCursor) {
+            this.customCursor.setHoverState(false)
         }
 
         // 銷毀自訂游標
@@ -1146,6 +1179,12 @@ class StartScene extends Phaser.Scene {
         if (this.closeButton && this.closeButton.active) {
           this.closeButton.destroy()
           this.closeButton = null
+        }
+        this.mainButtons = [] // 清空 mainButtons
+        this.isPopupOpen = false // 恢復 isPopupOpen 狀態
+        // 將自訂游標 Hover 狀態恢復為 false
+        if (this.customCursor) {
+            this.customCursor.setHoverState(false)
         }
 
         // 銷毀自訂游標
@@ -1188,14 +1227,20 @@ class StartScene extends Phaser.Scene {
    // 禁用主介面按鈕
    disableMainButtons() {
     this.mainButtons.forEach(button => {
-      button.disableInteractive();
+      // 只處理仍存在且仍為 active 的按鈕
+      if (button && button.active) {
+        button.disableInteractive();
+      }
     });
   }
 
   // 啟用主介面按鈕
   enableMainButtons() {
     this.mainButtons.forEach(button => {
-      button.setInteractive();
+      // 只處理仍存在且仍為 active 的按鈕
+      if (button && button.active) {
+        button.setInteractive();
+      }
     });
   }
 
@@ -1294,6 +1339,10 @@ class StartScene extends Phaser.Scene {
     this.closeButton.setDepth(11)
     this.closeButton.setInteractive()
 
+    // 立即記錄基準 Scale
+    this.closeButtonBaseScaleX = this.closeButton.scaleX
+    this.closeButtonBaseScaleY = this.closeButton.scaleY
+
     // 綁定關閉按鈕事件
     this.closeButton.on('pointerdown', () => this.onCloseButtonClick())
     this.closeButton.on('pointerover', () => this.onCloseButtonHoverIn())
@@ -1306,10 +1355,15 @@ class StartScene extends Phaser.Scene {
    closeTutorial() {
      if (!this.isPopupOpen) return // 防止重複關閉
 
-     // 停止並清除關閉按鈕的 Tween
+     // 先停止並清除 Tween
      if (this.closeButtonTween) {
        this.closeButtonTween.stop()
        this.closeButtonTween = null
+     }
+
+     // 將自訂游標 Hover 狀態恢復為 false
+     if (this.customCursor) {
+       this.customCursor.setHoverState(false)
      }
 
      // 銷毀教學背景和關閉按鈕
@@ -1322,33 +1376,43 @@ class StartScene extends Phaser.Scene {
        this.closeButton = null
      }
 
+     // 清空相關引用 (已在 destroy 和 shutdown 中處理，這裡確保一致性)
+     this.mainButtons = [] // 再次清空，確保沒有舊引用
+
      this.isPopupOpen = false
      this.enableMainButtons() // 啟用主介面按鈕
    }
 
   onCloseButtonClick() {
-    if (!this.isPopupOpen) return // 防止已經關閉時再次點擊
+    if (!this.isPopupOpen || !this.closeButton || !this.closeButton.active) return // 防止已關閉或按鈕無效時再次點擊
 
     // 停止現有的 Tween 避免累積
     if (this.closeButtonTween) {
       this.closeButtonTween.stop()
+      this.closeButtonTween = null // 清空舊 Tween 引用
     }
 
     // 快速縮小至 0.95
-    this.closeButtonTween = this.tweens.add({
-      targets: this.closeButton,
-      scaleX: 0.95,
-      scaleY: 0.95,
-      duration: 100,
-      ease: 'Back.easeIn',
-      onComplete: () => {
-        // 縮小完成後執行關閉
-        this.closeTutorial()
-      }
-    })
+    if (this.closeButton && this.closeButton.active) { // 再次確認按鈕存在且活躍
+      this.closeButtonTween = this.tweens.add({
+        targets: this.closeButton,
+        scaleX: this.closeButtonBaseScaleX * 0.95,
+        scaleY: this.closeButtonBaseScaleY * 0.95,
+        duration: 60,
+        ease: 'Linear',
+        yoyo: true,
+        onComplete: () => {
+          this.closeButtonTween = null // 清空 Tween 引用
+          this.closeTutorial()
+        }
+      })
+    } else {
+        this.closeTutorial() // 如果按鈕不存在，直接關閉教學
+    }
   }
 
   onCloseButtonHoverIn() {
+    if (!this.isPopupOpen || !this.closeButton || !this.closeButton.active) return // 防止已關閉或按鈕無效時觸發
     if (this.customCursor) {
       this.customCursor.setHoverState(true)
     }
@@ -1356,19 +1420,23 @@ class StartScene extends Phaser.Scene {
     // 停止現有的 Tween 避免累積
     if (this.closeButtonTween) {
       this.closeButtonTween.stop()
+      this.closeButtonTween = null // 清空舊 Tween 引用
     }
 
     // 放大至 1.08
-    this.closeButtonTween = this.tweens.add({
-      targets: this.closeButton,
-      scaleX: 1.08,
-      scaleY: 1.08,
-      duration: 120,
-      ease: 'Back.easeOut'
-    })
+    if (this.closeButton && this.closeButton.active) { // 再次確認按鈕存在且活躍
+      this.closeButtonTween = this.tweens.add({
+        targets: this.closeButton,
+        scaleX: this.closeButtonBaseScaleX * 1.08,
+        scaleY: this.closeButtonBaseScaleY * 1.08,
+        duration: 120,
+        ease: 'Back.easeOut'
+      })
+    }
   }
 
   onCloseButtonHoverOut() {
+    if (!this.isPopupOpen || !this.closeButton || !this.closeButton.active) return // 防止已關閉或按鈕無效時觸發
     if (this.customCursor) {
       this.customCursor.setHoverState(false)
     }
@@ -1376,16 +1444,19 @@ class StartScene extends Phaser.Scene {
     // 停止現有的 Tween 避免累積
     if (this.closeButtonTween) {
       this.closeButtonTween.stop()
+      this.closeButtonTween = null // 清空舊 Tween 引用
     }
 
-    // 恢復至 1.0
-    this.closeButtonTween = this.tweens.add({
-      targets: this.closeButton,
-      scaleX: 1.0,
-      scaleY: 1.0,
-      duration: 120,
-      ease: 'Back.easeOut'
-    })
+    // 恢復原始大小
+    if (this.closeButton && this.closeButton.active) { // 再次確認按鈕存在且活躍
+      this.closeButtonTween = this.tweens.add({
+        targets: this.closeButton,
+        scaleX: this.closeButtonBaseScaleX,
+        scaleY: this.closeButtonBaseScaleY,
+        duration: 120,
+        ease: 'Back.easeOut'
+      })
+    }
   }
 
 
