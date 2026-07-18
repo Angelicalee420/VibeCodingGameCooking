@@ -4,28 +4,6 @@
  * 完整泡泡龍核心玩法：六角盤面、發射、三消、浮空消除、Game Over
  */
 
-// ===== 動態載入 Google Fonts =====
-async function loadGoogleFonts() {
-  return new Promise((resolve) => {
-    // 創建並添加字體連結
-    const fontLink = document.createElement('link');
-    fontLink.rel = 'stylesheet';
-    fontLink.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@93.8,300..700&family=Huninn&display=swap';
-    fontLink.onload = () => {
-      console.log('Google Fonts 已加載');
-      resolve();
-    };
-    fontLink.onerror = () => {
-      console.warn('Google Fonts 加載失敗，使用備用字體');
-      setTimeout(resolve, 100); // 失敗後 100ms 仍繼續
-    };
-    document.head.appendChild(fontLink);
-
-    // 備用方案：若 onload 沒觸發，60ms 後自動 resolve
-    setTimeout(resolve, 60);
-  });
-}
-
 // ===== 常數定義 =====
 const BUBBLE_RADIUS = 18.88
 const GAME_AREA_LEFT = 0
@@ -6320,7 +6298,4 @@ class CustomCursor {
     }
 
 // 建立遊戲實例
-(async () => {
-  await loadGoogleFonts()
-  const game = new Phaser.Game(config)
-})()
+const game = new Phaser.Game(config)
