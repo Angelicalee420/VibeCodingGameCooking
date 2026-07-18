@@ -2347,8 +2347,37 @@ class GameScene extends Phaser.Scene {
         this.togglePause();
       });
 
-      settingsButton.on('pointerover', () => { if (this.customCursor) this.customCursor.setHoverState(true); });
-      settingsButton.on('pointerout', () => { if (this.customCursor) this.customCursor.setHoverState(false); });
+      // 設定按鈕 Hover 效果
+      settingsButton.on('pointerover', () => {
+        if (this.customCursor) this.customCursor.setHoverState(true);
+        // 如果有舊的 Tween 在播放，先停止並清除
+        if (this.settingsButtonHoverTween) {
+          this.settingsButtonHoverTween.stop();
+          this.settingsButtonHoverTween = null;
+        }
+        this.settingsButtonHoverTween = this.tweens.add({
+          targets: settingsButton,
+          scaleX: 1.15,
+          scaleY: 1.15,
+          duration: 100,
+          ease: 'Back.easeOut'
+        });
+      });
+      settingsButton.on('pointerout', () => {
+        if (this.customCursor) this.customCursor.setHoverState(false);
+        // 如果有舊的 Tween 在播放，先停止並清除
+        if (this.settingsButtonHoverTween) {
+          this.settingsButtonHoverTween.stop();
+          this.settingsButtonHoverTween = null;
+        }
+        this.settingsButtonHoverTween = this.tweens.add({
+          targets: settingsButton,
+          scaleX: 1.0,
+          scaleY: 1.0,
+          duration: 100,
+          ease: 'Back.easeIn'
+        });
+      });
 
       this.settingsButton = settingsButton; // 儲存設定按鈕的引用，以便後續管理
 
