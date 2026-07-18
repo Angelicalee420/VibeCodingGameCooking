@@ -3159,7 +3159,7 @@ class GameScene extends Phaser.Scene {
        alpha: { from: 1, to: 0 },
        scale: { from: 1.15, to: 1.0 },
        duration: 400,
-       delay: 400,
+       delay: 600,
        ease: 'Cubic.easeIn',
        onComplete: () => {
          // 動畫結束後完全銷毀容器
