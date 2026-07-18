@@ -4,6 +4,59 @@
  * 完整泡泡龍核心玩法：六角盤面、發射、三消、浮空消除、Game Over
  */
 
+// ===== 動態載入 Google Fonts =====
+async function loadGoogleFonts() {
+  // 需要載入的字體 URLs
+  const fontUrls = [
+    { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+    { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
+    { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@93.8,300..700&family=Huninn&display=swap' }
+  ]
+
+  // 遍歷每個字體 URL，檢查是否已存在，如果不存在則新增
+  for (const fontConfig of fontUrls) {
+    // 檢查是否已存在相同的 href
+    const existingLink = document.querySelector(`link[href="${fontConfig.href}"]`)
+    if (existingLink) {
+      console.log(`字體已存在: ${fontConfig.href}`)
+      continue
+    }
+
+    // 建立新的 link 元素
+    const link = document.createElement('link')
+    link.rel = fontConfig.rel
+    link.href = fontConfig.href
+    if (fontConfig.crossOrigin) {
+      link.crossOrigin = fontConfig.crossOrigin
+    }
+
+    // 將 link 加入 document.head
+    document.head.appendChild(link)
+    console.log(`已載入: ${fontConfig.href}`)
+  }
+
+  // 等待字體載入完成或超時 600ms
+  if (document.fonts && typeof document.fonts.ready !== 'undefined') {
+    try {
+      // 建立超時 Promise
+      const timeoutPromise = new Promise(resolve => {
+        setTimeout(() => {
+          console.log('字體載入超時 (600ms)，繼續初始化遊戲')
+          resolve()
+        }, 600)
+      })
+
+      // 等待字體準備完成或超時
+      await Promise.race([document.fonts.ready, timeoutPromise])
+      console.log('Google Fonts 已成功載入')
+    } catch (error) {
+      console.warn('字體載入發生錯誤，但遊戲將繼續初始化:', error)
+    }
+  } else {
+    console.warn('document.fonts 不可用，繼續初始化遊戲')
+  }
+}
+
 // ===== 常數定義 =====
 const BUBBLE_RADIUS = 18.88
 const GAME_AREA_LEFT = 0
@@ -6298,4 +6351,7 @@ class CustomCursor {
     }
 
 // 建立遊戲實例
-const game = new Phaser.Game(config)
+(async () => {
+  await loadGoogleFonts()
+  const game = new Phaser.Game(config)
+})()
