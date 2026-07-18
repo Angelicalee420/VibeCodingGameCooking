@@ -5509,7 +5509,7 @@ class GameScene extends Phaser.Scene {
       const textStyle = {
         fontSize: '50px',
         color: '#4d2606',
-        fontFamily: 'Noto Sans TC',
+       fontFamily: 'Fredoka, Huninn, Noto Sans TC, Arial, sans-serif',
         fontStyle: 'bold',
         stroke: '#4d2606',
         strokeThickness: 1
