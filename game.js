@@ -2790,6 +2790,7 @@ class GameScene extends Phaser.Scene {
          .setDepth(52)
          .setDisplaySize(261, 74)
          .setInteractive()
+         .setScale(1)
        this.pauseUI.push(resumeBtn)
        this.pauseButtons.resume = resumeBtn
 
@@ -2799,6 +2800,7 @@ class GameScene extends Phaser.Scene {
          .setDepth(52)
          .setDisplaySize(261, 74)
          .setInteractive()
+         .setScale(1)
        this.pauseUI.push(restartBtn)
        this.pauseButtons.restart = restartBtn
 
@@ -2808,6 +2810,7 @@ class GameScene extends Phaser.Scene {
          .setDepth(52)
          .setDisplaySize(261, 74)
          .setInteractive()
+         .setScale(1)
        this.pauseUI.push(homeBtn)
        this.pauseButtons.home = homeBtn
 
@@ -2817,6 +2820,7 @@ class GameScene extends Phaser.Scene {
          .setDepth(52)
          .setDisplaySize(70, 70)
          .setInteractive()
+         .setScale(1)
        this.pauseUI.push(this.musicButton)
 
        // 音效開關按鈕 (btn_sound_on/off.png, 70x70, X=443 Y=458)
@@ -2825,6 +2829,7 @@ class GameScene extends Phaser.Scene {
          .setDepth(52)
          .setDisplaySize(70, 70)
          .setInteractive()
+         .setScale(1)
        this.pauseUI.push(this.soundButton)
 
        // 為所有暫停選單按鈕設定互動效果（Hover 動畫、游標狀態、按下縮小）
@@ -2845,37 +2850,43 @@ class GameScene extends Phaser.Scene {
 
        // 為所有按鈕設定 Hover 動畫和游標狀態
        pauseInteractiveElements.forEach(element => {
-         // Hover 進入：放大至 1.08，透明度 1，約 120ms
-         element.on('pointerover', () => {
-           if (this.customCursor) this.customCursor.setHoverState(true)
-           this.tweens.add({
-             targets: element,
-             scale: 1.08,
-             duration: 120,
-             ease: 'Back.easeOut'
-           })
-         })
+          // Hover 進入：放大至 1.08，透明度 1，約 120ms
+          element.on('pointerover', () => {
+            if (this.customCursor) this.customCursor.setHoverState(true)
+            // 停止舊的 Tween
+            this.tweens.killTweensOf(element)
+            this.tweens.add({
+              targets: element,
+              scale: 1.08,
+              duration: 120,
+              ease: 'Back.easeOut'
+            })
+          })
 
-         // Hover 移出：恢復至 scale 1，約 120ms
-         element.on('pointerout', () => {
-           if (this.customCursor) this.customCursor.setHoverState(false)
-           this.tweens.add({
-             targets: element,
-             scale: 1,
-             duration: 120,
-             ease: 'Back.easeOut'
-           })
-         })
+          // Hover 移出：恢復至 scale 1，約 120ms
+          element.on('pointerout', () => {
+            if (this.customCursor) this.customCursor.setHoverState(false)
+            // 停止舊的 Tween
+            this.tweens.killTweensOf(element)
+            this.tweens.add({
+              targets: element,
+              scale: 1,
+              duration: 120,
+              ease: 'Back.easeOut'
+            })
+          })
 
-         // 按下時縮小至 0.95
-         element.on('pointerdown', () => {
-           this.tweens.add({
-             targets: element,
-             scale: 0.95,
-             duration: 80,
-             ease: 'Back.easeIn'
-           })
-         })
+          // 按下時縮小至 0.95
+          element.on('pointerdown', () => {
+            // 停止舊的 Tween
+            this.tweens.killTweensOf(element)
+            this.tweens.add({
+              targets: element,
+              scale: 0.95,
+              duration: 80,
+              ease: 'Back.easeIn'
+            })
+          })
        })
      }
 
