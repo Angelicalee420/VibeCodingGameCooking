@@ -4522,11 +4522,23 @@ class GameScene extends Phaser.Scene {
      const bubble = this.createGridBubble(col, row, fb.type)
      this.grid[row][col] = bubble
 
-     // 播放吸附泡泡抖動動畫（左右位移2-3px，120-150ms）
-     this.playAttachShakeAnimation(bubble)
+      // 播放吸附泡泡抖動動畫（左右位移2-3px，120-150ms）
+      this.playAttachShakeAnimation(bubble)
 
-     // 依序結算
-     this.settleBubble(col, row)
+      // 讓周圍相鄰的泡泡也顯示抖動特效，增加遊戲的視覺反饋
+      const neighbors = hexNeighbors(col, row, this.currentTopRowOffsetDirection)
+      for (const neighbor of neighbors) {
+        const neighborBubble = this.getBubbleAt(neighbor.col, neighbor.row)
+        if (neighborBubble) {
+          // 延遲約 20 毫秒後開始鄰近泡泡的抖動，製造波紋效果
+          this.time.delayedCall(20, () => {
+            this.playAttachShakeAnimation(neighborBubble)
+          })
+        }
+      }
+
+      // 依序結算
+      this.settleBubble(col, row)
    }
 
   // 找最近的空六角格（從世界座標）
