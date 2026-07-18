@@ -5230,49 +5230,59 @@ class GameScene extends Phaser.Scene {
 
     // ===== 啟動目前泡泡待機動畫 =====
     startCurrentBubbleIdleAnimation() {
-      if (!this.currentBubbleSprite) return;
+        if (!this.currentBubbleSprite) return;
 
-      // 停止並清除舊的 Tween，避免重複建立
-      if (this.currentBubbleIdleTween) {
-        this.currentBubbleIdleTween.stop();
-        this.currentBubbleIdleTween = null;
-      }
+        // 啟動新的待機動畫前，先停止並清除既有的 currentBubbleIdleTween。
+        if (this.currentBubbleIdleTween) {
+            this.currentBubbleIdleTween.stop();
+            this.currentBubbleIdleTween = null;
+        }
 
-      // 記錄 currentBubbleSprite 當下的基準狀態
-      this.currentBubbleBaseState.x = this.currentBubbleSprite.x;
-      this.currentBubbleBaseState.y = this.currentBubbleSprite.y;
-      this.currentBubbleBaseState.scaleX = this.currentBubbleSprite.scaleX;
-      this.currentBubbleBaseState.scaleY = this.currentBubbleSprite.scaleY;
-      this.currentBubbleBaseState.rotation = this.currentBubbleSprite.rotation;
+        // 強制將 currentBubbleSprite 恢復為固定狀態
+        this.currentBubbleSprite.x = this.currentBubbleX;
+        this.currentBubbleSprite.y = this.currentBubbleY;
+        this.currentBubbleSprite.displayWidth = BUBBLE_RADIUS * 2;
+        this.currentBubbleSprite.displayHeight = BUBBLE_RADIUS * 2;
+        this.currentBubbleSprite.rotation = 0;
 
-      this.currentBubbleIdleTween = this.tweens.add({
-        targets: this.currentBubbleSprite,
-        y: this.currentBubbleSprite.y - 4, // Y 軸向上移動 4px
-        scaleX: this.currentBubbleSprite.scaleX * 1.03, // 放大到 1.03 倍
-        scaleY: this.currentBubbleSprite.scaleY * 1.03, // 放大到 1.03 倍
-        rotation: this.currentBubbleSprite.rotation + Phaser.Math.DegToRad(1), // 旋轉 1 度
-        duration: 1600,
-        ease: 'Sine.easeInOut',
-        yoyo: true,
-        repeat: -1
-      });
+        // 恢復固定狀態後，再記錄 currentBubbleBaseState。
+        this.currentBubbleBaseState = {
+            x: this.currentBubbleSprite.x,
+            y: this.currentBubbleSprite.y,
+            scaleX: this.currentBubbleSprite.scaleX,
+            scaleY: this.currentBubbleSprite.scaleY,
+            rotation: this.currentBubbleSprite.rotation,
+        };
+
+        // 待機動畫仍維持：上浮 4px, 放大至基準尺寸的 1.03 倍, 旋轉 1 度, 1600ms, yoyo, repeat: -1
+        this.currentBubbleIdleTween = this.tweens.add({
+            targets: this.currentBubbleSprite,
+            y: this.currentBubbleBaseState.y - 4, // 上浮 4px
+            scaleX: this.currentBubbleBaseState.scaleX * 1.03, // 放大至基準尺寸的 1.03 倍
+            scaleY: this.currentBubbleBaseState.scaleY * 1.03,
+            rotation: this.currentBubbleBaseState.rotation + Phaser.Math.DegToRad(1), // 旋轉 1 度
+            duration: 1600,
+            ease: 'Sine.easeInOut',
+            yoyo: true,
+            repeat: -1
+        });
     }
 
     // ===== 停止目前泡泡待機動畫 =====
     stopCurrentBubbleIdleAnimation() {
-      if (this.currentBubbleIdleTween) {
-        this.currentBubbleIdleTween.stop();
-        this.currentBubbleIdleTween = null;
-      }
+        if (this.currentBubbleIdleTween) {
+            this.currentBubbleIdleTween.stop();
+            this.currentBubbleIdleTween = null;
+        }
 
-      // 恢復泡泡至記錄的基準狀態
-      if (this.currentBubbleSprite) {
-        this.currentBubbleSprite.x = this.currentBubbleBaseState.x;
-        this.currentBubbleSprite.y = this.currentBubbleBaseState.y;
-        this.currentBubbleSprite.scaleX = this.currentBubbleBaseState.scaleX;
-        this.currentBubbleSprite.scaleY = this.currentBubbleBaseState.scaleY;
-        this.currentBubbleSprite.rotation = this.currentBubbleBaseState.rotation;
-      }
+        // 停止舊 Tween 後，恢復固定基準狀態。
+        if (this.currentBubbleSprite) {
+            this.currentBubbleSprite.x = this.currentBubbleX;
+            this.currentBubbleSprite.y = this.currentBubbleY;
+            this.currentBubbleSprite.displayWidth = BUBBLE_RADIUS * 2;
+            this.currentBubbleSprite.displayHeight = BUBBLE_RADIUS * 2;
+            this.currentBubbleSprite.rotation = 0;
+        }
     }
 
     // ===== 重新補充盤面五排 =====
