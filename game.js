@@ -704,8 +704,8 @@ class IntroScene extends Phaser.Scene {
     skipButtonImageElement.style.width = '120px'
     skipButtonImageElement.style.height = '38px'
     skipButtonImageElement.style.position = 'absolute'
-    skipButtonImageElement.style.top = '20px'
-    skipButtonImageElement.style.left = '660px'
+    skipButtonImageElement.style.top = '10px'
+    skipButtonImageElement.style.left = '670px'
     skipButtonImageElement.style.cursor = 'pointer' // 使用系統指標游標
     skipButtonImageElement.style.pointerEvents = 'auto' // 確保可點擊
     skipButtonImageElement.style.zIndex = '10' // 確保在 intro.png 上方
