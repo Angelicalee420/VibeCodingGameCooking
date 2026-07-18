@@ -450,6 +450,10 @@ class LoadingScene extends Phaser.Scene {
       this.load.image('ui_order_done', 'assets/images/ui_order_done.png')
       this.load.image('passanimation_button', 'assets/images/passanimation_button.png')
 
+      // ===== 操作教學圖片預載 =====
+      this.load.image('bg_tutorial', 'assets/images/bg_tutorial.png')
+      this.load.image('btn_close', 'assets/images/btn_close.png')
+
       // ===== ESC 暫停選單圖片預載 (M12-6) =====
       this.load.image('settings_board', 'assets/images/settings_board.png')
       this.load.image('btn_settings_back_to_game', 'assets/images/btn_settings_back_to_game.png')
@@ -909,6 +913,11 @@ class StartScene extends Phaser.Scene {
      this.bgmTitleSound = null // 開始場景背景音樂
     this.customCursor = null // 新增自訂游標實例
     this.transformSound = null // 新增音效實例
+    
+    // ===== 操作教學相關屬性 =====
+    this.tutorialBg = null // 教學背景圖片
+    this.closeButton = null // 關閉按鈕
+    this.closeButtonTween = null // 關閉按鈕的 Tween
    }
 
      create() {
@@ -1045,7 +1054,7 @@ class StartScene extends Phaser.Scene {
 
     // 綁定事件
     playButton.on('pointerdown', () => { if (!this.isPopupOpen) this.scene.start('GameScene'); });
-    coachingButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showAlert('操作說明', '施工中'); });
+    coachingButton.on('pointerdown', () => { if (!this.isPopupOpen) this.showTutorial(); });
 
     // 「操作說明」按鈕的 Hover 特效
     coachingButton.on('pointerover', () => {
@@ -1079,44 +1088,72 @@ class StartScene extends Phaser.Scene {
      this.setGifBackground(); // Set GIF background when entering StartScene
 
 
-     // 監聽 StartScene 的 shutdown 與 destroy 事件 (使用 once 避免重複綁定)
-     this.events.once('shutdown', () => {
-       // 場景關閉時清理
-       if (this.bgmTitleSound) {
-         if (this.bgmTitleSound.isPlaying) {
-           this.bgmTitleSound.stop()
-         }
-         this.bgmTitleSound.destroy()
-         this.bgmTitleSound = null
-       }
-       console.log('StartScene shutdown: bgm_title 已停止並移除')
-       this.clearGifBackground(); // Clear GIF background when leaving StartScene
+      // 監聽 StartScene 的 shutdown 與 destroy 事件 (使用 once 避免重複綁定)
+      this.events.once('shutdown', () => {
+        // 場景關閉時清理
+        if (this.bgmTitleSound) {
+          if (this.bgmTitleSound.isPlaying) {
+            this.bgmTitleSound.stop()
+          }
+          this.bgmTitleSound.destroy()
+          this.bgmTitleSound = null
+        }
+        console.log('StartScene shutdown: bgm_title 已停止並移除')
+        this.clearGifBackground(); // Clear GIF background when leaving StartScene
 
-       // 銷毀自訂游標
-       if (this.customCursor) {
-         this.customCursor.destroy();
-         this.customCursor = null;
-       }
-     })
+        // 清理操作教學相關物件
+        if (this.closeButtonTween) {
+          this.closeButtonTween.stop()
+          this.closeButtonTween = null
+        }
+        if (this.tutorialBg && this.tutorialBg.active) {
+          this.tutorialBg.destroy()
+          this.tutorialBg = null
+        }
+        if (this.closeButton && this.closeButton.active) {
+          this.closeButton.destroy()
+          this.closeButton = null
+        }
 
-     this.events.once('destroy', () => {
-       // 場景銷毀時完全清理
-       if (this.bgmTitleSound) {
-         if (this.bgmTitleSound.isPlaying) {
-           this.bgmTitleSound.stop()
-         }
-         this.bgmTitleSound.destroy()
-         this.bgmTitleSound = null
-       }
-       console.log('StartScene destroy: bgm_title 已完全移除')
-       this.clearGifBackground(); // Clear GIF background when StartScene is destroyed
+        // 銷毀自訂游標
+        if (this.customCursor) {
+          this.customCursor.destroy();
+          this.customCursor = null;
+        }
+      })
 
-       // 銷毀自訂游標
-       if (this.customCursor) {
-         this.customCursor.destroy();
-         this.customCursor = null;
-       }
-     })
+      this.events.once('destroy', () => {
+        // 場景銷毀時完全清理
+        if (this.bgmTitleSound) {
+          if (this.bgmTitleSound.isPlaying) {
+            this.bgmTitleSound.stop()
+          }
+          this.bgmTitleSound.destroy()
+          this.bgmTitleSound = null
+        }
+        console.log('StartScene destroy: bgm_title 已完全移除')
+        this.clearGifBackground(); // Clear GIF background when StartScene is destroyed
+
+        // 清理操作教學相關物件
+        if (this.closeButtonTween) {
+          this.closeButtonTween.stop()
+          this.closeButtonTween = null
+        }
+        if (this.tutorialBg && this.tutorialBg.active) {
+          this.tutorialBg.destroy()
+          this.tutorialBg = null
+        }
+        if (this.closeButton && this.closeButton.active) {
+          this.closeButton.destroy()
+          this.closeButton = null
+        }
+
+        // 銷毀自訂游標
+        if (this.customCursor) {
+          this.customCursor.destroy();
+          this.customCursor = null;
+        }
+      })
    }
 
    update() {
@@ -1238,6 +1275,118 @@ class StartScene extends Phaser.Scene {
      this.isPopupOpen = false
      this.enableMainButtons() // 啟用主介面按鈕
    }
+
+  // ===== 操作教學相關方法 =====
+  showTutorial() {
+    if (this.isPopupOpen) return // 如果已有彈窗開啟，則不重複建立
+
+    // 建立教學背景圖片
+    this.tutorialBg = this.add.image(400, 300, 'bg_tutorial')
+    this.tutorialBg.setDisplaySize(800, 600)
+    this.tutorialBg.setOrigin(0.5)
+    this.tutorialBg.setDepth(10)
+    this.tutorialBg.setInteractive() // 阻擋滑鼠點擊穿透
+
+    // 建立關閉按鈕
+    this.closeButton = this.add.image(714, 70, 'btn_close')
+    this.closeButton.setDisplaySize(107, 65)
+    this.closeButton.setOrigin(0.5)
+    this.closeButton.setDepth(11)
+    this.closeButton.setInteractive()
+
+    // 綁定關閉按鈕事件
+    this.closeButton.on('pointerdown', () => this.onCloseButtonClick())
+    this.closeButton.on('pointerover', () => this.onCloseButtonHoverIn())
+    this.closeButton.on('pointerout', () => this.onCloseButtonHoverOut())
+
+    this.isPopupOpen = true // 設定彈窗開啟狀態
+    this.disableMainButtons() // 禁用主介面按鈕
+  }
+
+   closeTutorial() {
+     if (!this.isPopupOpen) return // 防止重複關閉
+
+     // 停止並清除關閉按鈕的 Tween
+     if (this.closeButtonTween) {
+       this.closeButtonTween.stop()
+       this.closeButtonTween = null
+     }
+
+     // 銷毀教學背景和關閉按鈕
+     if (this.tutorialBg && this.tutorialBg.active) {
+       this.tutorialBg.destroy()
+       this.tutorialBg = null
+     }
+     if (this.closeButton && this.closeButton.active) {
+       this.closeButton.destroy()
+       this.closeButton = null
+     }
+
+     this.isPopupOpen = false
+     this.enableMainButtons() // 啟用主介面按鈕
+   }
+
+  onCloseButtonClick() {
+    if (!this.isPopupOpen) return // 防止已經關閉時再次點擊
+
+    // 停止現有的 Tween 避免累積
+    if (this.closeButtonTween) {
+      this.closeButtonTween.stop()
+    }
+
+    // 快速縮小至 0.95
+    this.closeButtonTween = this.tweens.add({
+      targets: this.closeButton,
+      scaleX: 0.95,
+      scaleY: 0.95,
+      duration: 100,
+      ease: 'Back.easeIn',
+      onComplete: () => {
+        // 縮小完成後執行關閉
+        this.closeTutorial()
+      }
+    })
+  }
+
+  onCloseButtonHoverIn() {
+    if (this.customCursor) {
+      this.customCursor.setHoverState(true)
+    }
+
+    // 停止現有的 Tween 避免累積
+    if (this.closeButtonTween) {
+      this.closeButtonTween.stop()
+    }
+
+    // 放大至 1.08
+    this.closeButtonTween = this.tweens.add({
+      targets: this.closeButton,
+      scaleX: 1.08,
+      scaleY: 1.08,
+      duration: 120,
+      ease: 'Back.easeOut'
+    })
+  }
+
+  onCloseButtonHoverOut() {
+    if (this.customCursor) {
+      this.customCursor.setHoverState(false)
+    }
+
+    // 停止現有的 Tween 避免累積
+    if (this.closeButtonTween) {
+      this.closeButtonTween.stop()
+    }
+
+    // 恢復至 1.0
+    this.closeButtonTween = this.tweens.add({
+      targets: this.closeButton,
+      scaleX: 1.0,
+      scaleY: 1.0,
+      duration: 120,
+      ease: 'Back.easeOut'
+    })
+  }
 
 
 }
