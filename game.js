@@ -4207,9 +4207,8 @@ class GameScene extends Phaser.Scene {
 
    // ===== 更新目前泡泡顯示 =====
    updateCurrentBubble() {
-    this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
-    this.currentBubbleSprite.setScale(1)
-    this.currentBubbleSprite.setVisible(true)
+     this.currentBubbleSprite.setTexture(`bubble_${this.currentBubbleType}`)
+     this.currentBubbleSprite.setVisible(true)
    }
 
    // ===== 更新下一顆泡泡顯示 =====
